@@ -80,7 +80,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
   </header>
 
   <h1>Echo Chamber</h1>
-  <p class="sub">Firmware updates for the Echo Bridge and Echo Phone. Plug your Echo Bridge or Echo Phone into this computer with a USB cable and follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
+  <p class="sub">Firmware updates for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable and follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
 
   <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
 
@@ -146,56 +146,99 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 </main>
 
 <script>
-// The cave behind everything: rock walls receding to a dark mouth, lit
-// faintly from above by a headlamp beam. Drawn to the window size.
+// The cave behind everything: looking down a passage. Rock arches recede
+// toward a dark point, each a ring of rock around an irregular opening
+// (stalactites above, stalagmites on the floor), lit from the viewer's
+// headlamp: near rock catches the light, far rock falls into black.
+// Drawn to the window size, same shapes every time (seeded).
 {
   const svg = document.getElementById("cave");
-  let seed = 7;
+  let seed;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const mix = (a, b, t) => {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const A = p(a), B = p(b);
+    return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  };
+  // Opening of one arch: points around the passage, clockwise from the left floor.
+  function opening(cx, cy, rx, ry, k) {
+    const pts = [];
+    const n = 64;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI + (i / n) * Math.PI; // left, over the top, to the right
+      let r = 1 + (rnd() - 0.5) * 0.16 + Math.sin(i * 0.7 + k) * 0.04;
+      const top = Math.sin(a - Math.PI); // 0 at the sides, 1 at the crown
+      // stalactites hang from the upper part
+      if (top > 0.35 && rnd() < 0.42) {
+        const len = (0.06 + rnd() * rnd() * 0.3) * top, w = 0.01 + rnd() * 0.025;
+        pts.push([cx + Math.cos(a - w) * rx, cy + Math.sin(a - w) * ry]);
+        pts.push([cx + Math.cos(a) * rx * (1 - len * 0.15), cy + Math.sin(a) * ry * (1 - len)]);
+        pts.push([cx + Math.cos(a) * rx * (1 - len * 0.15), cy + Math.sin(a) * ry * (1 - len) + 1]);
+        pts.push([cx + Math.cos(a + w) * rx, cy + Math.sin(a + w) * ry]);
+        continue;
+      }
+      pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]);
+    }
+    // walls down to the floor, then a lumpy floor with a few stalagmites
+    const floorY = cy + ry * (0.62 + rnd() * 0.06);
+    pts.push([cx + rx * (0.97 + rnd() * 0.05), cy + ry * 0.35]);
+    pts.push([cx + rx * (0.88 + rnd() * 0.04), floorY]);
+    const m = 18;
+    for (let i = 1; i < m; i++) {
+      const x = cx + rx * 0.88 - (i / m) * rx * 1.76;
+      let y = floorY + (rnd() - 0.5) * ry * 0.05;
+      if (rnd() < 0.22) {
+        const h = ry * (0.05 + rnd() * rnd() * 0.2), w = rx * (0.015 + rnd() * 0.02);
+        pts.push([x + w, y], [x + w * 0.15, y - h], [x - w * 0.15, y - h], [x - w, y]);
+        continue;
+      }
+      pts.push([x, y]);
+    }
+    pts.push([cx - rx * (0.88 + rnd() * 0.04), floorY]);
+    pts.push([cx - rx * (0.97 + rnd() * 0.05), cy + ry * 0.35]);
+    // Smooth it (quadratic through midpoints) so rock reads as rock, not paper.
+    const f = (v) => v.toFixed(1);
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let d = `M${f(mid(pts[pts.length - 1], pts[0])[0])},${f(mid(pts[pts.length - 1], pts[0])[1])}`;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], m = mid(p, pts[(i + 1) % pts.length]);
+      d += `Q${f(p[0])},${f(p[1])} ${f(m[0])},${f(m[1])}`;
+    }
+    return d + "Z";
+  }
   function draw() {
     const W = innerWidth, H = innerHeight;
-    seed = 7;
+    seed = 11;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const layers = [
-      { inset: 0.02, col: "#1f2529", drop: 0.10 },
-      { inset: 0.12, col: "#181d21", drop: 0.17 },
-      { inset: 0.22, col: "#131719", drop: 0.24 },
-    ];
+    const vx = W * 0.53, vy = H * 0.44; // vanishing point, behind the panel
+    const N = 7;
     let s = `<defs>
-      <radialGradient id="beam" cx="50%" cy="0%" r="85%"><stop offset="0" stop-color="#e8e2d6" stop-opacity=".16"/><stop offset=".55" stop-color="#e8e2d6" stop-opacity=".05"/><stop offset="1" stop-color="#e8e2d6" stop-opacity="0"/></radialGradient>
-      <radialGradient id="mouth" cx="50%" cy="58%" r="30%"><stop offset="0" stop-color="#000" stop-opacity=".9"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-      <linearGradient id="pool" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc3b5" stop-opacity=".10"/><stop offset="1" stop-color="#6cc3b5" stop-opacity="0"/></linearGradient>
-    </defs><rect width="${W}" height="${H}" fill="#0c0e10"/><ellipse cx="${W/2}" cy="${H*0.58}" rx="${W*0.28}" ry="${H*0.22}" fill="url(#mouth)"/>`;
-    for (const L of layers) {
-      // A wall each side: a jagged edge from the ceiling to the floor.
-      for (const side of [0, 1]) {
-        const x0 = side ? W : 0, dir = side ? -1 : 1;
-        let d = `M${x0},0`;
-        const steps = 14;
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const bulge = Math.sin(t * Math.PI) * W * (L.inset + 0.10) + (rnd() - 0.5) * W * 0.035;
-          d += ` L${x0 + dir * (W * L.inset + bulge * 0.6)},${t * H}`;
-        }
-        d += ` L${x0},${H} Z`;
-        s += `<path d="${d}" fill="${L.col}"/>`;
+      <radialGradient id="lamp" cx="50%" cy="46%" r="70%"><stop offset="0" stop-color="#e8e2d6" stop-opacity=".05"/><stop offset=".5" stop-color="#e8e2d6" stop-opacity=".025"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+      <linearGradient id="pool" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc3b5" stop-opacity=".16"/><stop offset="1" stop-color="#6cc3b5" stop-opacity="0"/></linearGradient>
+      <pattern id="strata" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)"><path d="M0 4.5H9" stroke="#000" stroke-opacity=".18" stroke-width="1"/></pattern>
+    </defs><rect width="${W}" height="${H}" fill="#050607"/>`;
+    // far to near: each ring is the whole screen minus its opening
+    for (let k = N - 1; k >= 0; k--) {
+      const t = k / (N - 1); // 0 near, 1 far
+      const sc = Math.pow(0.62, k);
+      const rx = W * 0.62 * sc + 30 * (1 - t), ry = H * 0.62 * sc + 20 * (1 - t);
+      // the passage bends a little to the right as it goes
+      const cx = vx + t * W * 0.05 + (rnd() - 0.5) * W * 0.03 * sc, cy = vy + (rnd() - 0.5) * H * 0.02 * sc;
+      // Each ring is lit at its lip (the edge the lamp hits) and falls into
+      // shadow away from it; far rings are darker overall.
+      const lip = mix("#2b3237", "#0b0d0e", Math.pow(t, 0.55));
+      const back = mix("#15191c", "#070809", Math.pow(t, 0.55));
+      const g = "r" + k;
+      s += `<radialGradient id="${g}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${rx * 1.6}" gradientTransform="translate(${cx} ${cy}) scale(1 ${ry / rx}) translate(${-cx} ${-cy})"><stop offset=".58" stop-color="${lip}"/><stop offset="1" stop-color="${back}"/></radialGradient>`;
+      const hole = opening(cx, cy, rx, ry, k);
+      s += `<path d="M0,0H${W}V${H}H0Z ${hole}" fill="url(#${g})" fill-rule="evenodd"/>`;
+      s += `<path d="M0,0H${W}V${H}H0Z ${hole}" fill="url(#strata)" fill-rule="evenodd" opacity="${(0.7 - t * 0.6).toFixed(2)}"/>`;
+      if (k === 1) {
+        // still water on the floor of the second arch
+        s += `<ellipse cx="${cx}" cy="${cy + ry * 0.66}" rx="${rx * 0.55}" ry="${ry * 0.05}" fill="url(#pool)"/>`;
       }
-      // Stalactites from the ceiling.
-      let c = `M0,0`;
-      const n = Math.max(24, Math.round(W / 38));
-      for (let i = 0; i <= n; i++) {
-        // Longer near the walls, short over the middle where the text is.
-        const x = (i / n) * W, edge = Math.abs(x / W - 0.5) * 2;
-        const len = H * L.drop * (0.12 + edge * 0.6) * (0.4 + rnd() * (i % 4 ? 0.6 : 1.4));
-        const w = W / n * (0.2 + rnd() * 0.15);
-        c += ` L${x - w},${len * 0.25} L${x},${len} L${x + w},${len * 0.25}`;
-      }
-      s += `<path d="${c} L${W},0 Z" fill="${L.col}"/>`;
     }
-    // Floor with a still pool catching the light.
-    s += `<path d="M0,${H} L0,${H*0.9} Q${W*0.25},${H*0.84} ${W*0.5},${H*0.86} T${W},${H*0.88} L${W},${H} Z" fill="#101315"/>`;
-    s += `<ellipse cx="${W*0.5}" cy="${H*0.9}" rx="${W*0.22}" ry="${H*0.025}" fill="url(#pool)"/>`;
-    s += `<rect width="${W}" height="${H}" fill="url(#beam)"/>`;
+    s += `<rect width="${W}" height="${H}" fill="url(#lamp)"/>`;
     svg.innerHTML = s;
   }
   draw();
