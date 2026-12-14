@@ -1,0 +1,548 @@
+// Echo firmware updater (web/flasher). Talks to the unit over Web Serial.
+//
+// Normal update: the running firmware receives the image (console commands
+// fwinfo / fwupdate, src/update/fw_update.cpp), writes it into its spare
+// app slot and reboots into it; the new firmware confirms itself after its
+// board check, or the bootloader goes back to the old one.
+// Recovery: esptool-js through the ROM loader writes bootloader, partition
+// table and app (first install, or a unit with no working updater).
+import { ESPLoader, Transport } from "./vendor/esptool-js-0.5.7.js";
+
+const $ = (id) => document.getElementById(id);
+const DEVICES = {
+  echobridge: { name: "Echo Bridge", flashKb: 4096 },
+  echophone: { name: "Echo Phone", flashKb: 16384 },
+  devkit: { name: "Devkit (Bridge firmware)", flashKb: 16384 },
+};
+// CP2102N (Echo Bridge computer port) and the ESP32-S3's own USB (Echo Phone).
+const FILTERS = [
+  { usbVendorId: 0x10c4, usbProductId: 0xea60 },
+  { usbVendorId: 0x303a, usbProductId: 0x1001 },
+];
+const CONFIRM_S = 20; // fw_update.cpp CONFIRM_MS
+
+// ---------------------------------------------------------------- helpers
+const logEl = $("log");
+function log(s) {
+  logEl.textContent += s + "\n";
+  if (logEl.textContent.length > 60000) logEl.textContent = logEl.textContent.slice(-40000);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function msg(el, text, kind = "") {
+  el.className = "msg " + kind;
+  el.textContent = text;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const kb = (n) => (n / 1024).toFixed(0) + " KB";
+
+let CRC_TABLE;
+function crc32(u8) {
+  if (!CRC_TABLE) {
+    CRC_TABLE = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      CRC_TABLE[n] = c >>> 0;
+    }
+  }
+  let c = 0xffffffff;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+// Reads what an app image says about itself: ESP32-S3 header, the ESP-IDF
+// app description (version, build date and time) and our ECHODEV tag.
+function parseImage(u8) {
+  const str = (off, len) => {
+    let s = "";
+    for (let i = off; i < off + len && u8[i]; i++) s += String.fromCharCode(u8[i]);
+    return s;
+  };
+  if (u8.length < 0x1000 || u8[0] !== 0xe9) return { error: "This isn't an ESP32 firmware image (.bin)." };
+  const chip = u8[12] | (u8[13] << 8);
+  if (chip !== 9) return { error: "This image is for a different chip, not the ESP32-S3." };
+  const magic = (u8[0x20] | (u8[0x21] << 8) | (u8[0x22] << 16) | (u8[0x23] << 24)) >>> 0;
+  if (magic !== 0xabcd5432) return { error: "This looks like a bootloader or other file, not the app firmware." };
+  // ECHODEV:<lowercase>;  (the receiver checks the same thing)
+  let device = null;
+  const P = [69, 67, 72, 79, 68, 69, 86, 58]; // "ECHODEV:"
+  outer: for (let i = 0; i < u8.length - 12; i++) {
+    if (u8[i] !== 69) continue;
+    for (let k = 1; k < 8; k++) if (u8[i + k] !== P[k]) continue outer;
+    let j = i + 8, name = "";
+    while (j < u8.length && u8[j] >= 97 && u8[j] <= 122 && name.length < 22) name += String.fromCharCode(u8[j++]);
+    if (name.length >= 3 && u8[j] === 59) {
+      device = name;
+      break;
+    }
+  }
+  return {
+    device,
+    version: str(0x30, 32),
+    time: str(0x70, 16),
+    date: str(0x80, 16),
+    size: u8.length,
+  };
+}
+const built = (date, time) => (date ? `${date}, ${time.slice(0, 5)}` : "unknown");
+
+// ---------------------------------------------------------------- serial lines
+class Link {
+  constructor(port) {
+    this.port = port;
+    this.buf = "";
+    this.waiters = [];
+    this.backlog = []; // lines nobody was waiting for yet (two can arrive in one read)
+    this.alive = false;
+  }
+  async open() {
+    await this.port.open({ baudRate: 115200, bufferSize: 65536 });
+    // Both lines released: on the Bridge they drive the auto-reset circuit,
+    // on the Phone's own USB they can reset the chip.
+    try {
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    } catch {}
+    this.writer = this.port.writable.getWriter();
+    this.alive = true;
+    this.loop = this.readLoop();
+  }
+  async readLoop() {
+    const dec = new TextDecoder();
+    try {
+      this.reader = this.port.readable.getReader();
+      for (;;) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        this.feed(dec.decode(value, { stream: true }));
+      }
+    } catch (e) {
+      log("(serial: " + e.message + ")");
+    } finally {
+      try { this.reader.releaseLock(); } catch {}
+      this.alive = false;
+      for (const w of this.waiters.splice(0)) w.reject(new Error("lost"));
+    }
+  }
+  feed(t) {
+    this.buf += t;
+    let i;
+    while ((i = this.buf.indexOf("\n")) >= 0) {
+      const line = this.buf.slice(0, i).replace(/\r/g, "");
+      this.buf = this.buf.slice(i + 1);
+      if (line.trim()) log("‹ " + line);
+      let taken = false;
+      for (const w of this.waiters.slice()) {
+        const m = line.match(w.re);
+        if (m) {
+          this.waiters.splice(this.waiters.indexOf(w), 1);
+          clearTimeout(w.timer);
+          w.resolve(m);
+          taken = true;
+          break;
+        }
+      }
+      if (!taken) {
+        this.backlog.push(line);
+        if (this.backlog.length > 200) this.backlog.shift();
+      }
+    }
+  }
+  waitFor(re, ms) {
+    return new Promise((resolve, reject) => {
+      for (let i = 0; i < this.backlog.length; i++) {
+        const m = this.backlog[i].match(re);
+        if (m) {
+          this.backlog.splice(0, i + 1);
+          return resolve(m);
+        }
+      }
+      if (!this.alive) return reject(new Error("lost"));
+      const w = { re, resolve, reject };
+      w.timer = setTimeout(() => {
+        this.waiters.splice(this.waiters.indexOf(w), 1);
+        reject(new Error("timeout"));
+      }, ms);
+      this.waiters.push(w);
+    });
+  }
+  async send(text) {
+    if (text.trim()) log("› " + text.trim());
+    this.backlog = []; // answers to anything before this are stale
+    await this.writer.write(new TextEncoder().encode(text));
+  }
+  async sendBytes(u8) {
+    await this.writer.write(u8);
+  }
+  async close() {
+    try { await this.reader?.cancel(); } catch {}
+    try { this.writer?.releaseLock(); } catch {}
+    try { await this.loop; } catch {}
+    try { await this.port.close(); } catch {}
+    this.alive = false;
+  }
+}
+
+function parseInfo(line) {
+  const o = {};
+  for (const m of line.matchAll(/(\w+)=(.*?)(?= \w+=|$)/g)) o[m[1]] = m[2].trim();
+  return o;
+}
+
+// Asks the running firmware who it is; retries while it boots.
+async function askInfo(link, tries = 5) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      await link.send("\r");
+      await sleep(150);
+      await link.send("fwinfo\r");
+      const m = await link.waitFor(/FWINFO (.*)$/, 1800);
+      return parseInfo(m[1]);
+    } catch (e) {
+      if (e.message === "lost") throw e;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- state
+let manifest = null, manifestUrl = new URL("manifest.json", location.href);
+let link = null, info = null, image = null, imageInfo = null, busy = false;
+
+async function loadManifest() {
+  try {
+    const r = await fetch(manifestUrl, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    manifest = await r.json();
+  } catch (e) {
+    manifest = { devices: {} };
+    log("(no manifest.json: " + e.message + "; only files from this computer)");
+  }
+}
+const releasesFor = (dev) => manifest?.devices?.[dev]?.releases || [];
+async function fetchBin(path) {
+  const r = await fetch(new URL(path, manifestUrl), { cache: "no-store" });
+  if (!r.ok) throw new Error(`download failed (${r.status})`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+function setStep(n, doneUpTo) {
+  for (let i = 1; i <= 3; i++) {
+    const s = $("s" + i);
+    s.classList.toggle("active", i === n);
+    s.classList.toggle("done", i <= doneUpTo);
+    s.classList.toggle("off", i > n);
+  }
+}
+
+const ICON = {
+  echobridge: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="40" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/><circle cx="22" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><circle cx="42" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><path d="M14 14V6" stroke="#e8e2d6" stroke-width="2" stroke-linecap="round"/></svg>`,
+  echophone: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="46" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/>${[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => `<circle cx="${23 + c * 6}" cy="${24 + r * 6}" r="1.6" fill="#e8e2d6"/>`).join("")).join("")}<rect x="18" y="48" width="28" height="3" rx="1.5" fill="#6cc3b5"/></svg>`,
+};
+
+function showDevice() {
+  const d = DEVICES[info.device] || { name: info.device };
+  const pend = info.state === "pending";
+  $("devbox").innerHTML = `<div class="dev">${ICON[info.device] || ICON.echobridge}<div><b>${esc(d.name)}</b>
+    <div class="kv"><span>Firmware <b>${esc(built(info.date, info.time))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ---------------------------------------------------------------- step 1
+async function connect() {
+  if (busy) return;
+  msg($("s1msg"), "");
+  let port;
+  try {
+    port = await navigator.serial.requestPort({ filters: FILTERS });
+  } catch {
+    return; // closed the picker
+  }
+  busy = true;
+  $("connect").disabled = true;
+  try {
+    if (link) await link.close();
+    link = new Link(port);
+    msg($("s1msg"), "Talking to the unit…");
+    await link.open();
+    info = await askInfo(link);
+    if (!info) {
+      await link.close();
+      link = null;
+      msg($("s1msg"), "No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
+      return;
+    }
+    if (!DEVICES[info.device]) {
+      msg($("s1msg"), `This unit reports "${info.device}", which this page doesn't know.`, "bad");
+      return;
+    }
+    showDevice();
+    if (info.next === "none") {
+      msg($("s1msg"), "This unit still has the old flash layout with only one firmware slot. Do one Recovery install (below); after that, updates work from here.", "note");
+      return;
+    }
+    msg($("s1msg"), "Connected.", "ok");
+    $("connect").hidden = true;
+    $("disconnect").hidden = false;
+    setStep(2, 1);
+    buildChoices();
+  } catch (e) {
+    msg($("s1msg"), "Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
+  } finally {
+    busy = false;
+    $("connect").disabled = false;
+  }
+}
+
+async function disconnect() {
+  if (busy) return;
+  if (link) await link.close();
+  link = info = image = imageInfo = null;
+  $("devbox").innerHTML = "";
+  $("choices").innerHTML = "";
+  $("connect").hidden = false;
+  $("disconnect").hidden = true;
+  $("install").disabled = true;
+  msg($("s1msg"), "");
+  msg($("s2msg"), "");
+  setStep(1, 0);
+}
+
+// ---------------------------------------------------------------- step 2
+function buildChoices() {
+  const rel = releasesFor(info.device);
+  const latest = rel[0];
+  let h = "";
+  if (latest)
+    h += `<label class="opt"><input type="radio" name="src" value="latest" checked><span><b>Latest: ${esc(latest.version)}</b><small>${esc(latest.notes || "")}</small></span></label>`;
+  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "echophone" ? "echophone" : "echobridge_rev2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
+  $("choices").innerHTML = h;
+  for (const r of document.querySelectorAll("input[name=src]")) r.addEventListener("change", pick);
+  $("file").addEventListener("change", pick);
+  pick();
+}
+
+async function pick() {
+  image = imageInfo = null;
+  $("install").disabled = true;
+  const src = document.querySelector("input[name=src]:checked")?.value;
+  let data;
+  try {
+    if (src === "latest") {
+      msg($("s2msg"), "Downloading…");
+      data = await fetchBin(releasesFor(info.device)[0].app);
+    } else {
+      const f = $("file").files[0];
+      if (!f) return msg($("s2msg"), "Pick the .bin file.");
+      data = new Uint8Array(await f.arrayBuffer());
+    }
+  } catch (e) {
+    return msg($("s2msg"), "Couldn't get the firmware: " + e.message, "bad");
+  }
+  const p = parseImage(data);
+  if (p.error) return msg($("s2msg"), p.error, "bad");
+  if (!p.device) return msg($("s2msg"), "This firmware has no device tag, so it's from before the updater existed. Use a newer build.", "bad");
+  if (p.device !== info.device)
+    return msg($("s2msg"), `This firmware is for the ${DEVICES[p.device]?.name || p.device}, but the connected unit is an ${DEVICES[info.device].name}.`, "bad");
+  if (p.size > +info.max) return msg($("s2msg"), `Too big: ${kb(p.size)}, the slot holds ${kb(+info.max)}.`, "bad");
+  image = data;
+  imageInfo = p;
+  const same = p.date === info.date && p.time === info.time;
+  msg($("s2msg"), `${DEVICES[p.device].name} firmware built ${built(p.date, p.time)}, ${kb(p.size)}.` + (same ? " This is the same build the unit already has." : ""), same ? "note" : "ok");
+  $("install").disabled = false;
+  setStep(3, 2);
+}
+
+// ---------------------------------------------------------------- step 3
+async function install() {
+  if (busy || !image || !link) return;
+  busy = true;
+  $("install").disabled = true;
+  $("disconnect").disabled = true;
+  const bar = $("barfill");
+  const prevSlot = info.slot, target = info.next;
+  const t0 = performance.now();
+  try {
+    msg($("s3msg"), "Sending…");
+    const crc = crc32(image);
+    await link.send(`fwupdate ${image.length} ${crc.toString(16)}\r`);
+    const r = await link.waitFor(/UPD (READY|ERR) ?(.*)$/, 15000);
+    if (r[1] === "ERR") throw new Error(r[2]);
+    const chunk = parseInt(r[2]) || 4096;
+    for (let off = 0; off < image.length; off += chunk) {
+      await link.sendBytes(image.subarray(off, Math.min(off + chunk, image.length)));
+      const a = await link.waitFor(/UPD (OK|ERR) ?(.*)$/, 20000);
+      if (a[1] === "ERR") throw new Error(a[2]);
+      const done = +a[2];
+      const pct = (done / image.length) * 100;
+      bar.style.width = pct.toFixed(1) + "%";
+      const secs = (performance.now() - t0) / 1000;
+      $("progtxt").textContent = `${kb(done)} of ${kb(image.length)}`;
+      const left = done ? (secs / done) * (image.length - done) : 0;
+      $("progeta").textContent = left > 1 ? `about ${Math.ceil(left)} s left` : "";
+    }
+    const fin = await link.waitFor(/UPD (DONE|ERR) ?(.*)$/, 30000);
+    if (fin[1] === "ERR") throw new Error(fin[2]);
+    $("progtxt").textContent = "Written and checked";
+    $("progeta").textContent = "";
+    msg($("s3msg"), "Restarting the unit on the new firmware…");
+    await link.close();
+    info = await reconnect();
+    if (!info) throw new Error("the unit didn't come back on the cable. Unplug it, plug it in again and Connect: it will be on the new firmware, or back on the old one if the new one failed.");
+    showDevice();
+    if (info.slot !== target) {
+      msg($("s3msg"), `The new firmware didn't pass its start-up check, so the unit went back to its previous firmware (${built(info.date, info.time)}). Nothing is broken. The log below shows what it printed.`, "bad");
+      return;
+    }
+    for (let s = CONFIRM_S + 3; s > 0; s--) {
+      msg($("s3msg"), `New firmware is running. It confirms itself after ${CONFIRM_S} s of running fine: ${s} s…`);
+      await sleep(1000);
+      if (!link?.alive) break;
+    }
+    const after = link?.alive ? await askInfo(link) : await reconnect();
+    if (after) info = after;
+    showDevice();
+    if (info.slot === target && info.state === "valid") {
+      msg($("s3msg"), `Done. The ${DEVICES[info.device].name} is running firmware built ${built(info.date, info.time)}. You can unplug it.`, "ok");
+      setStep(3, 3);
+    } else if (info.slot === prevSlot) {
+      msg($("s3msg"), "The new firmware stopped during its first run, so the unit went back to the previous firmware. Nothing is broken; the log below shows what happened.", "bad");
+    } else {
+      msg($("s3msg"), `Installed, state "${info.state}". Leave it on for a minute so it can confirm itself.`, "note");
+    }
+  } catch (e) {
+    msg($("s3msg"), "Update stopped: " + e.message + ". The unit keeps its current firmware. Try again.", "bad");
+    log("(install error: " + e.message + ")");
+  } finally {
+    busy = false;
+    $("install").disabled = !image;
+    $("disconnect").disabled = false;
+  }
+}
+
+// After a restart: the Phone's USB port goes away and comes back; the
+// Bridge's stays. Find our port again (no picker needed for a granted port).
+async function reconnect() {
+  const want = link?.port.getInfo() || {};
+  const deadline = performance.now() + 30000;
+  await sleep(1500);
+  while (performance.now() < deadline) {
+    const ports = await navigator.serial.getPorts();
+    for (const p of ports) {
+      const i = p.getInfo();
+      if (i.usbVendorId !== want.usbVendorId || i.usbProductId !== want.usbProductId) continue;
+      try {
+        const l = new Link(p);
+        await l.open();
+        const got = await askInfo(l, 6);
+        if (got) {
+          link = l;
+          return got;
+        }
+        await l.close();
+      } catch {}
+    }
+    await sleep(1000);
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- recovery
+let rloader = null, rtransport = null, rguess = "";
+async function rconnect() {
+  if (busy) return;
+  let port;
+  try {
+    port = await navigator.serial.requestPort({ filters: FILTERS });
+  } catch {
+    return;
+  }
+  busy = true;
+  try {
+    if (link) await disconnect();
+    msg($("rmsg"), "Starting the chip's loader…");
+    rtransport = new Transport(port, true);
+    rloader = new ESPLoader({
+      transport: rtransport,
+      baudrate: 460800,
+      romBaudrate: 115200,
+      terminal: { clean() {}, writeLine: (s) => log(s), write: (s) => log(s) },
+    });
+    const chip = await rloader.main();
+    if (!/ESP32-S3/.test(chip)) throw new Error(`found ${chip}, not an ESP32-S3`);
+    const flashKb = await rloader.getFlashSize();
+    const usb = port.getInfo();
+    rguess = usb.usbVendorId === 0x10c4 || flashKb === 4096 ? "echobridge" : flashKb === 16384 ? "echophone" : "";
+    if (!$("rdevice").value && rguess) $("rdevice").value = rguess;
+    msg($("rmsg"), `Found an ESP32-S3 with ${flashKb / 1024} MB flash` + (rguess ? `: looks like an ${DEVICES[rguess].name}.` : ". Pick the device."), "ok");
+    $("rinstall").disabled = false;
+  } catch (e) {
+    msg($("rmsg"), "Couldn't start the loader: " + e.message + ". Echo Phone: unplug, hold Talk, plug in, let go, try again.", "bad");
+    try { await rtransport?.disconnect(); } catch {}
+    rloader = null;
+  } finally {
+    busy = false;
+  }
+}
+
+async function rinstall() {
+  if (busy || !rloader) return;
+  const dev = $("rdevice").value || rguess;
+  if (!dev) return msg($("rmsg"), "Pick the device first.", "bad");
+  if (rguess && dev !== rguess)
+    return msg($("rmsg"), `This unit looks like an ${DEVICES[rguess].name} (USB chip and flash size), not an ${DEVICES[dev].name}. Pick ${DEVICES[rguess].name}.`, "bad");
+  const rel = releasesFor(dev)[0];
+  if (!rel?.bootloader || !rel?.partitions) return msg($("rmsg"), `No recovery files for the ${DEVICES[dev].name} on this site yet.`, "bad");
+  busy = true;
+  $("rinstall").disabled = true;
+  try {
+    msg($("rmsg"), "Downloading…");
+    const [boot, parts, app] = await Promise.all([fetchBin(rel.bootloader), fetchBin(rel.partitions), fetchBin(rel.app)]);
+    const p = parseImage(app);
+    if (p.error || p.device !== dev) throw new Error("the release's app image doesn't match the device");
+    msg($("rmsg"), "Erasing and writing (about a minute)…");
+    const total = boot.length + parts.length + app.length;
+    const sizes = [boot.length, parts.length, app.length];
+    await rloader.writeFlash({
+      fileArray: [
+        { data: rloader.ui8ToBstr(boot), address: 0x0 },
+        { data: rloader.ui8ToBstr(parts), address: 0x8000 },
+        { data: rloader.ui8ToBstr(app), address: 0x10000 },
+      ],
+      flashSize: "keep",
+      flashMode: "keep",
+      flashFreq: "keep",
+      eraseAll: true,
+      compress: true,
+      reportProgress: (i, written, n) => {
+        const before = sizes.slice(0, i).reduce((a, b) => a + b, 0);
+        const frac = (before + (written / n) * sizes[i]) / total;
+        $("rbar").style.width = (frac * 100).toFixed(1) + "%";
+        $("rprog").textContent = `${Math.round(frac * 100)}%`;
+      },
+    });
+    await rloader.after("hard_reset");
+    await rtransport.disconnect();
+    rloader = null;
+    msg($("rmsg"), `Done: ${DEVICES[dev].name} firmware ${rel.version} installed. If it doesn't start by itself, unplug and plug it in again. From now on, use the normal update above.`, "ok");
+  } catch (e) {
+    msg($("rmsg"), "Recovery stopped: " + e.message + ". Unplug, plug in again and repeat recovery.", "bad");
+  } finally {
+    busy = false;
+    $("rinstall").disabled = !rloader;
+  }
+}
+
+// ---------------------------------------------------------------- start
+if (!("serial" in navigator)) {
+  $("nosupport").hidden = false;
+  for (const b of ["connect", "rconnect"]) $(b).disabled = true;
+}
+$("connect").addEventListener("click", connect);
+$("disconnect").addEventListener("click", disconnect);
+$("install").addEventListener("click", install);
+$("rconnect").addEventListener("click", rconnect);
+$("rinstall").addEventListener("click", rinstall);
+navigator.serial?.addEventListener("disconnect", (e) => {
+  if (!busy && link && e.target === link.port) disconnect();
+});
+loadManifest();

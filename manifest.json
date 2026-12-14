@@ -1,0 +1,6 @@
+{
+  "devices": {
+    "echobridge": { "name": "Echo Bridge", "releases": [] },
+    "echophone": { "name": "Echo Phone", "releases": [] }
+  }
+}

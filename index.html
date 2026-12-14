@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Echo Chamber</title>
+<meta name="description" content="Echo Chamber: update the firmware on an Echo Bridge or Echo Phone over USB, from Chrome or Edge.">
+<link rel="icon" href="assets/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion-tinged tool: a field updater for cave radios
+   IDEA a headlamp lighting a cave passage; the updater is the lit patch on the rock
+   PICTURE the passage drawn faintly behind, the updater panel where the beam lands
+   COLOUR rock black, limestone ink, pool teal for go/ok, clay for warnings, red for faults
+   TYPE Archivo 800 display + Inter text + Plex Mono for the log
+   LAYOUT logo top left; title; one column of three steps; recovery folded below */
+:root{color-scheme:dark;--rock:#0c0e10;--rock2:#14181b;--rock3:#1b2024;--ink:#e8e2d6;--mute:#9aa39f;--line:#2a3136;--teal:#6cc3b5;--tealink:#08201c;--clay:#d79a5b;--red:#ff7a6b;--panel:rgba(20,24,27,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--rock);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;min-height:100svh;overflow-x:clip}
+#cave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 64px max(5vw,16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header img{height:48px;width:auto}
+.lang{font-size:13px;color:var(--mute)}
+h1{font:800 clamp(34px,6vw,56px)/1.02 Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:44px 0 10px}
+.sub{color:var(--mute);max-width:58ch;margin:0 0 28px;font-size:17px}
+.warn{border:1px solid var(--clay);background:rgba(215,154,91,.08);color:var(--ink);padding:12px 14px;border-radius:8px;margin-bottom:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 16px;padding:22px 22px 22px 18px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.num{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:800 16px Archivo,sans-serif;color:var(--mute)}
+.step.active .num{border-color:var(--teal);color:var(--teal)}
+.step.done .num{background:var(--teal);border-color:var(--teal);color:var(--tealink)}
+.step.off{opacity:.45}
+h2{font:800 22px/1.2 Archivo,Inter,sans-serif;margin:4px 0 6px}
+.step p{margin:0 0 12px;color:var(--mute)}
+button{font:600 16px Inter,sans-serif;border-radius:10px;padding:12px 20px;min-height:46px;cursor:pointer;border:1px solid var(--line);background:var(--rock3);color:var(--ink)}
+button.go{background:var(--teal);border-color:var(--teal);color:var(--tealink)}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:14px;padding:14px;border-radius:10px;background:var(--rock2);border:1px solid var(--line)}
+.dev svg{width:64px;height:64px}
+.dev b{font:800 20px Archivo,sans-serif;display:block}
+.kv{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}
+.kv span b{font:600 14px Inter,sans-serif;color:var(--ink);display:inline}
+.choice{display:grid;gap:10px;margin-top:4px}
+.opt{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--rock2);cursor:pointer}
+.opt:has(input:checked){border-color:var(--teal)}
+.opt input{margin:4px 0 0;width:18px;height:18px;accent-color:var(--teal)}
+.opt small{display:block;color:var(--mute);font-size:14px}
+input[type=file]{font:14px Inter,sans-serif;color:var(--mute);margin-top:10px;max-width:100%}
+input[type=file]::file-selector-button{font:600 15px Inter,sans-serif;border-radius:8px;padding:8px 14px;margin-right:12px;border:1px solid var(--line);background:var(--rock3);color:var(--ink);cursor:pointer}
+.msg{font-size:15px;margin-top:10px}
+.msg.ok{color:var(--teal)}.msg.bad{color:var(--red)}.msg.note{color:var(--clay)}
+.bar{height:12px;border-radius:6px;background:var(--rock3);overflow:hidden;margin:14px 0 6px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3f8f84,var(--teal));transition:width .2s}
+.prog{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+details{margin-top:22px}
+summary{cursor:pointer;color:var(--mute);font-weight:600;padding:8px 0}
+.recov{padding:18px 22px;margin-top:8px}
+.recov ol{margin:6px 0 14px;padding-left:20px;color:var(--mute)}
+select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
+pre#log{font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:#080a0b;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c2bd;margin:8px 0 0}
+footer{margin-top:36px;color:var(--mute);font-size:13px}
+@media(max-width:520px){.step{grid-template-columns:1fr;padding:18px}.num{margin-bottom:4px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<svg id="cave" aria-hidden="true"></svg>
+<main>
+  <header>
+    <img src="assets/logo.svg" alt="Echo Products">
+    <span class="lang">Chrome or Edge on a computer</span>
+  </header>
+
+  <h1>Echo Chamber</h1>
+  <p class="sub">Firmware updates for the Echo Bridge and Echo Phone. Plug your Echo Bridge or Echo Phone into this computer with a USB cable and follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
+
+  <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
+
+  <section class="panel" aria-label="Update steps">
+    <div class="step active" id="s1">
+      <div class="num">1</div>
+      <div>
+        <h2>Connect</h2>
+        <p id="s1hint">Echo Phone: its USB-C port. Echo Bridge: the USB port that is not the cell phone port. Turn the unit on, then press Connect and pick it from the list.</p>
+        <div class="row"><button class="go" id="connect">Connect</button><button id="disconnect" hidden>Disconnect</button></div>
+        <div id="devbox"></div>
+        <div class="msg" id="s1msg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="step off" id="s2">
+      <div class="num">2</div>
+      <div>
+        <h2>Choose firmware</h2>
+        <div class="choice" id="choices"></div>
+        <div class="msg" id="s2msg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="step off" id="s3">
+      <div class="num">3</div>
+      <div>
+        <h2>Install</h2>
+        <p>Keep the cable in until it says done. It takes about 30 seconds on an Echo Phone and about 2½ minutes on an Echo Bridge.</p>
+        <button class="go" id="install" disabled>Install</button>
+        <div class="bar" aria-hidden="true"><i id="barfill"></i></div>
+        <div class="prog"><span id="progtxt">Not started</span><span id="progeta"></span></div>
+        <div class="msg" id="s3msg" role="status"></div>
+      </div>
+    </div>
+  </section>
+
+  <details id="recovery">
+    <summary>Unit won't start, or never had this updater? Recovery install</summary>
+    <div class="panel recov">
+      <p>Recovery writes everything again through the chip's built-in loader: bootloader, flash layout and firmware. It also <b>erases saved settings</b>. Use it for a first install, or when the normal update can't find the unit.</p>
+      <ol>
+        <li>Echo Phone: hold <b>Talk</b> while you plug in the cable, then let go.</li>
+        <li>Echo Bridge: just plug in the computer port; the page resets it.</li>
+      </ol>
+      <div class="row">
+        <button id="rconnect">Connect for recovery</button>
+        <select id="rdevice" aria-label="Device"><option value="">Device: detect</option><option value="echobridge">Echo Bridge</option><option value="echophone">Echo Phone</option></select>
+        <button class="go" id="rinstall" disabled>Recovery install</button>
+      </div>
+      <div class="msg" id="rmsg" role="status"></div>
+      <div class="bar" aria-hidden="true"><i id="rbar"></i></div>
+      <div class="prog"><span id="rprog"></span><span></span></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Details for the curious</summary>
+    <pre id="log"></pre>
+  </details>
+
+  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers. Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.</footer>
+</main>
+
+<script>
+// The cave behind everything: rock walls receding to a dark mouth, lit
+// faintly from above by a headlamp beam. Drawn to the window size.
+{
+  const svg = document.getElementById("cave");
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  function draw() {
+    const W = innerWidth, H = innerHeight;
+    seed = 7;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const layers = [
+      { inset: 0.02, col: "#1f2529", drop: 0.10 },
+      { inset: 0.12, col: "#181d21", drop: 0.17 },
+      { inset: 0.22, col: "#131719", drop: 0.24 },
+    ];
+    let s = `<defs>
+      <radialGradient id="beam" cx="50%" cy="0%" r="85%"><stop offset="0" stop-color="#e8e2d6" stop-opacity=".16"/><stop offset=".55" stop-color="#e8e2d6" stop-opacity=".05"/><stop offset="1" stop-color="#e8e2d6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="mouth" cx="50%" cy="58%" r="30%"><stop offset="0" stop-color="#000" stop-opacity=".9"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <linearGradient id="pool" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc3b5" stop-opacity=".10"/><stop offset="1" stop-color="#6cc3b5" stop-opacity="0"/></linearGradient>
+    </defs><rect width="${W}" height="${H}" fill="#0c0e10"/><ellipse cx="${W/2}" cy="${H*0.58}" rx="${W*0.28}" ry="${H*0.22}" fill="url(#mouth)"/>`;
+    for (const L of layers) {
+      // A wall each side: a jagged edge from the ceiling to the floor.
+      for (const side of [0, 1]) {
+        const x0 = side ? W : 0, dir = side ? -1 : 1;
+        let d = `M${x0},0`;
+        const steps = 14;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const bulge = Math.sin(t * Math.PI) * W * (L.inset + 0.10) + (rnd() - 0.5) * W * 0.035;
+          d += ` L${x0 + dir * (W * L.inset + bulge * 0.6)},${t * H}`;
+        }
+        d += ` L${x0},${H} Z`;
+        s += `<path d="${d}" fill="${L.col}"/>`;
+      }
+      // Stalactites from the ceiling.
+      let c = `M0,0`;
+      const n = Math.max(24, Math.round(W / 38));
+      for (let i = 0; i <= n; i++) {
+        // Longer near the walls, short over the middle where the text is.
+        const x = (i / n) * W, edge = Math.abs(x / W - 0.5) * 2;
+        const len = H * L.drop * (0.12 + edge * 0.6) * (0.4 + rnd() * (i % 4 ? 0.6 : 1.4));
+        const w = W / n * (0.2 + rnd() * 0.15);
+        c += ` L${x - w},${len * 0.25} L${x},${len} L${x + w},${len * 0.25}`;
+      }
+      s += `<path d="${c} L${W},0 Z" fill="${L.col}"/>`;
+    }
+    // Floor with a still pool catching the light.
+    s += `<path d="M0,${H} L0,${H*0.9} Q${W*0.25},${H*0.84} ${W*0.5},${H*0.86} T${W},${H*0.88} L${W},${H} Z" fill="#101315"/>`;
+    s += `<ellipse cx="${W*0.5}" cy="${H*0.9}" rx="${W*0.22}" ry="${H*0.025}" fill="url(#pool)"/>`;
+    s += `<rect width="${W}" height="${H}" fill="url(#beam)"/>`;
+    svg.innerHTML = s;
+  }
+  draw();
+  const ro = new ResizeObserver(draw);
+  ro.observe(document.documentElement);
+}
+</script>
+<script type="module" src="flasher.js"></script>
+</body>
+</html>
