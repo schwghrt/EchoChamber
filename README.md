@@ -78,6 +78,20 @@ The event log is the unit's normal log lines (`[app] ...`, `[power] ...`).
 so the page sets the time on every connect (`time set <unix seconds>`). It
 survives sleep and restarts (including updates), not ship mode or a flat cell.
 
+## Unit log
+
+Each unit keeps a log in its own flash partition (`elog`, 128 KB, about 2000
+entries; oldest are overwritten). Every entry has the boot number, time since
+that boot, the clock time if it was set, a code, a level, a short text and five
+number fields. A new entry is written once the unit is quiet, so logging never
+interrupts audio; shutdowns and updates write straight away.
+
+Console: `log` (newest 40), `log all`, `log dump` (Echo Bus LOG frames, MSG 2,
+for the page), `clearlog` (or `log clear`).
+
+The page's **Log** tab reads it, saves it as text, and offers to clear it
+(click twice to confirm).
+
 ## Ports
 
 | Device | Port | Notes |

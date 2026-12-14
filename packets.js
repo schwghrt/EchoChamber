@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1 };
-const CRC_EXTRA = { 1: 0x5a };
+export const MSG = { STATUS: 1, LOG: 2 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c };
 export const DEV = { 1: "echobridge", 2: "echophone", 3: "devkit" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status" };
+export const MSG_NAME = { 1: "status", 2: "log" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -131,4 +131,22 @@ export function encodeStatus(r, seq = 0) {
   f[HEADER + 40] = c & 255;
   f[HEADER + 41] = c >> 8;
   return f;
+}
+
+// MSG_LOG payload: one 64-byte entry of the unit's log (src/telemetry/elog.cpp).
+export function decodeLog(p) {
+  if (p.length < 64) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  let text = "";
+  for (let i = 40; i < 64 && p[i]; i++) text += String.fromCharCode(p[i]);
+  return {
+    seq: v.getUint32(0, true),
+    boot: v.getUint32(4, true),
+    ms: v.getUint32(8, true),
+    utc: v.getUint32(12, true) || null,
+    code: v.getUint16(16, true),
+    level: ["info", "warning", "error"][p[18]] || "info",
+    p: [0, 1, 2, 3, 4].map((i) => v.getInt32(20 + i * 4, true)),
+    text,
+  };
 }

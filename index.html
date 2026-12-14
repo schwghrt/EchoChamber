@@ -124,6 +124,12 @@ table.nums td:last-child{text-align:right}
 .unit .r{text-align:right;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
 .connectbox{padding:18px 22px}
+table.logt{font-size:14px;min-width:640px}
+table.logt td,table.logt th{padding:7px 10px 7px 0;vertical-align:top;text-align:left}
+table.logt td:last-child{text-align:left;color:var(--mute)}
+table.logt .lv{font:600 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+table.logt .lv.warning{color:var(--clay)}table.logt .lv.error{color:var(--red)}table.logt .lv.info{color:var(--mute)}
+table.logt small{display:block;color:var(--mute)}
 @media(max-width:520px){.step{grid-template-columns:1fr;padding:18px}.num{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
@@ -145,6 +151,7 @@ table.nums td:last-child{text-align:right}
     <button role="tab" id="t-update" aria-controls="p-update" aria-selected="true">Update</button>
     <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
+    <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
   </nav>
 
   <div role="tabpanel" id="p-update" aria-labelledby="t-update">
@@ -247,6 +254,16 @@ table.nums td:last-child{text-align:right}
           <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre>
           <form class="tools" id="n-send" style="margin:10px 0 0"><input type="search" id="n-hex" placeholder="Send a frame to the cave network (hex, debug)" aria-label="Frame to send, hex" spellcheck="false" autocomplete="off"><button type="submit">Send</button></form></section>
       </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-log" aria-labelledby="t-log" hidden>
+    <div class="panel connectbox">
+      <h2>Unit log</h2>
+      <p class="sub" style="margin:0 0 14px">Errors and notable events the unit has kept in its own memory, across restarts and power-offs: starts and why, updates, ship mode, low battery, codec and audio trouble. Newest at the top.</p>
+      <div class="tools"><button class="go" id="l-read">Read log</button><button id="l-save" disabled>Save</button><button id="l-clear" disabled>Clear log</button></div>
+      <div class="msg" id="l-msg" role="status"></div>
+      <div style="overflow-x:auto;margin-top:10px"><table class="nums logt" id="l-table"></table></div>
     </div>
   </div>
 

@@ -12,7 +12,7 @@
 // "Show sample data" plays made-up records so the layout can be judged
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
-import { fromHex, toHex, parseFrame, decodeStatus, encodeStatus, MSG } from "./packets.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -35,6 +35,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
+const TABS = ["update", "monitor", "network", "log"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
@@ -269,7 +270,7 @@ function drawRoster() {
 
 // ---------------------------------------------------------------- incoming lines
 function onLine(line) {
-  if (!mode) return;
+  if (!mode && !logReading) return;
   let m;
   if ((m = line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/))) {
     const hex = m[1].toUpperCase();
@@ -286,6 +287,12 @@ function frame(f, hex) {
   const h = parseFrame(f);
   const raw = $("n-raw").checked ? `  [${hex}]` : "";
   if (!h.ok) return busLine("bad", h.id || "?", h.type || "?", `rejected: ${h.error}${raw}`);
+  if (h.msg === MSG.LOG) {
+    const e = decodeLog(h.payload);
+    if (e && logReading) logReading.push(e), (logUnit = h.id);
+    return;
+  }
+  if (!mode) return;
   const local = h.id === localId || (mode === "demo" && h.id === "EB-3F2A");
   if (h.msg === MSG.STATUS) {
     const r = decodeStatus(h.payload, h);
@@ -387,10 +394,105 @@ async function sendFrame(e) {
   } catch {}
 }
 
+// ---------------------------------------------------------------- unit log
+// `log dump` sends every entry as an Echo Bus MSG_LOG frame, then
+// "LOG END <count> boot <current boot>" (src/telemetry/elog.cpp).
+const CODE_NAMES = {
+  0x0001: "Start", 0x0002: "Log cleared",
+  0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back",
+  0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB",
+  0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble",
+  0x0300: "PTT stuck", 0x0301: "Radio send limit",
+};
+let logReading = null, logData = null, clearArmed = 0, logUnit = null;
+async function readLog() {
+  const lmsg = $("l-msg");
+  if (!api.current()) {
+    await api.connect();
+    if (!api.current()) return msg(lmsg, "Not connected. See the Update tab for what went wrong.", "bad");
+  }
+  const { link, info } = api.current();
+  $("l-read").disabled = true;
+  logReading = [];
+  msg(lmsg, "Reading the log…");
+  try {
+    await link.send("log dump\r");
+    const m = await link.waitFor(/LOG END (\d+) boot (\d+)|no log partition|unknown command/, 180000);
+    if (!m[1]) throw new Error(/partition/.test(m[0]) ? "this unit has the old flash layout: one Recovery install adds the log" : "this unit's firmware has no log yet: update it first");
+    logData = { entries: logReading.slice(), boot: +m[2], id: logUnit || localId || info.device, at: new Date() };
+    msg(lmsg, `${logData.entries.length} entries. This is start number ${logData.boot} of this unit.`, "ok");
+    drawLog();
+    $("l-save").disabled = $("l-clear").disabled = false;
+  } catch (e) {
+    msg(lmsg, "Couldn't read the log: " + e.message + ".", "bad");
+  } finally {
+    logReading = null;
+    $("l-read").disabled = false;
+  }
+}
+function ago(e) {
+  const back = logData.boot - e.boot;
+  return back === 0 ? "this start" : back === 1 ? "last start" : `${back} starts ago`;
+}
+function details(e) {
+  const p = e.p;
+  switch (e.code) {
+    case 0x0001: return `reset reason ${p[0]}` + (p[1] ? `, woken by ${p[1]}` : "");
+    case 0x0002: return `${p[0]} entries erased`;
+    case 0x0010: return `${(p[0] / 1024).toFixed(0)} KB`;
+    case 0x0100: return ["", "power button", "idle on battery", "battery critical", "USB unplugged while off"][p[0]] || "";
+    case 0x0101: return `${p[0]} %, ${(p[1] / 1000).toFixed(2)} V`;
+    case 0x0200: return `codec ${String.fromCharCode(p[0])}, ${p[1] ? "fine after" : "still bad"}`;
+    case 0x0201: return `codec ${String.fromCharCode(p[0])}`;
+    case 0x0202: return `${p[0]} blocks missed, ${p[1]} read errors, ${p[2]} late, ${p[3]} overloaded, worst load ${p[4]} %`;
+    default: return p.some((x) => x) ? p.join(", ") : "";
+  }
+}
+function drawLog() {
+  const rows = logData.entries.slice().reverse();
+  $("l-table").innerHTML = rows.length
+    ? `<tr><th>#</th><th>When</th><th>Level</th><th>What</th><th>Details</th></tr>` +
+      rows
+        .map((e) => `<tr><td>${e.seq}</td><td>${esc(ago(e))}<small>${(e.ms / 1000).toFixed(1)} s after start${e.utc ? " · " + esc(new Date(e.utc * 1000).toLocaleString()) : ""}</small></td>
+          <td><span class="lv ${e.level}">${e.level}</span></td><td>${esc(CODE_NAMES[e.code] || "Code " + e.code.toString(16).padStart(4, "0"))}<small>${esc(e.text)}</small></td><td>${esc(details(e))}</td></tr>`)
+        .join("")
+    : `<tr><td class="empty">The log is empty.</td></tr>`;
+}
+function saveLog() {
+  if (!logData) return;
+  const lines = logData.entries.map((e) =>
+    [e.seq, `boot ${e.boot} (${ago(e)})`, `${(e.ms / 1000).toFixed(1)} s`, e.utc ? new Date(e.utc * 1000).toISOString() : "-", e.level, "0x" + e.code.toString(16).padStart(4, "0"), CODE_NAMES[e.code] || "", e.text, e.p.join(" ")].join("\t"));
+  save(`echo-log-${logData.id}-${stamp()}.txt`, `Echo unit ${logData.id}, read ${logData.at.toISOString()}, current start ${logData.boot}\n` + lines.join("\n") + "\n");
+}
+async function clearLog() {
+  const b = $("l-clear");
+  if (Date.now() - clearArmed > 5000) {
+    clearArmed = Date.now();
+    b.textContent = "Erase it? Click again";
+    setTimeout(() => { if (Date.now() - clearArmed >= 5000) b.textContent = "Clear log"; }, 5100);
+    return;
+  }
+  clearArmed = 0;
+  b.textContent = "Clear log";
+  const cur = api.current();
+  if (!cur) return msg($("l-msg"), "Not connected.", "bad");
+  msg($("l-msg"), "Clearing (a couple of seconds)…");
+  try {
+    await cur.link.send("clearlog\r");
+    await cur.link.waitFor(/LOG CLEARED/, 15000);
+    await readLog();
+  } catch (e) {
+    msg($("l-msg"), "Couldn't clear the log: " + e.message + ".", "bad");
+  }
+}
+
 // Called by flasher.js.
 export function initMonitor(hooks) {
   api = hooks;
-  for (const t of ["update", "monitor", "network"]) $("t-" + t).addEventListener("click", () => selectTab(t));
+  for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
+  $("l-read").addEventListener("click", readLog);
+  $("l-save").addEventListener("click", saveLog);
+  $("l-clear").addEventListener("click", clearLog);
   $("m-connbtn").addEventListener("click", () => connectAndStart($("m-msg")));
   $("n-connbtn").addEventListener("click", () => connectAndStart($("n-msg")));
   $("m-demo").addEventListener("click", startDemo);
@@ -422,7 +524,7 @@ export function initMonitor(hooks) {
 async function selectTab(t) {
   if (t === tab) return;
   tab = t;
-  for (const x of ["update", "monitor", "network"]) {
+  for (const x of TABS) {
     $("t-" + x).setAttribute("aria-selected", String(x === t));
     $("p-" + x).hidden = x !== t;
   }
