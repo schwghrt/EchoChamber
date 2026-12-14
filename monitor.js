@@ -403,6 +403,7 @@ const CODE_NAMES = {
   0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB",
   0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble",
   0x0300: "PTT stuck", 0x0301: "Radio send limit",
+  0x0400: "Factory step", 0x0401: "Factory test passed", 0x0402: "Factory test FAILED", 0x0403: "Factory flash test",
 };
 let logReading = null, logData = null, clearArmed = 0, logUnit = null;
 async function readLog() {
@@ -445,6 +446,10 @@ function details(e) {
     case 0x0200: return `codec ${String.fromCharCode(p[0])}, ${p[1] ? "fine after" : "still bad"}`;
     case 0x0201: return `codec ${String.fromCharCode(p[0])}`;
     case 0x0202: return `${p[0]} blocks missed, ${p[1]} read errors, ${p[2]} late, ${p[3]} overloaded, worst load ${p[4]} %`;
+    case 0x0400: return `step ${p[0]} ${["passed", "FAILED", "skipped"][p[1]] || ""}` + (p.slice(2).some((x) => x) ? `, readings ${p.slice(2).map((x) => (x / 10).toFixed(1)).join(" / ")}` : "");
+    case 0x0401: return `${p[0]} steps passed` + (p[1] ? `, ${p[1]} skipped` : "");
+    case 0x0402: return `${p[0]} of ${p[2]} failed (steps ${[...Array(31).keys()].filter((n) => (p[3] >>> n) & 1).join(", ")})` + (p[1] ? `, ${p[1]} skipped` : "");
+    case 0x0403: return `start ${p[0]}, room for ${p[1]} entries`;
     default: return p.some((x) => x) ? p.join(", ") : "";
   }
 }
