@@ -1,0 +1,134 @@
+// Echo Bus frames (src/telemetry/packet.h; keep the two in step).
+//
+//   0 STX 0xEC | 1 LEN | 2 SEQ | 3 SRC (2) | 5 DEV | 6 MSG | 7 payload | CRC (2)
+// CRC-16/MCRF4XX over LEN..payload, then the message's CRC_EXTRA byte.
+
+export const STX = 0xec;
+export const HEADER = 7;
+export const MSG = { STATUS: 1 };
+const CRC_EXTRA = { 1: 0x5a };
+export const DEV = { 1: "echobridge", 2: "echophone", 3: "devkit" };
+const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
+export const MSG_NAME = { 1: "status" };
+
+export function crc16(bytes, crc = 0xffff) {
+  for (const b of bytes) {
+    let t = (b ^ (crc & 0xff)) & 0xff;
+    t = (t ^ (t << 4)) & 0xff;
+    crc = ((crc >> 8) ^ (t << 8) ^ (t << 3) ^ (t >> 4)) & 0xffff;
+  }
+  return crc;
+}
+
+export function fromHex(h) {
+  if (!/^([0-9a-f]{2})+$/i.test(h)) return null;
+  const u8 = new Uint8Array(h.length / 2);
+  for (let i = 0; i < u8.length; i++) u8[i] = parseInt(h.substr(i * 2, 2), 16);
+  return u8;
+}
+export const toHex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0").toUpperCase()).join("");
+
+// Checks and splits a frame. Returns { ok, error?, seq, src, id, dev, msg, payload }.
+export function parseFrame(f) {
+  if (!f || f.length < HEADER + 2 || f[0] !== STX) return { ok: false, error: "not a frame" };
+  const len = f[1];
+  if (f.length !== HEADER + len + 2) return { ok: false, error: "wrong length" };
+  const msg = f[6];
+  const src = f[3] | (f[4] << 8);
+  const head = { seq: f[2], src, dev: DEV[f[5]] || `dev${f[5]}`, id: `${DEV_PREFIX[f[5]] || "??"}-${src.toString(16).toUpperCase().padStart(4, "0")}`, msg, type: MSG_NAME[msg] || `msg${msg}` };
+  if (!(msg in CRC_EXTRA)) return { ok: false, error: "unknown message", ...head };
+  const c = crc16([CRC_EXTRA[msg]], crc16(f.subarray(1, HEADER + len)));
+  if (f[HEADER + len] !== (c & 0xff) || f[HEADER + len + 1] !== c >> 8) return { ok: false, error: "CRC", ...head };
+  return { ok: true, ...head, payload: f.subarray(HEADER, HEADER + len) };
+}
+
+const NA8 = -128;
+const lvl = (v) => (v === NA8 ? undefined : v);
+const IN_KEYS = ["cave", "hsmic", "mic", "radio", "cell"];
+const OUT_KEYS = ["cave", "radio", "hs", "spk", "cell"];
+const ALC_KEYS = ["cave", "hsmic", "mic", "radio"];
+const ERLE_KEYS = ["spk", "line", "hs"];
+
+// MSG_STATUS payload -> the record the monitor draws. Fields a device
+// doesn't have are left out. A longer payload (newer firmware) is fine.
+export function decodeStatus(p, head) {
+  if (p.length < 40) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  const i8 = (o) => v.getInt8(o), u8 = (o) => v.getUint8(o);
+  const power = u8(13), lr = u8(14), talk = u8(15), plug = u8(16), vol = u8(17), caps = u8(39);
+  const r = {
+    id: head.id, dev: head.dev, seq: head.seq,
+    utc: v.getUint32(0, true) || null,
+    t: v.getUint32(4, true) * 1000,
+    bat: {
+      in: power & 1,
+      pct: i8(8) < 0 ? null : i8(8),
+      mv: v.getUint16(9, true),
+      ma: v.getInt16(11, true) === -32768 ? null : v.getInt16(11, true),
+      chg: ["battery", "usb", "charging", "full"][(power >> 1) & 3],
+    },
+    pwr: ["active", "quiet", "dark", "active"][(power >> 3) & 3],
+    ring: ["", "in", "out", ""][(lr >> 2) & 3],
+    talk: { ptt: talk & 1, hs: (talk >> 1) & 1, cave: (talk >> 2) & 1 },
+    in: {}, out: {}, alc: {}, erle: {},
+    vol: [vol >> 4, vol & 15],
+    plug: { hs: plug & 1 },
+  };
+  if (caps & 4) r.line = ["unknown", "phones", "open", "shorted"][lr & 3];
+  if (caps & 1) {
+    r.talk.radio = (talk >> 3) & 1;
+    r.plug.radio = (plug >> 1) & 1;
+    r.plug.keyed = (plug >> 2) & 1;
+  }
+  if (caps & 2) {
+    r.talk.call = (talk >> 4) & 1;
+    r.plug.phone = (plug >> 3) & 1;
+    r.plug.usb = (plug >> 4) & 1;
+  }
+  IN_KEYS.forEach((k, i) => lvl(i8(18 + i)) !== undefined && (r.in[k] = i8(18 + i)));
+  OUT_KEYS.forEach((k, i) => lvl(i8(23 + i)) !== undefined && (r.out[k] = i8(23 + i)));
+  ALC_KEYS.forEach((k, i) => i8(28 + i) !== NA8 && (r.alc[k] = i8(28 + i) / 2));
+  ERLE_KEYS.forEach((k, i) => {
+    const e = u8(32 + i);
+    if (e !== 254) r.erle[k] = e === 255 ? null : e / 2;
+  });
+  if (caps & 8 && u8(35) !== 0xff) r.beam = { on: u8(35) >> 7, az: (u8(35) & 7) * 45, spread: u8(36) / 10, sw: u8(37) };
+  if (caps & 3) r.cpu = u8(38); // Echo Bridge only
+  return r;
+}
+
+// Status record -> MSG_STATUS frame (the page's sample data, and tests).
+export function encodeStatus(r, seq = 0) {
+  const p = new Uint8Array(40);
+  const v = new DataView(p.buffer);
+  const devCode = { echobridge: 1, echophone: 2, devkit: 3 }[r.dev] || 1;
+  const src = parseInt((r.id || "").split("-")[1] || "0", 16);
+  v.setUint32(0, r.utc || 0, true);
+  v.setUint32(4, Math.floor((r.t || 0) / 1000), true);
+  const b = r.bat || {};
+  v.setInt8(8, b.pct ?? -1);
+  v.setUint16(9, b.mv || 0, true);
+  v.setInt16(11, b.ma ?? -32768, true);
+  v.setUint8(13, (b.in ? 1 : 0) | (Math.max(0, ["battery", "usb", "charging", "full"].indexOf(b.chg)) << 1) | (Math.max(0, ["active", "quiet", "dark"].indexOf(r.pwr)) << 3));
+  v.setUint8(14, Math.max(0, ["unknown", "phones", "open", "shorted"].indexOf(r.line)) | (Math.max(0, ["", "in", "out"].indexOf(r.ring || "")) << 2));
+  const t = r.talk || {}, pl = r.plug || {};
+  v.setUint8(15, (t.ptt ? 1 : 0) | (t.hs ? 2 : 0) | (t.cave ? 4 : 0) | (t.radio ? 8 : 0) | (t.call ? 16 : 0));
+  v.setUint8(16, (pl.hs ? 1 : 0) | (pl.radio ? 2 : 0) | (pl.keyed ? 4 : 0) | (pl.phone ? 8 : 0) | (pl.usb ? 16 : 0));
+  v.setUint8(17, ((r.vol?.[0] || 0) << 4) | ((r.vol?.[1] || 0) & 15));
+  IN_KEYS.forEach((k, i) => v.setInt8(18 + i, r.in?.[k] ?? NA8));
+  OUT_KEYS.forEach((k, i) => v.setInt8(23 + i, r.out?.[k] ?? NA8));
+  ALC_KEYS.forEach((k, i) => v.setInt8(28 + i, r.alc?.[k] == null ? NA8 : Math.round(r.alc[k] * 2)));
+  ERLE_KEYS.forEach((k, i) => v.setUint8(32 + i, !r.erle || !(k in r.erle) ? 254 : r.erle[k] == null ? 255 : Math.min(253, Math.round(r.erle[k] * 2))));
+  v.setUint8(35, r.beam ? (r.beam.on ? 0x80 : 0) | ((r.beam.az / 45) & 7) : 0xff);
+  v.setUint8(36, r.beam ? Math.round(r.beam.spread * 10) : 0);
+  v.setUint8(37, r.beam ? Math.min(255, r.beam.sw) : 0);
+  v.setUint8(38, r.cpu || 0);
+  v.setUint8(39, (devCode === 2 ? 8 : 1 | 2 | 4));
+  const f = new Uint8Array(HEADER + 40 + 2);
+  f.set([STX, 40, seq & 255, src & 255, src >> 8, devCode, MSG.STATUS]);
+  f.set(p, HEADER);
+  const c = crc16([CRC_EXTRA[1]], crc16(f.subarray(1, HEADER + 40)));
+  f[HEADER + 40] = c & 255;
+  f[HEADER + 41] = c >> 8;
+  return f;
+}

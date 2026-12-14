@@ -133,7 +133,7 @@ class Link {
       this.buf = this.buf.slice(i + 1);
       this.onLine?.(line);
       // Live monitor status lines (4 a second) stay out of the log.
-      if (/(MON|BUS) \{/.test(line)) continue;
+      if (/BUS [0-9A-F]{18,}/i.test(line)) continue;
       if (line.trim()) log("‹ " + line);
       let taken = false;
       for (const w of this.waiters.slice()) {

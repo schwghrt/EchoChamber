@@ -242,9 +242,10 @@ table.nums td:last-child{text-align:right}
     <div id="n-live" hidden>
       <div class="grid">
         <section class="panel card" aria-labelledby="h-roster" style="grid-column:1/-1"><h3 id="h-roster">On the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="roster" id="n-roster"></div></section>
-        <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Bus console</h3>
-          <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label><input type="checkbox" id="n-status"> Status lines</label><label title="Debug: the packet bytes as received, before decoding"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>
-          <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre></section>
+        <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Echo Bus console</h3>
+          <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label><input type="checkbox" id="n-status"> Status lines</label><label title="Debug: each frame's bytes as received, in hex"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>
+          <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre>
+          <form class="tools" id="n-send" style="margin:10px 0 0"><input type="search" id="n-hex" placeholder="Send a frame to the cave network (hex, debug)" aria-label="Frame to send, hex" spellcheck="false" autocomplete="off"><button type="submit">Send</button></form></section>
       </div>
     </div>
   </div>

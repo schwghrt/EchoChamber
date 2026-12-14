@@ -37,35 +37,42 @@ layout, or a unit whose firmware can't answer. It guesses the device from the
 USB chip and flash size (Bridge: CP2102N, 4 MB; Phone: ESP32-S3 USB, 16 MB).
 Echo Phone: hold Talk while plugging in. Recovery erases saved settings.
 
-## Live monitor and network view
+## Live monitor, network view and Echo Bus
 
 The Monitor and Network tabs use the same USB connection. The page sends
 `mon on` (again every 60 s; the unit stops by itself 180 s after the last
 one) and `mon off` when you leave those tabs. Code: `src/telemetry/`, page:
-`monitor.js`. Open the page with `?demo` to see made-up sample data.
+`monitor.js` and `packets.js`. Open the page with `?demo` for sample data.
 
-The unit prints one status line every 250 ms:
+Everything travels as **Echo Bus** frames (Sam, 2026-12-14), the same frames
+the cave network will carry, in the spirit of MAVLink. Over USB each frame is
+one line, `BUS ` + the frame in hex, among the normal log lines:
 
-    MON {"id":"EB-3F2A","dev":"echobridge","t":81234,"utc":1797285600,"bat":{...},...}
-
-| Field | Meaning |
+| Byte | Field |
 |---|---|
-| id | Unit ID: EB / EP / DK + last two MAC bytes |
-| t, utc | ms since boot; clock in Unix seconds (null until set) |
-| bat | in (cell present), pct, mv, ma (null on USB / Echo Phone), chg: battery, usb, charging, full |
-| pwr | active, quiet (amps off, LEDs dim), dark (idle on USB) |
-| line, ring | Bridge cave line: phones, open, shorted, unknown; ring: in, out or "" |
-| talk | ptt, hs (headset PTT), cave (voice from the line), radio, call: 0/1 |
-| in, out | peak level per channel, whole dBFS (-99 = silence); outputs after the limiter |
-| alc, erle | ALC gain and echo canceller ERLE in dB (null = canceller off) |
-| beam | Echo Phone: on, az (degrees, 0 = logo), spread (dB), sw (switches) |
-| vol, plug | [speaker, headset] steps 0-10; what's plugged in |
-| cpu | Bridge audio core load, % |
+| 0 | STX 0xEC |
+| 1 | LEN, payload length |
+| 2 | SEQ, sender's frame counter |
+| 3-4 | SRC, sender unit ID (last two MAC bytes; shown as EB-/EP-/DK-xxxx) |
+| 5 | DEV: 1 Echo Bridge, 2 Echo Phone, 3 devkit |
+| 6 | MSG, message id |
+| 7.. | payload |
+| end | CRC-16/MCRF4XX over LEN..payload plus the message's CRC_EXTRA byte |
+
+MSG 1 STATUS (40 bytes, 4 a second): clock, uptime, battery, power state,
+line and ring, who's talking, what's plugged in, volumes, levels in and out
+(dBFS), ALC gains, echo canceller ERLE, mic beam, CPU load, and which ports
+this device has. Byte layout: `src/telemetry/packet.h` (firmware) and
+`packets.js` (page); keep them in step. Messages may grow at the end; a
+layout change otherwise needs a new CRC_EXTRA.
+
+Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
+clock on), RANGE (Echo Monitor distances). Each unit passes frames it has
+received and checked up the USB link unchanged. The other way, `BUS <hex>`
+from the computer is checked and sent out on the cave network as it is (for
+debugging; the unit answers `BUS HELD` until the network exists).
 
 The event log is the unit's normal log lines (`[app] ...`, `[power] ...`).
-Once the cave network exists, each unit buffers what it receives and, once a
-packet is decoded and checked, passes it up as `BUS {"from":"EP-1A2B","type":...}`;
-raw packet bytes are a debug option only (Sam, 2026-12-14).
 
 **Clock:** neither board has a 32 kHz crystal or a backup battery for a clock,
 so the page sets the time on every connect (`time set <unix seconds>`). It

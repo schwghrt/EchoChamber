@@ -1,17 +1,18 @@
 // Live monitor and network view (web/flasher, Echo Chamber).
 //
-// The unit streams one status record per line after `mon on`
-// (src/telemetry/telemetry.cpp):
-//   MON {"id":"EB-3F2A","dev":"echobridge","t":81234,"bat":{...},...}
+// Everything travels as Echo Bus frames (packets.js, src/telemetry/packet.h),
+// the same frames the cave network will carry. After `mon on` the unit sends
+// its status frame 4 times a second as a line "BUS <hex>"; frames it relays
+// from the cave network will come up the same way, once that exists (each
+// unit passes a frame on once it has decoded and checked it, Sam 2026-12-14).
 // Its normal log lines ("[app] PTT talk", "[power] quiet ...") are the event
-// log. Messages that other units send over the cave network will arrive as
-//   BUS {"from":"EP-1A2B","type":"status",...}
-// once that network exists: each unit buffers what it receives and passes a
-// packet up the USB link once it has decoded and checked it (Sam,
-// 2026-12-14). Raw packet bytes are a debug option only.
+// log. The bus console can also send a frame: the unit checks it and puts it
+// out on the cave network unchanged (debugging).
 //
 // "Show sample data" plays made-up records so the layout can be judged
 // without a unit; the page marks it SAMPLE DATA everywhere.
+
+import { fromHex, toHex, parseFrame, decodeStatus, encodeStatus, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -36,7 +37,7 @@ const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Cha
 let api = null; // { connect(), current() } from flasher.js
 let tab = "update";
 let mode = null; // null | "live" | "demo"
-let rec = null, lastAt = 0;
+let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
 let keepTimer = null, staleTimer = null, demoTimer = null;
 const units = new Map(); // id -> { rec, at, local, dist }
 const events = [];
@@ -244,9 +245,9 @@ function drawBus() {
 }
 // Compact one-line form of a record for the console.
 function brief(o) {
-  const skip = new Set(["id", "from", "dev", "type", "t", "raw"]);
+  const skip = new Set(["id", "from", "dev", "type", "t", "raw", "seq", "utc"]);
   const part = (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? `${k}{${Object.entries(v).map(([a, b]) => `${a}:${b}`).join(" ")}}` : `${k}:${Array.isArray(v) ? v.join("/") : v}`);
-  return Object.entries(o).filter(([k]) => !skip.has(k)).map(([k, v]) => part(k, v)).join("  ");
+  return Object.entries(o).filter(([k, v]) => !skip.has(k) && v !== undefined).map(([k, v]) => part(k, v)).join("  ");
 }
 
 // ---------------------------------------------------------------- roster
@@ -270,28 +271,33 @@ function drawRoster() {
 function onLine(line) {
   if (!mode) return;
   let m;
-  if ((m = line.match(/MON (\{.*\})\s*$/))) {
-    let r;
-    try {
-      r = JSON.parse(m[1]);
-    } catch {
-      return;
-    }
-    take(r, true);
-    busLine("mon", r.id, "status", brief(r));
-  } else if ((m = line.match(/BUS (\{.*\})\s*$/))) {
-    let b;
-    try {
-      b = JSON.parse(m[1]);
-    } catch {
-      return;
-    }
-    const id = b.from || "?";
-    if (b.type === "status") units.set(id, { rec: { ...b, id }, at: Date.now(), local: false, dist: b.dist ?? units.get(id)?.dist });
-    busLine("bus", id, b.type || "?", brief(b) + ($("n-raw").checked && b.raw ? `  raw ${b.raw}` : ""));
-    drawRoster();
+  if ((m = line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/))) {
+    const hex = m[1].toUpperCase();
+    // The Bridge echoes what we type: our own frame coming back isn't news.
+    if (hex === lastSent.hex && Date.now() - lastSent.at < 2000) return;
+    frame(fromHex(hex), hex);
+  } else if ((m = line.match(/BUS (OK|ERR|HELD)\b ?(.*)$/))) {
+    busLine("note", "", "sent", m[1] === "OK" ? "frame sent on the cave network" : m[2] || m[1]);
   } else if (/^\s*\[\w+\]/.test(line)) {
     addEvent(line.trim());
+  }
+}
+function frame(f, hex) {
+  const h = parseFrame(f);
+  const raw = $("n-raw").checked ? `  [${hex}]` : "";
+  if (!h.ok) return busLine("bad", h.id || "?", h.type || "?", `rejected: ${h.error}${raw}`);
+  const local = h.id === localId || (mode === "demo" && h.id === "EB-3F2A");
+  if (h.msg === MSG.STATUS) {
+    const r = decodeStatus(h.payload, h);
+    if (!r) return busLine("bad", h.id, h.type, "status too short" + raw);
+    if (local) take(r, true);
+    else {
+      units.set(h.id, { rec: r, at: Date.now(), local: false, dist: units.get(h.id)?.dist ?? null });
+      drawRoster();
+    }
+    busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
+  } else {
+    busLine("bus", h.id, `${h.type} #${h.seq}`, `${h.payload.length} bytes` + raw);
   }
 }
 function take(r, local) {
@@ -323,7 +329,8 @@ async function startLive() {
   for (const el of [$("m-msg"), $("n-msg")]) msg(el, "Starting the live view…");
   try {
     await link.send("mon on\r");
-    await link.waitFor(/MONITOR on/, 2500);
+    const r = await link.waitFor(/MONITOR on.*?unit (\S+)/, 2500);
+    localId = r[1];
   } catch {
     mode = null;
     for (const el of [$("m-msg"), $("n-msg")])
@@ -364,6 +371,22 @@ async function connectAndStart(msgEl) {
   if (wanted() && !mode) await startLive(); // connect() may have started it already
 }
 
+// Bus console: send a frame (hex) to the unit, which checks it and puts it
+// out on the cave network unchanged.
+async function sendFrame(e) {
+  e.preventDefault();
+  const hex = $("n-hex").value.replace(/\s+/g, "").toUpperCase();
+  const f = fromHex(hex);
+  const h = f && parseFrame(f);
+  if (!h?.ok) return busLine("bad", "page", "send", `not sent: ${h ? h.error : "not hex"}`);
+  if (mode !== "live") return busLine("note", "page", "send", "sample data: nothing to send to");
+  lastSent = { hex, at: Date.now() };
+  busLine("note", "page", "send", `${h.type} frame from ${h.id} → unit`);
+  try {
+    await api.current()?.link.send(`BUS ${hex}\r`);
+  } catch {}
+}
+
 // Called by flasher.js.
 export function initMonitor(hooks) {
   api = hooks;
@@ -378,8 +401,8 @@ export function initMonitor(hooks) {
   $("m-save").addEventListener("click", () => save(`echo-events-${rec?.id || "unit"}-${stamp()}.txt`, events.map((e) => `${e.at.toISOString()}  ${e.line}`).join("\n") + "\n"));
   $("n-filter").addEventListener("input", drawBus);
   $("n-status").addEventListener("change", drawBus);
-  $("n-raw").disabled = true;
-  $("n-raw").parentElement.title = "Debug: packet bytes as received. Available once the cave network exists.";
+  $("n-raw").addEventListener("change", drawBus);
+  $("n-send").addEventListener("submit", sendFrame);
   $("n-clear").addEventListener("click", () => ((bus.length = 0), drawBus()));
   $("n-save").addEventListener("click", () => save(`echo-bus-${stamp()}.txt`, bus.map((b) => `${b.at.toISOString()}  ${b.id}  ${b.type}  ${b.body}`).join("\n") + "\n"));
   clearInterval(staleTimer);
@@ -429,6 +452,7 @@ function startDemo() {
   events.length = 0;
   bus.length = 0;
   meterKeys = "";
+  localId = "EB-3F2A";
   showLive(true);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
@@ -479,16 +503,20 @@ function startDemo() {
       plug: { hs: 0, radio: 1, keyed: talk.ptt || talk.cave ? 1 : 0, phone: phase === "call" || phase === "idle2" ? 1 : 0, usb: phase === "call" ? 1 : 0 },
       cpu: talk.call ? 41 : 27,
     };
-    take(r, true);
-    if (step % 4 === 0) busLine("mon", r.id, "status", brief(r));
+    // Same path as a real unit: encode to an Echo Bus frame, then decode.
+    onLine("BUS " + toHex(encodeStatus(r, step)));
     if (step % 8 === 0) {
       const o = others[(step / 8) % others.length];
-      const b = { from: o.id, dev: o.dev, type: "status", dist: o.dist, bat: { pct: o.pct }, pwr: "active", talk: { ptt: 0, cave: talk.cave }, ring: phase === "ringin" ? "in" : "" };
-      units.set(o.id, { rec: { ...b, id: o.id }, at: Date.now(), local: false, dist: o.dist });
-      busLine("bus", o.id, "status", brief(b));
+      const b = {
+        id: o.id, dev: o.dev, t: r.t - 500000, utc: r.utc, line: "phones", pwr: "active", ring: phase === "ringin" ? "in" : "",
+        bat: { in: 1, pct: o.pct, mv: 3800, chg: "battery" }, talk: { ptt: 0, cave: talk.cave },
+        in: { cave: talk.cave ? -26 : -70 }, out: { spk: talk.cave ? -14 : -99 }, alc: { cave: 5 }, erle: { spk: 20 }, vol: [5, 5], plug: { hs: 0 },
+        beam: o.dev === "echophone" ? { on: 1, az: 90, spread: 1.6, sw: 3 } : undefined,
+      };
+      onLine("BUS " + toHex(encodeStatus(b, step / 8)));
+      const u = units.get(o.id);
+      if (u) u.dist = o.dist; // made up: the Echo Monitor's ranging doesn't exist yet
     }
-    if (phase === "ringin" && step % 10 === 0) busLine("bus", "EP-7A12", "ring", "ring:out  len:2000ms");
-    if (phase === "ptt" && step % 20 === 0) busLine("bus", "EB-3F2A", "talk", "ptt:1  ch:cave");
     step++;
   }, 250);
 }
