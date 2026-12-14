@@ -1,0 +1,499 @@
+// Live monitor and network view (web/flasher, Echo Chamber).
+//
+// The unit streams one status record per line after `mon on`
+// (src/telemetry/telemetry.cpp):
+//   MON {"id":"EB-3F2A","dev":"echobridge","t":81234,"bat":{...},...}
+// Its normal log lines ("[app] PTT talk", "[power] quiet ...") are the event
+// log. Messages that other units send over the cave network will arrive as
+//   BUS {"from":"EP-1A2B","type":"status",...}
+// once that network exists: each unit buffers what it receives and passes a
+// packet up the USB link once it has decoded and checked it (Sam,
+// 2026-12-14). Raw packet bytes are a debug option only.
+//
+// "Show sample data" plays made-up records so the layout can be judged
+// without a unit; the page marks it SAMPLE DATA everywhere.
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const DEV_NAME = { echobridge: "Echo Bridge", echophone: "Echo Phone", devkit: "Devkit" };
+const KEEPALIVE_MS = 60000; // the unit stops after 180 s without one
+const STALE_MS = 2000;
+const MAX_LINES = 2000;
+
+const IN_NAMES = { cave: "Cave line", hsmic: "Headset mic", mic: "Built-in mic", radio: "Radio", cell: "Cell phone" };
+const OUT_NAMES = { cave: "Cave line", radio: "Radio", hs: "Headset", spk: "Speaker", cell: "Cell phone" };
+const ALC_NAMES = { cave: "Cave line", hsmic: "Headset mic", mic: "Built-in mic", radio: "Radio" };
+const ERLE_NAMES = { spk: "Speaker", line: "Cave line", hs: "Headset" };
+const LINE_STATE = {
+  phones: ["Phones on the line", "on"],
+  open: ["No phones (line open)", "warn"],
+  shorted: ["Line shorted", "bad"],
+  unknown: ["Not checked yet", ""],
+};
+const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle on USB: LEDs off" };
+const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
+
+let api = null; // { connect(), current() } from flasher.js
+let tab = "update";
+let mode = null; // null | "live" | "demo"
+let rec = null, lastAt = 0;
+let keepTimer = null, staleTimer = null, demoTimer = null;
+const units = new Map(); // id -> { rec, at, local, dist }
+const events = [];
+const bus = [];
+
+// ---------------------------------------------------------------- helpers
+const clock = (d = new Date()) => d.toTimeString().slice(0, 8);
+function uptime(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`;
+}
+const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
+function msg(el, text, kind = "") {
+  el.className = "msg " + kind;
+  el.textContent = text;
+}
+function save(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
+
+// ---------------------------------------------------------------- meters
+// Smoothed on the page: instant rise, 20 dB/s fall, 1.5 s peak hold.
+const meters = new Map(); // key -> { target, shown, peak, peakAt, el }
+let meterKeys = "";
+function buildMeters(r) {
+  const keys = ["in", ...Object.keys(r.in || {}), "out", ...Object.keys(r.out || {})].join(",");
+  if (keys === meterKeys) return;
+  meterKeys = keys;
+  meters.clear();
+  let h = "";
+  for (const grp of ["in", "out"]) {
+    if (!r[grp]) continue;
+    h += `<div class="sub2">${grp === "in" ? "Coming in" : "Going out"}</div>`;
+    for (const k of Object.keys(r[grp])) {
+      const names = grp === "in" ? IN_NAMES : OUT_NAMES;
+      const label = grp === "in" && k === "mic" && r.dev === "echophone" ? "Mics (beam)" : names[k] || k;
+      const id = `${grp}.${k}`;
+      h += `<span class="lab" data-m="${id}">${esc(label)}</span><span class="meter" data-m="${id}"><i></i><b hidden></b></span><span class="val" data-m="${id}">—</span>`;
+    }
+  }
+  h += `<span></span><span class="scale"><span>−60</span><span>−40</span><span>−20</span><span>0</span></span><span></span>`;
+  $("m-levels").innerHTML = h;
+  for (const el of $("m-levels").querySelectorAll(".meter")) {
+    const id = el.dataset.m;
+    meters.set(id, {
+      target: -99, shown: -99, peak: -99, peakAt: 0, off: false,
+      bar: el.querySelector("i"), mark: el.querySelector("b"),
+      val: $("m-levels").querySelector(`.val[data-m="${id}"]`),
+      row: $("m-levels").querySelectorAll(`[data-m="${id}"]`),
+    });
+  }
+}
+function feedMeters(r) {
+  buildMeters(r);
+  const plug = r.plug || {};
+  for (const grp of ["in", "out"]) {
+    for (const [k, v] of Object.entries(r[grp] || {})) {
+      const m = meters.get(`${grp}.${k}`);
+      if (!m) continue;
+      m.target = v;
+      // A port with nothing plugged in shows as off rather than silent.
+      m.off = (k === "radio" && plug.radio === 0) || ((k === "hsmic" || k === "hs") && plug.hs === 0) ||
+        (k === "cell" && r.talk && r.talk.call === 0 && v <= -99);
+    }
+  }
+}
+let lastFrame = performance.now();
+function animate(now) {
+  const dt = Math.min(0.2, (now - lastFrame) / 1000);
+  lastFrame = now;
+  for (const m of meters.values()) {
+    m.shown = m.target >= m.shown ? m.target : Math.max(m.target, m.shown - 20 * dt);
+    if (m.target >= m.peak || now - m.peakAt > 1500) {
+      m.peak = m.target;
+      m.peakAt = now;
+    }
+    const pos = (db) => Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+    m.bar.style.width = pos(m.shown).toFixed(1) + "%";
+    m.mark.hidden = m.peak <= -60;
+    m.mark.style.left = `calc(${pos(m.peak).toFixed(1)}% - 2px)`;
+    m.val.textContent = m.off ? "—" : m.target <= -99 ? "quiet" : Math.round(m.target);
+    for (const el of m.row) el.classList.toggle("off", m.off);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ---------------------------------------------------------------- cards
+function chip(text, cls = "") {
+  return `<span class="chip ${cls}">${esc(text)}</span>`;
+}
+function render(r) {
+  const dev = DEV_NAME[r.dev] || r.dev;
+  const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
+  $("m-who").innerHTML = `${esc(dev)}<small>${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+
+  // Power
+  const b = r.bat || {};
+  let p;
+  if (!b.in) p = `<div class="big">No battery</div><p class="stale">Running on USB alone.</p>`;
+  else
+    p = `<div class="big">${b.pct ?? "—"}<small>%</small></div>
+      <div class="batt" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, b.pct ?? 0))}%"></i></div>`;
+  p += `<dl class="state"><dt>Supply</dt><dd>${esc(CHG[b.chg] || b.chg || "—")}</dd>`;
+  if (b.in && b.mv) p += `<dt>Voltage</dt><dd>${(b.mv / 1000).toFixed(2)} V</dd>`;
+  if (b.ma != null) p += `<dt>Draw</dt><dd>${Math.abs(b.ma)} mA ${b.ma < 0 ? "from the battery" : "into the battery"}</dd>`;
+  p += `<dt>State</dt><dd>${esc(PWR[r.pwr] || r.pwr || "—")}</dd>`;
+  if (r.cpu != null) p += `<dt>Audio CPU</dt><dd>${r.cpu} %</dd>`;
+  $("m-power").innerHTML = p + "</dl>";
+
+  // Right now
+  const t = r.talk || {};
+  let n = `<dl class="state">`;
+  if (r.line) {
+    const [txt, cls] = LINE_STATE[r.line] || [r.line, ""];
+    n += `<dt>Cave line</dt><dd>${chip(txt, cls)}</dd>`;
+  }
+  n += `<dt>Ring</dt><dd>${r.ring === "in" ? chip("Ringing in", "on") : r.ring === "out" ? chip("Ringing out", "on") : "—"}</dd>`;
+  n += `<dt>Talking</dt><dd class="chips">`;
+  n += chip(t.hs ? "Headset PTT" : "PTT", t.ptt ? "on" : "");
+  n += chip("Cave voice", t.cave ? "on" : "");
+  if ("radio" in t) n += chip("Radio", t.radio ? "on" : "");
+  if ("call" in t) n += chip("Cell call", t.call ? "on" : "");
+  $("m-now").innerHTML = n + "</dd></dl>";
+
+  // Gain riders and echo cancellers
+  let d = `<table class="nums"><tr><th colspan="2">Level control (ALC gain)</th></tr>`;
+  for (const [k, v] of Object.entries(r.alc || {})) d += `<tr><td>${esc(ALC_NAMES[k] || k)}</td><td>${sign(v)} dB</td></tr>`;
+  d += `<tr><th colspan="2">Echo cancellers (echo removed)</th></tr>`;
+  for (const [k, v] of Object.entries(r.erle || {}))
+    d += `<tr><td>${esc(ERLE_NAMES[k] || k)}</td><td>${v == null ? "off" : v.toFixed(1) + " dB"}</td></tr>`;
+  $("m-dsp").innerHTML = d + "</table>";
+
+  // Volume and plugs
+  const vol = r.vol || [];
+  const bar = (lvl) => `<div class="steps10" role="img" aria-label="${lvl} of 10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < lvl ? "on" : ""}"></i>`).join("")}</div>`;
+  const pl = r.plug || {};
+  let v = `<div>Speaker <b>${vol[0] === 0 ? "muted" : (vol[0] ?? "—") + " / 10"}</b></div>${bar(vol[0] || 0)}`;
+  v += `<div>Headset <b>${(vol[1] ?? "—") + " / 10"}</b></div>${bar(vol[1] || 0)}<div class="chips">`;
+  v += chip("Headset", pl.hs ? "on" : "");
+  if ("radio" in pl) v += chip(pl.keyed ? "Radio · sending" : "Radio", pl.radio ? "on" : "");
+  if ("phone" in pl) v += chip("Cell phone", pl.phone ? "on" : "");
+  if ("usb" in pl) v += chip(pl.usb ? "Phone USB link up" : "Phone USB link down", pl.usb ? "on" : "");
+  $("m-vol").innerHTML = v + "</div>";
+
+  // Mic beam (Echo Phone)
+  const bm = r.beam;
+  $("m-beamcard").hidden = !bm;
+  if (bm) {
+    const a = ((bm.az - 90) * Math.PI) / 180;
+    const ticks = Array.from({ length: 8 }, (_, i) => {
+      const q = ((i * 45 - 90) * Math.PI) / 180;
+      return `<circle cx="${60 + Math.cos(q) * 48}" cy="${60 + Math.sin(q) * 48}" r="${i * 45 === bm.az ? 6 : 3}" fill="${i * 45 === bm.az ? "#6cc3b5" : "#2a3136"}"/>`;
+    }).join("");
+    $("m-beam").innerHTML = `<div class="dial"><svg viewBox="0 0 120 120" role="img" aria-label="Beam pointing ${bm.az} degrees">
+      <circle cx="60" cy="60" r="48" fill="none" stroke="#2a3136" stroke-width="2"/>${ticks}
+      <line x1="60" y1="60" x2="${60 + Math.cos(a) * 40}" y2="${60 + Math.sin(a) * 40}" stroke="#6cc3b5" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="60" cy="60" r="5" fill="#e8e2d6"/><text x="60" y="9" text-anchor="middle" font-size="9" fill="#9aa39f">logo</text></svg>
+      <dl class="state"><dt>Pointing</dt><dd>${bm.az}°</dd><dt>Spread</dt><dd>${bm.spread.toFixed(1)} dB</dd><dt>Switches</dt><dd>${bm.sw}</dd><dt>Beam</dt><dd>${bm.on ? "on" : "off (mic A only)"}</dd></dl></div>`;
+  }
+}
+
+// ---------------------------------------------------------------- event log and bus console
+function addEvent(line) {
+  events.push({ at: new Date(), line });
+  if (events.length > MAX_LINES) events.shift();
+  drawEvents();
+}
+function drawEvents() {
+  const f = $("m-filter").value.trim().toLowerCase();
+  const el = $("m-events");
+  const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+  el.innerHTML = events
+    .filter((e) => !f || e.line.toLowerCase().includes(f))
+    .slice(-500)
+    .map((e) => {
+      const m = e.line.match(/^\[(\w+)\]\s*(.*)$/);
+      return `<span class="t">${clock(e.at)}</span>  ` + (m ? `<span class="k">${esc(m[1].padEnd(6))}</span> ${esc(m[2])}` : esc(e.line));
+    })
+    .join("\n");
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+function busLine(kind, id, type, body) {
+  if ($("n-pause").checked) return;
+  bus.push({ at: new Date(), kind, id, type, body });
+  if (bus.length > MAX_LINES) bus.shift();
+  drawBus();
+}
+function drawBus() {
+  const f = $("n-filter").value.trim().toLowerCase();
+  const el = $("n-bus");
+  const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+  const rows = bus.filter((b) => (b.kind !== "mon" || $("n-status").checked) && (!f || `${b.id} ${b.type} ${b.body}`.toLowerCase().includes(f)));
+  el.innerHTML = rows.length
+    ? rows
+        .slice(-500)
+        .map((b) => `<span class="t">${clock(b.at)}</span>  <span class="k">${esc(b.id.padEnd(8))}</span> ${esc(b.type.padEnd(7))} ${esc(b.body)}`)
+        .join("\n")
+    : `<span class="t">No messages from the cave network yet${mode === "live" ? ": the network isn't built. Tick “Status lines” to see this unit's own status records here" : ""}.</span>`;
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+// Compact one-line form of a record for the console.
+function brief(o) {
+  const skip = new Set(["id", "from", "dev", "type", "t", "raw"]);
+  const part = (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? `${k}{${Object.entries(v).map(([a, b]) => `${a}:${b}`).join(" ")}}` : `${k}:${Array.isArray(v) ? v.join("/") : v}`);
+  return Object.entries(o).filter(([k]) => !skip.has(k)).map(([k, v]) => part(k, v)).join("  ");
+}
+
+// ---------------------------------------------------------------- roster
+function drawRoster() {
+  const list = [...units.values()].sort((a, b) => (a.local ? -1 : b.local ? 1 : (a.dist ?? 1e9) - (b.dist ?? 1e9)));
+  if (!list.length) return ($("n-roster").innerHTML = `<div class="empty">Waiting for the unit…</div>`);
+  const state = (r) => (r.ring === "out" ? "ringing out" : r.ring === "in" ? "ringing" : r.talk?.ptt ? "talking" : r.talk?.cave ? "listening" : r.pwr === "quiet" ? "quiet" : "idle");
+  $("n-roster").innerHTML =
+    list
+      .map((u) => {
+        const r = u.rec;
+        const stale = Date.now() - u.at > 10000;
+        return `<div class="unit"><span class="dot" style="${u.local ? "background:var(--teal)" : ""}${stale ? ";border-color:var(--clay)" : ""}"></span>
+        <div><b>${esc(r.id || r.from)}</b> <small>${esc(DEV_NAME[r.dev] || r.dev || "")}${u.local ? " · on this cable" : ""}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
+        <div class="r">${r.bat?.pct != null ? r.bat.pct + " %" : "—"} · ${esc(state(r))}<br>${u.dist != null ? u.dist + " m along the line" : "distance —"}</div></div>`;
+      })
+      .join("") + `<div class="empty">Distances come from the Echo Monitor's ranging once it exists.</div>`;
+}
+
+// ---------------------------------------------------------------- incoming lines
+function onLine(line) {
+  if (!mode) return;
+  let m;
+  if ((m = line.match(/MON (\{.*\})\s*$/))) {
+    let r;
+    try {
+      r = JSON.parse(m[1]);
+    } catch {
+      return;
+    }
+    take(r, true);
+    busLine("mon", r.id, "status", brief(r));
+  } else if ((m = line.match(/BUS (\{.*\})\s*$/))) {
+    let b;
+    try {
+      b = JSON.parse(m[1]);
+    } catch {
+      return;
+    }
+    const id = b.from || "?";
+    if (b.type === "status") units.set(id, { rec: { ...b, id }, at: Date.now(), local: false, dist: b.dist ?? units.get(id)?.dist });
+    busLine("bus", id, b.type || "?", brief(b) + ($("n-raw").checked && b.raw ? `  raw ${b.raw}` : ""));
+    drawRoster();
+  } else if (/^\s*\[\w+\]/.test(line)) {
+    addEvent(line.trim());
+  }
+}
+function take(r, local) {
+  rec = r;
+  lastAt = Date.now();
+  units.set(r.id, { rec: r, at: lastAt, local, dist: null });
+  $("m-stale").textContent = "";
+  feedMeters(r);
+  render(r);
+  drawRoster();
+}
+
+// ---------------------------------------------------------------- start / stop
+function showLive(on) {
+  $("m-connect").hidden = on;
+  $("m-live").hidden = !on;
+  $("n-connect").hidden = on;
+  $("n-live").hidden = !on;
+  $("m-sample").hidden = $("n-sample").hidden = mode !== "demo";
+}
+const wanted = () => tab === "monitor" || tab === "network";
+
+async function startLive() {
+  const cur = api.current();
+  if (!cur || mode === "live") return;
+  stopDemo();
+  const { link } = cur;
+  mode = "live";
+  for (const el of [$("m-msg"), $("n-msg")]) msg(el, "Starting the live view…");
+  try {
+    await link.send("mon on\r");
+    await link.waitFor(/MONITOR on/, 2500);
+  } catch {
+    mode = null;
+    for (const el of [$("m-msg"), $("n-msg")])
+      msg(el, "This unit's firmware doesn't have the live view yet. Update it on the Update tab first, then come back.", "note");
+    return;
+  }
+  for (const el of [$("m-msg"), $("n-msg")]) msg(el, "");
+  showLive(true);
+  drawBus();
+  clearInterval(keepTimer);
+  keepTimer = setInterval(() => api.current()?.link.send("mon on\r").catch(() => {}), KEEPALIVE_MS);
+}
+async function stopLive() {
+  clearInterval(keepTimer);
+  keepTimer = null;
+  if (mode === "live") {
+    mode = null;
+    try { await api.current()?.link.send("mon off\r"); } catch {}
+  }
+}
+async function stopAll() {
+  await stopLive();
+  stopDemo();
+  mode = null;
+  units.clear();
+  showLive(false);
+}
+
+async function connectAndStart(msgEl) {
+  if (!api.current()) {
+    msg(msgEl, "");
+    await api.connect();
+    if (!api.current()) {
+      msg(msgEl, "Not connected. See the Update tab for what went wrong.", "bad");
+      return;
+    }
+  }
+  if (wanted() && !mode) await startLive(); // connect() may have started it already
+}
+
+// Called by flasher.js.
+export function initMonitor(hooks) {
+  api = hooks;
+  for (const t of ["update", "monitor", "network"]) $("t-" + t).addEventListener("click", () => selectTab(t));
+  $("m-connbtn").addEventListener("click", () => connectAndStart($("m-msg")));
+  $("n-connbtn").addEventListener("click", () => connectAndStart($("n-msg")));
+  $("m-demo").addEventListener("click", startDemo);
+  $("n-demo").addEventListener("click", startDemo);
+  $("m-stop").addEventListener("click", stopAll);
+  $("m-filter").addEventListener("input", drawEvents);
+  $("m-clear").addEventListener("click", () => ((events.length = 0), drawEvents()));
+  $("m-save").addEventListener("click", () => save(`echo-events-${rec?.id || "unit"}-${stamp()}.txt`, events.map((e) => `${e.at.toISOString()}  ${e.line}`).join("\n") + "\n"));
+  $("n-filter").addEventListener("input", drawBus);
+  $("n-status").addEventListener("change", drawBus);
+  $("n-raw").disabled = true;
+  $("n-raw").parentElement.title = "Debug: packet bytes as received. Available once the cave network exists.";
+  $("n-clear").addEventListener("click", () => ((bus.length = 0), drawBus()));
+  $("n-save").addEventListener("click", () => save(`echo-bus-${stamp()}.txt`, bus.map((b) => `${b.at.toISOString()}  ${b.id}  ${b.type}  ${b.body}`).join("\n") + "\n"));
+  clearInterval(staleTimer);
+  staleTimer = setInterval(() => {
+    if (mode === "live" && lastAt && Date.now() - lastAt > STALE_MS)
+      $("m-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
+    if (!$("p-network").hidden) drawRoster();
+  }, 1000);
+  requestAnimationFrame(animate);
+  if (/[?&]demo\b/.test(location.search)) {
+    selectTab(location.hash === "#network" ? "network" : "monitor");
+    startDemo();
+  }
+  return { onLine, onConnected, onDisconnected, stopForUpdate: stopLive };
+}
+
+async function selectTab(t) {
+  if (t === tab) return;
+  tab = t;
+  for (const x of ["update", "monitor", "network"]) {
+    $("t-" + x).setAttribute("aria-selected", String(x === t));
+    $("p-" + x).hidden = x !== t;
+  }
+  if (!wanted()) await stopLive();
+  else if (!mode && api.current()) await startLive();
+}
+function onConnected() {
+  if (wanted() && !mode) startLive();
+}
+function onDisconnected() {
+  clearInterval(keepTimer);
+  if (mode === "live") {
+    mode = null;
+    showLive(false);
+    msg($("m-msg"), "The unit was unplugged or disconnected.", "note");
+  }
+}
+
+// ---------------------------------------------------------------- sample data
+// A made-up Echo Bridge going through a ring, a PTT exchange, a radio call
+// and a cell call, plus three other units "on the line" for the Network tab.
+function startDemo() {
+  stopLive();
+  stopDemo();
+  mode = "demo";
+  units.clear();
+  events.length = 0;
+  bus.length = 0;
+  meterKeys = "";
+  showLive(true);
+  let t0 = performance.now(), step = 0, lastPhase = "";
+  const others = [
+    { id: "EP-51C0", dev: "echophone", dist: 420, pct: 64 },
+    { id: "EP-7A12", dev: "echophone", dist: 1180, pct: 38 },
+    { id: "EB-90D4", dev: "echobridge", dist: 2350, pct: 91 },
+  ];
+  const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
+  demoTimer = setInterval(() => {
+    const s = (performance.now() - t0) / 1000, cyc = s % 60;
+    const phase = cyc < 6 ? "idle" : cyc < 12 ? "ringin" : cyc < 20 ? "ptt" : cyc < 28 ? "cave" : cyc < 36 ? "radio" : cyc < 50 ? "call" : "idle2";
+    if (phase !== lastPhase) {
+      const ev = {
+        idle: ["[power] awake (button)"],
+        ringin: ["[ring] incoming started", "[app] ring in: start (headset 0, radio 1, cell 0)"],
+        ptt: ["[ring] incoming ended", "[app] PTT talk (internal mic)", "[radio] keyed"],
+        cave: ["[app] PTT release (internal mic)", "[radio] unkeyed", "[cave] phones on the line (voice, echo -31.8 dB)"],
+        radio: ["[radio] receiving"],
+        call: ["[app] phone plugged in", "[cell] call up: bridging phone <-> cave line"],
+        idle2: ["[cell] call ended", "[power] quiet: amps off, LEDs dim, CPU 80 MHz"],
+      }[phase];
+      for (const e of ev) addEvent(e);
+      lastPhase = phase;
+    }
+    const talk = { ptt: phase === "ptt" ? 1 : 0, hs: 0, cave: phase === "cave" || (phase === "call" && cyc % 6 < 3) ? 1 : 0, radio: phase === "radio" ? 1 : 0, call: phase === "call" ? 1 : 0 };
+    const r = {
+      id: "EB-3F2A", dev: "echobridge", t: Math.round(s * 1000) + 3600000, utc: Math.floor(Date.now() / 1000),
+      bat: { in: 1, pct: 78, mv: 3921, ma: phase.startsWith("idle") ? -96 : -212, chg: "battery" },
+      pwr: phase === "idle2" ? "quiet" : "active", line: "phones", ring: phase === "ringin" ? "in" : "",
+      talk,
+      in: {
+        cave: talk.cave ? noise(-24, 6) : phase === "ringin" ? -8 : noise(-62),
+        hsmic: -99,
+        mic: talk.ptt ? noise(-22, 6) : noise(-58),
+        radio: talk.radio ? noise(-30, 6) : -99,
+        cell: talk.call && !talk.cave ? noise(-20, 6) : -99,
+      },
+      out: {
+        cave: talk.ptt || talk.radio || (talk.call && !talk.cave) ? noise(-14, 4) : -99,
+        radio: talk.ptt || talk.cave ? noise(-16, 4) : -99,
+        hs: -99,
+        spk: talk.cave || talk.radio || talk.call || phase === "ringin" ? noise(-12, 4) : -99,
+        cell: talk.call && talk.cave ? noise(-16, 4) : -99,
+      },
+      alc: { cave: 6.5 + Math.sin(s / 3), hsmic: 0, mic: talk.ptt ? 3.2 : 8.0, radio: 9.5 },
+      erle: { spk: 21.4 + Math.sin(s) * 1.5, line: 18.2, hs: null },
+      vol: [5, 5],
+      plug: { hs: 0, radio: 1, keyed: talk.ptt || talk.cave ? 1 : 0, phone: phase === "call" || phase === "idle2" ? 1 : 0, usb: phase === "call" ? 1 : 0 },
+      cpu: talk.call ? 41 : 27,
+    };
+    take(r, true);
+    if (step % 4 === 0) busLine("mon", r.id, "status", brief(r));
+    if (step % 8 === 0) {
+      const o = others[(step / 8) % others.length];
+      const b = { from: o.id, dev: o.dev, type: "status", dist: o.dist, bat: { pct: o.pct }, pwr: "active", talk: { ptt: 0, cave: talk.cave }, ring: phase === "ringin" ? "in" : "" };
+      units.set(o.id, { rec: { ...b, id: o.id }, at: Date.now(), local: false, dist: o.dist });
+      busLine("bus", o.id, "status", brief(b));
+    }
+    if (phase === "ringin" && step % 10 === 0) busLine("bus", "EP-7A12", "ring", "ring:out  len:2000ms");
+    if (phase === "ptt" && step % 20 === 0) busLine("bus", "EB-3F2A", "talk", "ptt:1  ch:cave");
+    step++;
+  }, 250);
+}
+function stopDemo() {
+  clearInterval(demoTimer);
+  demoTimer = null;
+  if (mode === "demo") mode = null;
+}

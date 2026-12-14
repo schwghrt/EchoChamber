@@ -7,6 +7,7 @@
 // Recovery: esptool-js through the ROM loader writes bootloader, partition
 // table and app (first install, or a unit with no working updater).
 import { ESPLoader, Transport } from "./vendor/esptool-js-0.5.7.js";
+import { initMonitor } from "./monitor.js";
 
 const $ = (id) => document.getElementById(id);
 const DEVICES = {
@@ -94,6 +95,7 @@ class Link {
     this.waiters = [];
     this.backlog = []; // lines nobody was waiting for yet (two can arrive in one read)
     this.alive = false;
+    this.onLine = null; // every line, for the live monitor
   }
   async open() {
     await this.port.open({ baudRate: 115200, bufferSize: 65536 });
@@ -129,6 +131,9 @@ class Link {
     while ((i = this.buf.indexOf("\n")) >= 0) {
       const line = this.buf.slice(0, i).replace(/\r/g, "");
       this.buf = this.buf.slice(i + 1);
+      this.onLine?.(line);
+      // Live monitor status lines (4 a second) stay out of the log.
+      if (/(MON|BUS) \{/.test(line)) continue;
       if (line.trim()) log("‹ " + line);
       let taken = false;
       for (const w of this.waiters.slice()) {
@@ -204,9 +209,24 @@ async function askInfo(link, tries = 5) {
   return null;
 }
 
+// Sets the unit's clock from this computer (UTC). The boards have no
+// battery-backed clock, so it's lost in ship mode; every connect sets it.
+// Firmware from before the clock answers "unknown command", which is fine.
+async function setClock(l) {
+  try {
+    await l.send(`time set ${Math.floor(Date.now() / 1000)}\r`);
+    await l.waitFor(/TIME |unknown command/, 1500);
+  } catch {}
+}
+
 // ---------------------------------------------------------------- state
 let manifest = null, manifestUrl = new URL("manifest.json", location.href);
-let link = null, info = null, image = null, imageInfo = null, busy = false;
+let link = null, info = null, image = null, imageInfo = null, busy = false, connected = false;
+let mon = null; // live monitor (monitor.js)
+function useLink(l) {
+  link = l;
+  if (l) l.onLine = (line) => mon?.onLine(line);
+}
 
 async function loadManifest() {
   try {
@@ -261,7 +281,7 @@ async function connect() {
   $("connect").disabled = true;
   try {
     if (link) await link.close();
-    link = new Link(port);
+    useLink(new Link(port));
     msg($("s1msg"), "Talking to the unit…");
     await link.open();
     info = await askInfo(link);
@@ -275,6 +295,7 @@ async function connect() {
       msg($("s1msg"), `This unit reports "${info.device}", which this page doesn't know.`, "bad");
       return;
     }
+    await setClock(link);
     showDevice();
     if (info.next === "none") {
       msg($("s1msg"), "This unit still has the old flash layout with only one firmware slot. Do one Recovery install (below); after that, updates work from here.", "note");
@@ -285,6 +306,8 @@ async function connect() {
     $("disconnect").hidden = false;
     setStep(2, 1);
     buildChoices();
+    connected = true;
+    mon?.onConnected();
   } catch (e) {
     msg($("s1msg"), "Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
   } finally {
@@ -295,6 +318,8 @@ async function connect() {
 
 async function disconnect() {
   if (busy) return;
+  connected = false;
+  mon?.onDisconnected();
   if (link) await link.close();
   link = info = image = imageInfo = null;
   $("devbox").innerHTML = "";
@@ -356,6 +381,7 @@ async function pick() {
 async function install() {
   if (busy || !image || !link) return;
   busy = true;
+  await mon?.stopForUpdate();
   $("install").disabled = true;
   $("disconnect").disabled = true;
   const bar = $("barfill");
@@ -435,7 +461,8 @@ async function reconnect() {
         await l.open();
         const got = await askInfo(l, 6);
         if (got) {
-          link = l;
+          useLink(l);
+          await setClock(l);
           return got;
         }
         await l.close();
@@ -544,5 +571,9 @@ $("rconnect").addEventListener("click", rconnect);
 $("rinstall").addEventListener("click", rinstall);
 navigator.serial?.addEventListener("disconnect", (e) => {
   if (!busy && link && e.target === link.port) disconnect();
+});
+mon = initMonitor({
+  connect,
+  current: () => (connected && link?.alive && info ? { link, info } : null),
 });
 loadManifest();

@@ -37,6 +37,40 @@ layout, or a unit whose firmware can't answer. It guesses the device from the
 USB chip and flash size (Bridge: CP2102N, 4 MB; Phone: ESP32-S3 USB, 16 MB).
 Echo Phone: hold Talk while plugging in. Recovery erases saved settings.
 
+## Live monitor and network view
+
+The Monitor and Network tabs use the same USB connection. The page sends
+`mon on` (again every 60 s; the unit stops by itself 180 s after the last
+one) and `mon off` when you leave those tabs. Code: `src/telemetry/`, page:
+`monitor.js`. Open the page with `?demo` to see made-up sample data.
+
+The unit prints one status line every 250 ms:
+
+    MON {"id":"EB-3F2A","dev":"echobridge","t":81234,"utc":1797285600,"bat":{...},...}
+
+| Field | Meaning |
+|---|---|
+| id | Unit ID: EB / EP / DK + last two MAC bytes |
+| t, utc | ms since boot; clock in Unix seconds (null until set) |
+| bat | in (cell present), pct, mv, ma (null on USB / Echo Phone), chg: battery, usb, charging, full |
+| pwr | active, quiet (amps off, LEDs dim), dark (idle on USB) |
+| line, ring | Bridge cave line: phones, open, shorted, unknown; ring: in, out or "" |
+| talk | ptt, hs (headset PTT), cave (voice from the line), radio, call: 0/1 |
+| in, out | peak level per channel, whole dBFS (-99 = silence); outputs after the limiter |
+| alc, erle | ALC gain and echo canceller ERLE in dB (null = canceller off) |
+| beam | Echo Phone: on, az (degrees, 0 = logo), spread (dB), sw (switches) |
+| vol, plug | [speaker, headset] steps 0-10; what's plugged in |
+| cpu | Bridge audio core load, % |
+
+The event log is the unit's normal log lines (`[app] ...`, `[power] ...`).
+Once the cave network exists, each unit buffers what it receives and, once a
+packet is decoded and checked, passes it up as `BUS {"from":"EP-1A2B","type":...}`;
+raw packet bytes are a debug option only (Sam, 2026-12-14).
+
+**Clock:** neither board has a 32 kHz crystal or a backup battery for a clock,
+so the page sets the time on every connect (`time set <unix seconds>`). It
+survives sleep and restarts (including updates), not ship mode or a flat cell.
+
 ## Ports
 
 | Device | Port | Notes |

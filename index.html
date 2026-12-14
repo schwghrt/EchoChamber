@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Echo Chamber</title>
-<meta name="description" content="Echo Chamber: update the firmware on an Echo Bridge or Echo Phone over USB, from Chrome or Edge.">
+<meta name="description" content="Echo Chamber: update the firmware on an Echo Bridge or Echo Phone over USB, and watch what a unit is doing live, from Chrome or Edge.">
 <link rel="icon" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,6 +67,63 @@ summary{cursor:pointer;color:var(--mute);font-weight:600;padding:8px 0}
 select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
 pre#log{font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:#080a0b;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c2bd;margin:8px 0 0}
 footer{margin-top:36px;color:var(--mute);font-size:13px}
+/* Tabs */
+.tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
+/* Monitor */
+.mbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 18px}
+.mbar .who{font:800 20px Archivo,sans-serif}
+.mbar .who small{font:400 14px Inter,sans-serif;color:var(--mute);margin-left:8px}
+.sample{font:600 12px Inter,sans-serif;letter-spacing:.08em;color:var(--clay);border:1px solid var(--clay);border-radius:6px;padding:2px 8px}
+.stale{color:var(--clay);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin-top:14px}
+.card{padding:16px 18px}
+.card h3{font:800 15px Archivo,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+.big{font:800 34px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.big small{font:500 15px Inter,sans-serif;color:var(--mute);margin-left:6px}
+.batt{height:10px;border-radius:5px;background:var(--rock3);border:1px solid var(--line);overflow:hidden;margin:10px 0 8px}
+.batt i{display:block;height:100%;background:var(--teal)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);background:var(--rock2)}
+.chip.on{border-color:var(--teal);color:var(--tealink);background:var(--teal);font-weight:600}
+.chip.warn{border-color:var(--clay);color:var(--clay)}
+.chip.bad{border-color:var(--red);color:var(--red)}
+.state{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:15px;align-items:center}
+.state dt{color:var(--mute)}.state dd{margin:0}
+.meters{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:6px 10px;align-items:center;font-size:14px}
+.meters .lab{color:var(--mute)}
+.meters .val{text-align:right;font-variant-numeric:tabular-nums}
+.meter{position:relative;height:12px;border-radius:3px;background:var(--rock3);overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--teal);border-radius:0 3px 3px 0}
+.meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.8}
+.meters .sub2{grid-column:1/-1;font:600 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:6px}
+.meters .off{opacity:.35}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);grid-column:2;font-variant-numeric:tabular-nums}
+table.nums{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+table.nums td,table.nums th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left}
+table.nums th{font-weight:500;color:var(--mute)}
+table.nums td:last-child{text-align:right}
+.steps10{display:flex;gap:3px;margin:4px 0 10px}
+.steps10 i{flex:1;height:14px;border-radius:2px;background:var(--rock3)}
+.steps10 i.on{background:var(--teal)}
+.dial{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center}
+.dial svg{width:120px;height:120px}
+.evlog{font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:#080a0b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c2bd;margin:0}
+.evlog .t{color:#6b7570}.evlog .k{color:var(--teal)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.tools button{min-height:40px;padding:8px 14px;font-size:14px}
+.tools input[type=search]{font:14px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;flex:1 1 160px}
+.tools label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.roster{display:grid;gap:0}
+.unit{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.unit:last-child{border-bottom:0}
+.unit .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--teal);margin:auto}
+.unit b{font:800 17px Archivo,sans-serif}
+.unit small{color:var(--mute);display:block;font-size:13px}
+.unit .r{text-align:right;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.connectbox{padding:18px 22px}
 @media(max-width:520px){.step{grid-template-columns:1fr;padding:18px}.num{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
@@ -80,10 +137,18 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
   </header>
 
   <h1>Echo Chamber</h1>
-  <p class="sub">Firmware updates for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable and follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
+  <p class="sub">Firmware updates and a live view for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable.</p>
 
   <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
 
+  <nav class="tabs" role="tablist" aria-label="Echo Chamber">
+    <button role="tab" id="t-update" aria-controls="p-update" aria-selected="true">Update</button>
+    <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
+    <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
+  </nav>
+
+  <div role="tabpanel" id="p-update" aria-labelledby="t-update">
+  <p class="sub" style="margin-top:-4px">Follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
   <section class="panel" aria-label="Update steps">
     <div class="step active" id="s1">
       <div class="num">1</div>
@@ -136,6 +201,53 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
       <div class="prog"><span id="rprog"></span><span></span></div>
     </div>
   </details>
+  </div>
+
+  <div role="tabpanel" id="p-monitor" aria-labelledby="t-monitor" hidden>
+    <div class="panel connectbox" id="m-connect">
+      <h2>Live monitor</h2>
+      <p class="sub" style="margin:0 0 14px">Shows what the unit is doing right now: battery, the cave line, who is talking, audio levels, echo cancellers and everything plugged in. It doesn't change anything on the unit.</p>
+      <div class="row"><button class="go" id="m-connbtn">Connect</button><button id="m-demo">Show sample data</button></div>
+      <div class="msg" id="m-msg" role="status"></div>
+    </div>
+    <div id="m-live" hidden>
+      <div class="panel mbar">
+        <span class="who" id="m-who"></span>
+        <span class="sample" id="m-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="m-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="m-stop">Stop</button>
+      </div>
+      <div class="grid">
+        <section class="panel card" aria-labelledby="h-pow"><h3 id="h-pow">Power</h3><div id="m-power"></div></section>
+        <section class="panel card" aria-labelledby="h-now"><h3 id="h-now">Right now</h3><div id="m-now"></div></section>
+        <section class="panel card" aria-labelledby="h-lv" style="grid-column:1/-1"><h3 id="h-lv">Audio levels (dBFS)</h3><div class="meters" id="m-levels"></div></section>
+        <section class="panel card" aria-labelledby="h-dsp"><h3 id="h-dsp">Gain riders and echo cancellers</h3><div id="m-dsp"></div></section>
+        <section class="panel card" aria-labelledby="h-vol"><h3 id="h-vol">Volume and plugged in</h3><div id="m-vol"></div></section>
+        <section class="panel card" aria-labelledby="h-beam" id="m-beamcard" hidden><h3 id="h-beam">Mic beam</h3><div id="m-beam"></div></section>
+        <section class="panel card" aria-labelledby="h-ev" style="grid-column:1/-1"><h3 id="h-ev">Event log</h3>
+          <div class="tools"><input type="search" id="m-filter" placeholder="Filter, e.g. ring or power" aria-label="Filter events"><button id="m-clear">Clear</button><button id="m-save">Save</button></div>
+          <pre class="evlog" id="m-events" aria-live="off"></pre></section>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-network" aria-labelledby="t-network" hidden>
+    <div class="panel connectbox" id="n-connect">
+      <h2>Network</h2>
+      <p class="sub" style="margin:0 0 14px">Every unit on the cave line, and every message that crosses it. Each unit passes on the messages it hears, so plugging into any one of them shows the whole line. Until the cave network is built this shows only the unit on the cable.</p>
+      <div class="row"><button class="go" id="n-connbtn">Connect</button><button id="n-demo">Show sample data</button></div>
+      <div class="msg" id="n-msg" role="status"></div>
+    </div>
+    <div id="n-live" hidden>
+      <div class="grid">
+        <section class="panel card" aria-labelledby="h-roster" style="grid-column:1/-1"><h3 id="h-roster">On the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="roster" id="n-roster"></div></section>
+        <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Bus console</h3>
+          <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label><input type="checkbox" id="n-status"> Status lines</label><label title="Debug: the packet bytes as received, before decoding"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>
+          <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre></section>
+      </div>
+    </div>
+  </div>
 
   <details>
     <summary>Details for the curious</summary>
