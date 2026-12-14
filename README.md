@@ -1,7 +1,7 @@
 # Echo Chamber (firmware updater)
 
-Hosted with GitHub Pages from the public repo `echo-chamber`
-(https://schwghrt.github.io/echo-chamber/): only this folder goes there.
+Hosted with GitHub Pages from the public repo `EchoChamber`
+(https://schwghrt.github.io/EchoChamber/): only this folder goes there.
 
 A web page that updates an Echo Bridge or Echo Phone over USB, in Chrome or
 Edge (Web Serial). No app to install, no Wi-Fi or Bluetooth.
