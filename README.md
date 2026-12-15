@@ -104,7 +104,7 @@ The page's **Log** tab reads it, saves it as text, and offers to clear it
 
 Build in PlatformIO, then in the PlatformIO terminal:
 
-    python tools/flasher_release.py echobridge_rev2 echophone --notes "What changed"
+    python tools/flasher_release.py EchoBridgeV2 EchoPhoneV2 --notes "What changed"
 
 This copies `firmware.bin`, `bootloader.bin` and `partitions.bin` into
 `web/flasher/firmware/<device>/<build time>/` and adds the release to the top

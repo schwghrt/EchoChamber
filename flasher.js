@@ -339,7 +339,7 @@ function buildChoices() {
   let h = "";
   if (latest)
     h += `<label class="opt"><input type="radio" name="src" value="latest" checked><span><b>Latest: ${esc(latest.version)}</b><small>${esc(latest.notes || "")}</small></span></label>`;
-  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "echophone" ? "echophone" : "echobridge_rev2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
+  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "echophone" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
   $("choices").innerHTML = h;
   for (const r of document.querySelectorAll("input[name=src]")) r.addEventListener("change", pick);
   $("file").addEventListener("change", pick);
