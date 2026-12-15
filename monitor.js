@@ -16,7 +16,7 @@ import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, MSG 
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const DEV_NAME = { echobridge: "Echo Bridge", echophone: "Echo Phone", devkit: "Devkit" };
+const DEV_NAME = { EchoBridgeV2: "Echo Bridge V2", EchoPhoneV2: "Echo Phone V2", devkit: "Devkit" };
 const KEEPALIVE_MS = 60000; // the unit stops after 180 s without one
 const STALE_MS = 2000;
 const MAX_LINES = 2000;
@@ -79,7 +79,7 @@ function buildMeters(r) {
     h += `<div class="sub2">${grp === "in" ? "Coming in" : "Going out"}</div>`;
     for (const k of Object.keys(r[grp])) {
       const names = grp === "in" ? IN_NAMES : OUT_NAMES;
-      const label = grp === "in" && k === "mic" && r.dev === "echophone" ? "Mics (beam)" : names[k] || k;
+      const label = grp === "in" && k === "mic" && r.dev === "EchoPhoneV2" ? "Mics (beam)" : names[k] || k;
       const id = `${grp}.${k}`;
       h += `<span class="lab" data-m="${id}">${esc(label)}</span><span class="meter" data-m="${id}"><i></i><b hidden></b></span><span class="val" data-m="${id}">—</span>`;
     }
@@ -563,9 +563,9 @@ function startDemo() {
   showLive(true);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
-    { id: "EP-51C0", dev: "echophone", dist: 420, pct: 64 },
-    { id: "EP-7A12", dev: "echophone", dist: 1180, pct: 38 },
-    { id: "EB-90D4", dev: "echobridge", dist: 2350, pct: 91 },
+    { id: "EP-51C0", dev: "EchoPhoneV2", dist: 420, pct: 64 },
+    { id: "EP-7A12", dev: "EchoPhoneV2", dist: 1180, pct: 38 },
+    { id: "EB-90D4", dev: "EchoBridgeV2", dist: 2350, pct: 91 },
   ];
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
   demoTimer = setInterval(() => {
@@ -586,7 +586,7 @@ function startDemo() {
     }
     const talk = { ptt: phase === "ptt" ? 1 : 0, hs: 0, cave: phase === "cave" || (phase === "call" && cyc % 6 < 3) ? 1 : 0, radio: phase === "radio" ? 1 : 0, call: phase === "call" ? 1 : 0 };
     const r = {
-      id: "EB-3F2A", dev: "echobridge", t: Math.round(s * 1000) + 3600000, utc: Math.floor(Date.now() / 1000),
+      id: "EB-3F2A", dev: "EchoBridgeV2", t: Math.round(s * 1000) + 3600000, utc: Math.floor(Date.now() / 1000),
       bat: { in: 1, pct: 78, mv: 3921, ma: phase.startsWith("idle") ? -96 : -212, chg: "battery" },
       pwr: phase === "idle2" ? "quiet" : "active", line: "phones", ring: phase === "ringin" ? "in" : "",
       talk,
@@ -618,7 +618,7 @@ function startDemo() {
         id: o.id, dev: o.dev, t: r.t - 500000, utc: r.utc, line: "phones", pwr: "active", ring: phase === "ringin" ? "in" : "",
         bat: { in: 1, pct: o.pct, mv: 3800, chg: "battery" }, talk: { ptt: 0, cave: talk.cave },
         in: { cave: talk.cave ? -26 : -70 }, out: { spk: talk.cave ? -14 : -99 }, alc: { cave: 5 }, erle: { spk: 20 }, vol: [5, 5], plug: { hs: 0 },
-        beam: o.dev === "echophone" ? { on: 1, az: 90, spread: 1.6, sw: 3 } : undefined,
+        beam: o.dev === "EchoPhoneV2" ? { on: 1, az: 90, spread: 1.6, sw: 3 } : undefined,
       };
       onLine("BUS " + toHex(encodeStatus(b, step / 8)));
       const u = units.get(o.id);

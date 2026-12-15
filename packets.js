@@ -7,7 +7,7 @@ export const STX = 0xec;
 export const HEADER = 7;
 export const MSG = { STATUS: 1, LOG: 2 };
 const CRC_EXTRA = { 1: 0x5a, 2: 0x3c };
-export const DEV = { 1: "echobridge", 2: "echophone", 3: "devkit" };
+export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2", 3: "devkit" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
 export const MSG_NAME = { 1: "status", 2: "log" };
 
@@ -101,7 +101,7 @@ export function decodeStatus(p, head) {
 export function encodeStatus(r, seq = 0) {
   const p = new Uint8Array(40);
   const v = new DataView(p.buffer);
-  const devCode = { echobridge: 1, echophone: 2, devkit: 3 }[r.dev] || 1;
+  const devCode = { EchoBridgeV2: 1, EchoPhoneV2: 2, devkit: 3 }[r.dev] || 1;
   const src = parseInt((r.id || "").split("-")[1] || "0", 16);
   v.setUint32(0, r.utc || 0, true);
   v.setUint32(4, Math.floor((r.t || 0) / 1000), true);

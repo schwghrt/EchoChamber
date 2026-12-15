@@ -11,8 +11,8 @@ import { initMonitor } from "./monitor.js";
 
 const $ = (id) => document.getElementById(id);
 const DEVICES = {
-  echobridge: { name: "Echo Bridge", flashKb: 4096 },
-  echophone: { name: "Echo Phone", flashKb: 16384 },
+  EchoBridgeV2: { name: "Echo Bridge V2", flashKb: 4096 },
+  EchoPhoneV2: { name: "Echo Phone V2", flashKb: 16384 },
   devkit: { name: "Devkit (Bridge firmware)", flashKb: 16384 },
 };
 // CP2102N (Echo Bridge computer port) and the ESP32-S3's own USB (Echo Phone).
@@ -64,14 +64,14 @@ function parseImage(u8) {
   if (chip !== 9) return { error: "This image is for a different chip, not the ESP32-S3." };
   const magic = (u8[0x20] | (u8[0x21] << 8) | (u8[0x22] << 16) | (u8[0x23] << 24)) >>> 0;
   if (magic !== 0xabcd5432) return { error: "This looks like a bootloader or other file, not the app firmware." };
-  // ECHODEV:<lowercase>;  (the receiver checks the same thing)
+  // ECHODEV:<letters/digits>;  (the receiver checks the same thing)
   let device = null;
   const P = [69, 67, 72, 79, 68, 69, 86, 58]; // "ECHODEV:"
   outer: for (let i = 0; i < u8.length - 12; i++) {
     if (u8[i] !== 69) continue;
     for (let k = 1; k < 8; k++) if (u8[i + k] !== P[k]) continue outer;
     let j = i + 8, name = "";
-    while (j < u8.length && u8[j] >= 97 && u8[j] <= 122 && name.length < 22) name += String.fromCharCode(u8[j++]);
+    while (j < u8.length && /[A-Za-z0-9]/.test(String.fromCharCode(u8[j])) && name.length < 22) name += String.fromCharCode(u8[j++]);
     if (name.length >= 3 && u8[j] === 59) {
       device = name;
       break;
@@ -255,14 +255,14 @@ function setStep(n, doneUpTo) {
 }
 
 const ICON = {
-  echobridge: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="40" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/><circle cx="22" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><circle cx="42" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><path d="M14 14V6" stroke="#e8e2d6" stroke-width="2" stroke-linecap="round"/></svg>`,
-  echophone: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="46" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/>${[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => `<circle cx="${23 + c * 6}" cy="${24 + r * 6}" r="1.6" fill="#e8e2d6"/>`).join("")).join("")}<rect x="18" y="48" width="28" height="3" rx="1.5" fill="#6cc3b5"/></svg>`,
+  EchoBridgeV2: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="40" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/><circle cx="22" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><circle cx="42" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><path d="M14 14V6" stroke="#e8e2d6" stroke-width="2" stroke-linecap="round"/></svg>`,
+  EchoPhoneV2: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="46" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/>${[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => `<circle cx="${23 + c * 6}" cy="${24 + r * 6}" r="1.6" fill="#e8e2d6"/>`).join("")).join("")}<rect x="18" y="48" width="28" height="3" rx="1.5" fill="#6cc3b5"/></svg>`,
 };
 
 function showDevice() {
   const d = DEVICES[info.device] || { name: info.device };
   const pend = info.state === "pending";
-  $("devbox").innerHTML = `<div class="dev">${ICON[info.device] || ICON.echobridge}<div><b>${esc(d.name)}</b>
+  $("devbox").innerHTML = `<div class="dev">${ICON[info.device] || ICON.EchoBridgeV2}<div><b>${esc(d.name)}</b>
     <div class="kv"><span>Firmware <b>${esc(built(info.date, info.time))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -339,7 +339,7 @@ function buildChoices() {
   let h = "";
   if (latest)
     h += `<label class="opt"><input type="radio" name="src" value="latest" checked><span><b>Latest: ${esc(latest.version)}</b><small>${esc(latest.notes || "")}</small></span></label>`;
-  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "echophone" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
+  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "EchoPhoneV2" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
   $("choices").innerHTML = h;
   for (const r of document.querySelectorAll("input[name=src]")) r.addEventListener("change", pick);
   $("file").addEventListener("change", pick);
@@ -498,7 +498,7 @@ async function rconnect() {
     if (!/ESP32-S3/.test(chip)) throw new Error(`found ${chip}, not an ESP32-S3`);
     const flashKb = await rloader.getFlashSize();
     const usb = port.getInfo();
-    rguess = usb.usbVendorId === 0x10c4 || flashKb === 4096 ? "echobridge" : flashKb === 16384 ? "echophone" : "";
+    rguess = usb.usbVendorId === 0x10c4 || flashKb === 4096 ? "EchoBridgeV2" : flashKb === 16384 ? "EchoPhoneV2" : "";
     if (!$("rdevice").value && rguess) $("rdevice").value = rguess;
     msg($("rmsg"), `Found an ESP32-S3 with ${flashKb / 1024} MB flash` + (rguess ? `: looks like an ${DEVICES[rguess].name}.` : ". Pick the device."), "ok");
     $("rinstall").disabled = false;

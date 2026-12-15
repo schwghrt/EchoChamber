@@ -9,8 +9,8 @@ Edge (Web Serial). No app to install, no Wi-Fi or Bluetooth.
 ## How an update works
 
 1. **Connect.** The page opens the unit's USB serial port and sends
-   `fwinfo`. The firmware answers with its device (`echobridge`,
-   `echophone`), build date and time, which app slot it runs from, and how
+   `fwinfo`. The firmware answers with its device (`EchoBridgeV2`,
+   `EchoPhoneV2`), build date and time, which app slot it runs from, and how
    big the spare slot is.
 2. **Choose.** The latest release from `manifest.json`, or a `firmware.bin`
    from the computer. The page reads the image's device tag
