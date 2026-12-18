@@ -74,6 +74,11 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 /* Monitor */
 .mbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 18px}
 .mbar .who{font:800 20px Archivo,sans-serif}
+.mbar .rename{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mbar .rename[hidden]{display:none}
+.mbar .rename input{font:15px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;flex:1 1 200px}
+.mbar .rename button,.mbar button.small{min-height:40px;padding:8px 14px;font-size:14px}
+.mbar .rename .msg{flex:1 1 100%;margin:0}
 .mbar .who small{font:400 14px Inter,sans-serif;color:var(--mute);margin-left:8px}
 .sample{font:600 12px Inter,sans-serif;letter-spacing:.08em;color:var(--clay);border:1px solid var(--clay);border-radius:6px;padding:2px 8px}
 .stale{color:var(--clay);font-size:14px}
@@ -242,7 +247,9 @@ table.logt small{display:block;color:var(--mute)}
         <span class="sample" id="m-sample" hidden>SAMPLE DATA</span>
         <span class="stale" id="m-stale" role="status"></span>
         <span style="flex:1"></span>
+        <button id="m-rename" class="small">Rename</button>
         <button id="m-stop">Disconnect</button>
+        <form class="rename" id="m-rn" hidden><input type="text" maxlength="20" placeholder="Name, e.g. Main shaft" aria-label="Unit name" autocomplete="off" spellcheck="false"><button type="submit">Save</button><button type="button" class="cancel">Cancel</button><span class="msg" role="status"></span></form>
       </div>
       <div class="grid">
         <section class="panel card" aria-labelledby="h-pow"><h3 id="h-pow">Power</h3><div id="m-power"></div></section>
@@ -269,7 +276,9 @@ table.logt small{display:block;color:var(--mute)}
       <div class="panel mbar">
         <span class="who" id="n-who"></span>
         <span style="flex:1"></span>
+        <button id="n-rename" class="small">Rename</button>
         <button id="n-stop">Disconnect</button>
+        <form class="rename" id="n-rn" hidden><input type="text" maxlength="20" placeholder="Name, e.g. Main shaft" aria-label="Unit name" autocomplete="off" spellcheck="false"><button type="submit">Save</button><button type="button" class="cancel">Cancel</button><span class="msg" role="status"></span></form>
       </div>
       <div class="grid">
         <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line</h3><div class="ucards" id="n-cards"><div class="empty">No other unit heard yet. Each awake unit sends its status every 30 s and its battery every minute, and its audio levels while someone talks into it.</div></div></section>

@@ -208,7 +208,10 @@ export function decodeHello(p) {
   const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
   let fw = "";
   for (let i = 5; i < 25 && p[i]; i++) fw += String.fromCharCode(p[i]);
-  return { busVer: p[0], msgs: v.getUint32(1, true) >>> 0, fw, build: v.getUint32(25, true) };
+  // Custom unit name (bytes 29-48), only from firmware since 2026-12-18.
+  let label = "";
+  for (let i = 29; i < 49 && i < p.length && p[i]; i++) label += String.fromCharCode(p[i]);
+  return { busVer: p[0], msgs: v.getUint32(1, true) >>> 0, fw, build: v.getUint32(25, true), label };
 }
 
 // One line in words for any checked frame (bus console).
@@ -228,7 +231,7 @@ export function describeFrame(h) {
   }
   if (h.msg === MSG.HELLO) {
     const x = decodeHello(p);
-    return x ? `firmware ${x.fw}, built ${x.build}, bus v${x.busVer}` : "hello (too short)";
+    return x ? `${x.label ? `"${x.label}", ` : ""}firmware ${x.fw}, built ${x.build}, bus v${x.busVer}` : "hello (too short)";
   }
   return `${p.length} bytes`;
 }

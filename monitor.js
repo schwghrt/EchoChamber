@@ -38,6 +38,7 @@ let api = null; // { connect(), current() } from flasher.js
 const TABS = ["update", "monitor", "network", "log"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
+let localLabel = ""; // this unit's custom name (`name`), "" = none
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
 let keepTimer = null, staleTimer = null, demoTimer = null;
 const units = new Map(); // id -> { rec, at, local, dist }
@@ -140,7 +141,7 @@ function chip(text, cls = "") {
 function render(r) {
   const dev = DEV_NAME[r.dev] || r.dev;
   const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
-  $("n-who").innerHTML = $("m-who").innerHTML = `${esc(dev)}<small>${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+  $("n-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
 
   // Power
   const b = r.bat || {};
@@ -285,7 +286,8 @@ function drawCards() {
       const a = u.audio, st = u.st;
       // BATTERY has the most detail; until one arrives, use STATUS's battery.
       const b = u.bat || (st && { pct: st.bat.pct ?? undefined, mv: st.bat.mv, ma: st.bat.ma ?? undefined, present: !!st.bat.in, charging: st.bat.chg === "charging", usb: st.bat.chg !== "battery", full: st.bat.chg === "full" });
-      let h = `<div class="ucard${stale ? " stale" : ""}"><header><b>${esc(id)}</b><small>${esc(DEV_NAME[u.dev] || u.dev || "")}<br>heard ${heardAgo(now - u.at)}</small></header>`;
+      const lb = u.hello?.label;
+      let h = `<div class="ucard${stale ? " stale" : ""}"><header><b>${esc(lb || id)}</b><small>${lb ? esc(id) + " · " : ""}${esc(DEV_NAME[u.dev] || u.dev || "")}<br>heard ${heardAgo(now - u.at)}</small></header>`;
       if (b) {
         const cls = b.critical ? " crit" : b.low ? " low" : "";
         const bits = [b.present ? "" : "NO CELL", b.charging ? "charging" : "", b.usb ? "USB" : "", b.full ? "full" : "", b.fault ? "FAULT" : ""].filter(Boolean).join(" · ");
@@ -323,7 +325,7 @@ function drawRoster() {
         const r = u.rec;
         const stale = Date.now() - u.at > 10000;
         return `<div class="unit"><span class="dot" style="${u.local ? "background:var(--teal)" : ""}${stale ? ";border-color:var(--clay)" : ""}"></span>
-        <div><b>${esc(r.id || r.from)}</b> <small>${esc(DEV_NAME[r.dev] || r.dev || "")}${u.local ? " · on this cable" : ""}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
+        <div><b>${esc((u.local ? localLabel : heard.get(r.id)?.hello?.label) || r.id || r.from)}</b> <small>${(u.local ? localLabel : heard.get(r.id)?.hello?.label) ? esc(r.id) + " · " : ""}${esc(DEV_NAME[r.dev] || r.dev || "")}${u.local ? " · on this cable" : ""}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
         <div class="r">${r.bat?.pct != null ? r.bat.pct + " %" : "—"} · ${esc(state(r))}<br>${u.dist != null ? u.dist + " m along the line" : "distance —"}</div></div>`;
       })
       .join("") + `<div class="empty">Distances come from the Echo Monitor's ranging once it exists.</div>`;
@@ -404,8 +406,9 @@ async function startLive() {
   for (const el of [$("m-msg"), $("n-msg")]) msg(el, "Starting the live view…");
   try {
     await link.send("mon on\r");
-    const r = await link.waitFor(/MONITOR on.*?unit (\S+)/, 2500);
+    const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
     localId = r[1];
+    localLabel = r[2] || "";
   } catch {
     mode = null;
     for (const el of [$("m-msg"), $("n-msg")])
@@ -433,6 +436,33 @@ async function stopAll() {
   units.clear();
   heard.clear();
   showLive(false);
+}
+
+// Unit name (Sam, 2026-12-18): saved on the unit itself (console `name`),
+// shown here in place of the ID and sent to the other units in its HELLO.
+async function saveLabel(form, text) {
+  const out = form.querySelector(".msg");
+  const clean = text.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 20);
+  if (mode === "demo") {
+    localLabel = clean;
+    form.hidden = true;
+    if (rec) render(rec);
+    drawRoster();
+    return;
+  }
+  const cur = api.current();
+  if (!cur) return msg(out, "Not connected.", "bad");
+  try {
+    await cur.link.send(clean ? `name set ${clean}\r` : "name clear\r");
+    const r = await cur.link.waitFor(/^\s*NAME ?(.*?)\s*$|unknown command/, 3000);
+    if (!r[0].startsWith("NAME")) return msg(out, "This unit's firmware can't store a name yet: update it on the Update tab first.", "note");
+    localLabel = r[1] || "";
+    form.hidden = true;
+    if (rec) render(rec);
+    drawRoster();
+  } catch {
+    msg(out, "The unit didn't answer. Try again.", "bad");
+  }
 }
 
 // Disconnect from the Monitor or Network tab: stop the live view, then close
@@ -581,6 +611,17 @@ export function initMonitor(hooks) {
   $("n-demo").addEventListener("click", startDemo);
   $("m-stop").addEventListener("click", stopAndDisconnect);
   $("n-stop").addEventListener("click", stopAndDisconnect);
+  for (const p of ["m", "n"]) {
+    const form = $(p + "-rn"), input = form.querySelector("input");
+    $(p + "-rename").addEventListener("click", () => {
+      form.hidden = !form.hidden;
+      input.value = localLabel;
+      msg(form.querySelector(".msg"), "");
+      if (!form.hidden) input.focus();
+    });
+    form.querySelector(".cancel").addEventListener("click", () => (form.hidden = true));
+    form.addEventListener("submit", (e) => (e.preventDefault(), saveLabel(form, input.value)));
+  }
   $("m-filter").addEventListener("input", drawEvents);
   $("m-clear").addEventListener("click", () => ((events.length = 0), drawEvents()));
   $("m-save").addEventListener("click", () => save(`echo-events-${rec?.id || "unit"}-${stamp()}.txt`, events.map((e) => `${e.at.toISOString()}  ${e.line}`).join("\n") + "\n"));
