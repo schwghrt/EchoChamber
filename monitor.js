@@ -266,6 +266,7 @@ function heardFrame(h) {
   if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
   else if (h.msg === MSG.AUDIO) u.audio = decodeAudio(h.payload) || u.audio;
   else if (h.msg === MSG.HELLO) u.hello = decodeHello(h.payload) || u.hello;
+  else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
   heard.set(h.id, u);
   drawCards();
 }
@@ -281,7 +282,9 @@ function drawCards() {
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([id, u]) => {
       const stale = now - u.at > 150000; // battery comes every ~60 s
-      const b = u.bat, a = u.audio;
+      const a = u.audio, st = u.st;
+      // BATTERY has the most detail; until one arrives, use STATUS's battery.
+      const b = u.bat || (st && { pct: st.bat.pct ?? undefined, mv: st.bat.mv, ma: st.bat.ma ?? undefined, present: !!st.bat.in, charging: st.bat.chg === "charging", usb: st.bat.chg !== "battery", full: st.bat.chg === "full" });
       let h = `<div class="ucard${stale ? " stale" : ""}"><header><b>${esc(id)}</b><small>${esc(DEV_NAME[u.dev] || u.dev || "")}<br>heard ${heardAgo(now - u.at)}</small></header>`;
       if (b) {
         const cls = b.critical ? " crit" : b.low ? " low" : "";
@@ -296,6 +299,11 @@ function drawCards() {
         for (const p of a.ports)
           h += `<span class="lab">${esc(PORT_NAME[p.name] || p.name)}</span><div class="lv${p.receiving ? " act" : ""}" title="${p.in ?? "–"} dBFS"><i style="width:${pctOf(p.in)}%"></i></div><div class="lv${p.sending ? " act" : ""}" title="${p.out ?? "–"} dBFS"><i style="width:${pctOf(p.out)}%"></i></div>`;
         h += `</div><div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
+      }
+      if (st) {
+        const talk = [st.talk.ptt ? "PTT" : "", st.talk.radio ? "radio in" : "", st.talk.call ? "cell call" : "", st.talk.cave ? "cave voice" : ""].filter(Boolean).join(", ");
+        const bits = [st.pwr, st.line ? "line " + st.line : "", st.ring ? "ringing " + st.ring : "", talk ? "talking: " + talk : "", st.cpu ? "CPU " + st.cpu + " %" : "", "up " + heardAgo(st.t).replace(" ago", "")].filter(Boolean);
+        h += `<div class="foot">${esc(bits.join(" · "))}</div>`;
       }
       if (u.hello) h += `<div class="foot">Firmware ${esc(u.hello.fw)} · bus v${u.hello.busVer}</div>`;
       return h + `<div class="foot">${u.n} message${u.n === 1 ? "" : "s"}</div></div>`;
@@ -357,6 +365,7 @@ function frame(f, hex) {
     else {
       units.set(h.id, { rec: r, at: Date.now(), local: false, dist: units.get(h.id)?.dist ?? null });
       drawRoster();
+      heardFrame(h);
     }
     busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
   } else {
