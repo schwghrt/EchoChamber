@@ -21,6 +21,7 @@ const FILTERS = [
   { usbVendorId: 0x303a, usbProductId: 0x1001 },
 ];
 const CONFIRM_S = 20; // fw_update.cpp CONFIRM_MS
+const PROMPTS_ADDR = 0x2d0000; // partitions.csv "prompts"
 
 // ---------------------------------------------------------------- helpers
 const logEl = $("log");
@@ -221,7 +222,7 @@ async function setClock(l) {
 
 // ---------------------------------------------------------------- state
 let manifest = null, manifestUrl = new URL("manifest.json", location.href);
-let link = null, info = null, image = null, imageInfo = null, busy = false, connected = false;
+let link = null, info = null, image = null, imageInfo = null, prompts = null, busy = false, connected = false;
 let mon = null; // live monitor (monitor.js)
 function useLink(l) {
   link = l;
@@ -321,7 +322,7 @@ async function disconnect() {
   connected = false;
   mon?.onDisconnected();
   if (link) await link.close();
-  link = info = image = imageInfo = null;
+  link = info = image = imageInfo = prompts = null;
   $("devbox").innerHTML = "";
   $("choices").innerHTML = "";
   $("connect").hidden = false;
@@ -347,14 +348,19 @@ function buildChoices() {
 }
 
 async function pick() {
-  image = imageInfo = null;
+  image = imageInfo = prompts = null;
   $("install").disabled = true;
   const src = document.querySelector("input[name=src]:checked")?.value;
   let data;
   try {
     if (src === "latest") {
+      const rel = releasesFor(info.device)[0];
+      if (rel.prompts && !+info.promptsmax)
+        return msg($("s2msg"), "This release keeps the voice prompts in their own flash area, which this unit doesn't have yet (its flash layout is older). Use \"Recovery: full install\" below once; after that normal updates work.", "bad");
       msg($("s2msg"), "Downloading…");
-      data = await fetchBin(releasesFor(info.device)[0].app);
+      data = await fetchBin(rel.app);
+      if (rel.prompts && rel.promptsCrc && (info.prompts || "").toLowerCase() !== rel.promptsCrc.toLowerCase())
+        prompts = await fetchBin(rel.prompts);
     } else {
       const f = $("file").files[0];
       if (!f) return msg($("s2msg"), "Pick the .bin file.");
@@ -372,42 +378,54 @@ async function pick() {
   image = data;
   imageInfo = p;
   const same = p.date === info.date && p.time === info.time;
-  msg($("s2msg"), `${DEVICES[p.device].name} firmware built ${built(p.date, p.time)}, ${kb(p.size)}.` + (same ? " This is the same build the unit already has." : ""), same ? "note" : "ok");
+  msg($("s2msg"), `${DEVICES[p.device].name} firmware built ${built(p.date, p.time)}, ${kb(p.size)}.` + (prompts ? ` New voice prompts too (${kb(prompts.length)}).` : "") + (same && !prompts ? " This is the same build the unit already has." : ""), same && !prompts ? "note" : "ok");
   $("install").disabled = false;
   setStep(3, 2);
 }
 
 // ---------------------------------------------------------------- step 3
+// Sends one image with the unit's chunk protocol (fw_update.h): `<cmd> <size>
+// <crc>`, then chunk by chunk, each acknowledged. Returns the UPD DONE text.
+async function sendImage(cmd, data, t0) {
+  const bar = $("barfill");
+  await link.send(`${cmd} ${data.length} ${crc32(data).toString(16)}\r`);
+  const r = await link.waitFor(/UPD (READY|ERR) ?(.*)$/, 15000);
+  if (r[1] === "ERR") throw new Error(r[2]);
+  const chunk = parseInt(r[2]) || 4096;
+  for (let off = 0; off < data.length; off += chunk) {
+    await link.sendBytes(data.subarray(off, Math.min(off + chunk, data.length)));
+    const a = await link.waitFor(/UPD (OK|ERR) ?(.*)$/, 20000);
+    if (a[1] === "ERR") throw new Error(a[2]);
+    const done = +a[2];
+    bar.style.width = ((done / data.length) * 100).toFixed(1) + "%";
+    const secs = (performance.now() - t0) / 1000;
+    $("progtxt").textContent = `${kb(done)} of ${kb(data.length)}`;
+    const left = done ? (secs / done) * (data.length - done) : 0;
+    $("progeta").textContent = left > 1 ? `about ${Math.ceil(left)} s left` : "";
+  }
+  const fin = await link.waitFor(/UPD (DONE|ERR) ?(.*)$/, 30000);
+  if (fin[1] === "ERR") throw new Error(fin[2]);
+  return fin[2];
+}
+
 async function install() {
   if (busy || !image || !link) return;
   busy = true;
   await mon?.stopForUpdate();
   $("install").disabled = true;
   $("disconnect").disabled = true;
-  const bar = $("barfill");
   const prevSlot = info.slot, target = info.next;
   const t0 = performance.now();
   try {
-    msg($("s3msg"), "Sending…");
-    const crc = crc32(image);
-    await link.send(`fwupdate ${image.length} ${crc.toString(16)}\r`);
-    const r = await link.waitFor(/UPD (READY|ERR) ?(.*)$/, 15000);
-    if (r[1] === "ERR") throw new Error(r[2]);
-    const chunk = parseInt(r[2]) || 4096;
-    for (let off = 0; off < image.length; off += chunk) {
-      await link.sendBytes(image.subarray(off, Math.min(off + chunk, image.length)));
-      const a = await link.waitFor(/UPD (OK|ERR) ?(.*)$/, 20000);
-      if (a[1] === "ERR") throw new Error(a[2]);
-      const done = +a[2];
-      const pct = (done / image.length) * 100;
-      bar.style.width = pct.toFixed(1) + "%";
-      const secs = (performance.now() - t0) / 1000;
-      $("progtxt").textContent = `${kb(done)} of ${kb(image.length)}`;
-      const left = done ? (secs / done) * (image.length - done) : 0;
-      $("progeta").textContent = left > 1 ? `about ${Math.ceil(left)} s left` : "";
+    // Voice prompts live in their own flash partition (Sam, 2026-12-18):
+    // send them first, only when the unit's differ from the release's.
+    if (prompts) {
+      msg($("s3msg"), "Sending the voice prompts…");
+      const pd = await sendImage("fwprompts", prompts, t0);
+      log(`(voice prompts written: ${pd})`);
     }
-    const fin = await link.waitFor(/UPD (DONE|ERR) ?(.*)$/, 30000);
-    if (fin[1] === "ERR") throw new Error(fin[2]);
+    msg($("s3msg"), "Sending…");
+    await sendImage("fwupdate", image, performance.now());
     $("progtxt").textContent = "Written and checked";
     $("progeta").textContent = "";
     msg($("s3msg"), "Restarting the unit on the new firmware…");
@@ -523,18 +541,20 @@ async function rinstall() {
   $("rinstall").disabled = true;
   try {
     msg($("rmsg"), "Downloading…");
-    const [boot, parts, app] = await Promise.all([fetchBin(rel.bootloader), fetchBin(rel.partitions), fetchBin(rel.app)]);
+    const [boot, parts, app, voice] = await Promise.all([fetchBin(rel.bootloader), fetchBin(rel.partitions), fetchBin(rel.app), rel.prompts ? fetchBin(rel.prompts) : null]);
     const p = parseImage(app);
     if (p.error || p.device !== dev) throw new Error("the release's app image doesn't match the device");
     msg($("rmsg"), "Erasing and writing (about a minute)…");
-    const total = boot.length + parts.length + app.length;
-    const sizes = [boot.length, parts.length, app.length];
+    const files = [
+      { data: boot, address: 0x0 },
+      { data: parts, address: 0x8000 },
+      { data: app, address: 0x10000 },
+    ];
+    if (voice) files.push({ data: voice, address: PROMPTS_ADDR });  // partitions.csv "prompts"
+    const sizes = files.map((f) => f.data.length);
+    const total = sizes.reduce((a, b) => a + b, 0);
     await rloader.writeFlash({
-      fileArray: [
-        { data: rloader.ui8ToBstr(boot), address: 0x0 },
-        { data: rloader.ui8ToBstr(parts), address: 0x8000 },
-        { data: rloader.ui8ToBstr(app), address: 0x10000 },
-      ],
+      fileArray: files.map((f) => ({ data: rloader.ui8ToBstr(f.data), address: f.address })),
       flashSize: "keep",
       flashMode: "keep",
       flashFreq: "keep",

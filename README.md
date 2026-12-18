@@ -106,10 +106,21 @@ Build in PlatformIO, then in the PlatformIO terminal:
 
     python tools/flasher_release.py EchoBridgeV2 EchoPhoneV2 --notes "What changed"
 
-This copies `firmware.bin`, `bootloader.bin` and `partitions.bin` into
+This copies `firmware.bin`, `bootloader.bin`, `partitions.bin` and the voice
+prompts image (`prompts/<device>.bin`) into
 `web/flasher/firmware/<device>/<build time>/` and adds the release to the top
-of `manifest.json` (5 kept per device). Then publish the `web/flasher` folder
-wherever the page is hosted.
+of `manifest.json` (5 kept per device). Then copy it to the site and push:
+
+    python tools/publish_flasher.py        (EchoChamber clone next to this repo, or give its folder)
+
+then commit and push the EchoChamber repo in GitHub Desktop.
+
+Voice prompts (2026-12-18) live in their own flash partition (0x2D0000, 1 MB),
+not in the app. A normal update sends them (`fwprompts`) only when the unit's
+`FWINFO prompts=<crc>` differs from the release's `promptsCrc`. A unit with the
+older flash layout (`promptsmax=0`) needs one "Recovery: full install", which
+writes bootloader, partition table, app and prompts. By cable:
+`pio run -e EchoBridgeV2 -t prompts`.
 
 ## Trying it locally
 
