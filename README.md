@@ -133,5 +133,7 @@ monitor first; only one program can have the port open.
 
 ## Logo
 
-`assets/logo.svg` is a placeholder. Replace it with the Echo Products logo
-(same file name), or change the `<img>` in `index.html`.
+`assets/logo.png` is the Echo Products logo (Sam's artwork with a transparent
+background, trimmed and scaled to 192 px tall; shown 64 px tall on the dark page).
+`assets/icon.png` is the tab icon (the sound bars only). Keep the names, or change
+`index.html`.
