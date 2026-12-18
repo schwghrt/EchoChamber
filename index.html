@@ -242,7 +242,7 @@ table.logt small{display:block;color:var(--mute)}
         <span class="sample" id="m-sample" hidden>SAMPLE DATA</span>
         <span class="stale" id="m-stale" role="status"></span>
         <span style="flex:1"></span>
-        <button id="m-stop">Stop</button>
+        <button id="m-stop">Disconnect</button>
       </div>
       <div class="grid">
         <section class="panel card" aria-labelledby="h-pow"><h3 id="h-pow">Power</h3><div id="m-power"></div></section>
@@ -266,8 +266,13 @@ table.logt small{display:block;color:var(--mute)}
       <div class="msg" id="n-msg" role="status"></div>
     </div>
     <div id="n-live" hidden>
+      <div class="panel mbar">
+        <span class="who" id="n-who"></span>
+        <span style="flex:1"></span>
+        <button id="n-stop">Disconnect</button>
+      </div>
       <div class="grid">
-        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line</h3><div class="ucards" id="n-cards"><div class="empty">No other unit heard yet. Each unit broadcasts its battery every minute and says hello every 10 minutes.</div></div></section>
+        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line</h3><div class="ucards" id="n-cards"><div class="empty">No other unit heard yet. Each awake unit sends its status every 30 s and its battery every minute, and its audio levels while someone talks into it.</div></div></section>
         <section class="panel card" aria-labelledby="h-roster" style="grid-column:1/-1"><h3 id="h-roster">On the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="roster" id="n-roster"></div></section>
         <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Echo Bus console</h3>
           <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label><input type="checkbox" id="n-status"> Status lines</label><label title="Debug: each frame's bytes as received, in hex"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>

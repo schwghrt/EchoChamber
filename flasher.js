@@ -598,6 +598,7 @@ navigator.serial?.addEventListener("disconnect", (e) => {
 });
 mon = initMonitor({
   connect,
+  disconnect,
   current: () => (connected && link?.alive && info ? { link, info } : null),
 });
 loadManifest();

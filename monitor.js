@@ -140,7 +140,7 @@ function chip(text, cls = "") {
 function render(r) {
   const dev = DEV_NAME[r.dev] || r.dev;
   const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
-  $("m-who").innerHTML = `${esc(dev)}<small>${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+  $("n-who").innerHTML = $("m-who").innerHTML = `${esc(dev)}<small>${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
 
   // Power
   const b = r.bat || {};
@@ -390,6 +390,8 @@ function showLive(on) {
   $("n-connect").hidden = on;
   $("n-live").hidden = !on;
   $("m-sample").hidden = $("n-sample").hidden = mode !== "demo";
+  // Sample data has no port to close: the button just ends it.
+  $("m-stop").textContent = $("n-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
 }
 const wanted = () => tab === "monitor" || tab === "network";
 
@@ -431,6 +433,14 @@ async function stopAll() {
   units.clear();
   heard.clear();
   showLive(false);
+}
+
+// Disconnect from the Monitor or Network tab: stop the live view, then close
+// the port the same way the Update tab's Disconnect does.
+async function stopAndDisconnect() {
+  const live = mode === "live";
+  await stopAll();
+  if (live || api.current()) await api.disconnect();
 }
 
 async function connectAndStart(msgEl) {
@@ -569,7 +579,8 @@ export function initMonitor(hooks) {
   $("n-connbtn").addEventListener("click", () => connectAndStart($("n-msg")));
   $("m-demo").addEventListener("click", startDemo);
   $("n-demo").addEventListener("click", startDemo);
-  $("m-stop").addEventListener("click", stopAll);
+  $("m-stop").addEventListener("click", stopAndDisconnect);
+  $("n-stop").addEventListener("click", stopAndDisconnect);
   $("m-filter").addEventListener("input", drawEvents);
   $("m-clear").addEventListener("click", () => ((events.length = 0), drawEvents()));
   $("m-save").addEventListener("click", () => save(`echo-events-${rec?.id || "unit"}-${stamp()}.txt`, events.map((e) => `${e.at.toISOString()}  ${e.line}`).join("\n") + "\n"));
