@@ -400,7 +400,7 @@ async function sendFrame(e) {
 const CODE_NAMES = {
   0x0001: "Start", 0x0002: "Log cleared",
   0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back",
-  0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB",
+  0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB", 0x0103: "Battery cut (power lost)",
   0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble",
   0x0300: "PTT stuck", 0x0301: "Radio send limit",
   0x0400: "Factory step", 0x0401: "Factory test passed", 0x0402: "Factory test FAILED", 0x0403: "Factory flash test",
