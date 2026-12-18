@@ -115,6 +115,25 @@ table.nums td:last-child{text-align:right}
 .tools button{min-height:40px;padding:8px 14px;font-size:14px}
 .tools input[type=search]{font:14px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;flex:1 1 160px}
 .tools label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.ucard{background:var(--rock2);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.ucard.stale{border-color:var(--clay)}
+.ucard header{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ucard header b{font:800 18px Archivo,sans-serif}
+.ucard header small{color:var(--mute);font-size:13px;text-align:right}
+.ucard .row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
+.ucard .row .lab{color:var(--mute)}
+.ucard .row .v{text-align:right;font-variant-numeric:tabular-nums}
+.ucard .gauge{height:10px;border-radius:5px;background:var(--rock3);border:1px solid var(--line);overflow:hidden}
+.ucard .gauge i{display:block;height:100%;background:var(--teal)}
+.ucard .gauge.low i{background:var(--clay)}.ucard .gauge.crit i{background:var(--red)}
+.ucard .pm{display:grid;grid-template-columns:5.5em minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:center;font-size:13px}
+.ucard .pm .h{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.ucard .pm .lab{color:var(--mute)}
+.ucard .lv{height:8px;border-radius:4px;background:var(--rock3);overflow:hidden}
+.ucard .lv i{display:block;height:100%;background:#3f8f84}
+.ucard .lv.act i{background:var(--teal)}
+.ucard .foot{color:var(--mute);font-size:13px}
 .roster{display:grid;gap:0}
 .unit{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .unit:last-child{border-bottom:0}
@@ -248,6 +267,7 @@ table.logt small{display:block;color:var(--mute)}
     </div>
     <div id="n-live" hidden>
       <div class="grid">
+        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line</h3><div class="ucards" id="n-cards"><div class="empty">No other unit heard yet. Each unit broadcasts its battery every minute and says hello every 10 minutes.</div></div></section>
         <section class="panel card" aria-labelledby="h-roster" style="grid-column:1/-1"><h3 id="h-roster">On the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="roster" id="n-roster"></div></section>
         <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Echo Bus console</h3>
           <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label><input type="checkbox" id="n-status"> Status lines</label><label title="Debug: each frame's bytes as received, in hex"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>

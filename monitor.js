@@ -12,7 +12,7 @@
 // "Show sample data" plays made-up records so the layout can be judged
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, MSG } from "./packets.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, encodeFrame, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -41,6 +41,9 @@ let mode = null; // null | "live" | "demo"
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
 let keepTimer = null, staleTimer = null, demoTimer = null;
 const units = new Map(); // id -> { rec, at, local, dist }
+// Units heard on the cave line (BATTERY / AUDIO / HELLO broadcasts, Sam
+// 2026-12-18: a graphical card per unit): id -> { dev, at, bat, audio, hello, db, n }
+const heard = new Map();
 const events = [];
 const bus = [];
 
@@ -251,6 +254,56 @@ function brief(o) {
   return Object.entries(o).filter(([k, v]) => !skip.has(k) && v !== undefined).map(([k, v]) => part(k, v)).join("  ");
 }
 
+// ---------------------------------------------------------------- unit cards
+const PORT_NAME = { cave: "Cave line", headset: "Headset", local: "Speaker / mic", radio: "Radio", cell: "Cell phone" };
+const pctOf = (db) => (db === undefined ? 0 : Math.max(0, Math.min(100, ((db + 60) / 60) * 100)));
+function heardFrame(h) {
+  if (h.id === localId) return; // our own broadcast heard back through the hybrid
+  const u = heard.get(h.id) || { dev: h.dev, n: 0 };
+  u.dev = DEV[h.dev] || u.dev;
+  u.at = Date.now();
+  u.n++;
+  if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
+  else if (h.msg === MSG.AUDIO) u.audio = decodeAudio(h.payload) || u.audio;
+  else if (h.msg === MSG.HELLO) u.hello = decodeHello(h.payload) || u.hello;
+  heard.set(h.id, u);
+  drawCards();
+}
+function heardAgo(ms) {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+}
+function drawCards() {
+  const el = $("n-cards");
+  if (!el || !heard.size) return;
+  const now = Date.now();
+  el.innerHTML = [...heard.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([id, u]) => {
+      const stale = now - u.at > 150000; // battery comes every ~60 s
+      const b = u.bat, a = u.audio;
+      let h = `<div class="ucard${stale ? " stale" : ""}"><header><b>${esc(id)}</b><small>${esc(DEV_NAME[u.dev] || u.dev || "")}<br>heard ${heardAgo(now - u.at)}</small></header>`;
+      if (b) {
+        const cls = b.critical ? " crit" : b.low ? " low" : "";
+        const bits = [b.present ? "" : "NO CELL", b.charging ? "charging" : "", b.usb ? "USB" : "", b.full ? "full" : "", b.fault ? "FAULT" : ""].filter(Boolean).join(" · ");
+        h += `<div class="row"><span class="lab">Battery</span><div class="gauge${cls}" role="img" aria-label="${b.pct ?? "unknown"} percent"><i style="width:${b.pct ?? 0}%"></i></div><span class="v">${b.pct ?? "—"} %</span></div>`;
+        h += `<div class="foot">${b.mv ? (b.mv / 1000).toFixed(2) + " V" : ""}${b.ma !== undefined ? " · " + b.ma + " mA" : ""}${b.tempC !== undefined ? " · " + b.tempC + " °C" : ""}${bits ? " · " + bits : ""}</div>`;
+      }
+      if (u.db !== undefined)
+        h += `<div class="row"><span class="lab">Signal</span><div class="lv" role="img" aria-label="${u.db} dBFS"><i style="width:${Math.max(0, Math.min(100, ((u.db + 100) / 80) * 100))}%"></i></div><span class="v">${u.db.toFixed(0)} dB</span></div>`;
+      if (a) {
+        h += `<div class="pm"><span></span><span class="h">In</span><span class="h">Out</span>`;
+        for (const p of a.ports)
+          h += `<span class="lab">${esc(PORT_NAME[p.name] || p.name)}</span><div class="lv${p.receiving ? " act" : ""}" title="${p.in ?? "–"} dBFS"><i style="width:${pctOf(p.in)}%"></i></div><div class="lv${p.sending ? " act" : ""}" title="${p.out ?? "–"} dBFS"><i style="width:${pctOf(p.out)}%"></i></div>`;
+        h += `</div><div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
+      }
+      if (u.hello) h += `<div class="foot">Firmware ${esc(u.hello.fw)} · bus v${u.hello.busVer}</div>`;
+      return h + `<div class="foot">${u.n} message${u.n === 1 ? "" : "s"}</div></div>`;
+    })
+    .join("");
+}
+setInterval(() => heard.size && !$("p-network").hidden && drawCards(), 5000);
+
 // ---------------------------------------------------------------- roster
 function drawRoster() {
   const list = [...units.values()].sort((a, b) => (a.local ? -1 : b.local ? 1 : (a.dist ?? 1e9) - (b.dist ?? 1e9)));
@@ -280,6 +333,9 @@ function onLine(line) {
   } else if ((m = line.match(/BUS (OK|ERR|HELD)\b ?(.*)$/))) {
     busLine("note", "", "sent", m[1] === "OK" ? "frame sent on the cave network" : m[2] || m[1]);
   } else if (/^\s*\[\w+\]/.test(line)) {
+    // "[line] EB-E380 #20 BATTERY, 22 bytes, -47.3 dBFS: ..." = how loud that unit arrives
+    const lm = line.match(/^\s*\[line\] (\S+) #\d+ \w+, \d+ bytes, (-?[\d.]+) dBFS/);
+    if (lm && heard.has(lm[1])) heard.get(lm[1]).db = parseFloat(lm[2]);
     addEvent(line.trim());
   }
 }
@@ -304,6 +360,7 @@ function frame(f, hex) {
     }
     busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
   } else {
+    if (h.msg === MSG.BATTERY || h.msg === MSG.AUDIO || h.msg === MSG.HELLO || h.msg === MSG.TEXT) heardFrame(h);
     busLine("bus", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
 }
@@ -363,6 +420,7 @@ async function stopAll() {
   stopDemo();
   mode = null;
   units.clear();
+  heard.clear();
   showLive(false);
 }
 
@@ -556,6 +614,7 @@ function startDemo() {
   stopDemo();
   mode = "demo";
   units.clear();
+  heard.clear();
   events.length = 0;
   bus.length = 0;
   meterKeys = "";
@@ -623,6 +682,27 @@ function startDemo() {
       onLine("BUS " + toHex(encodeStatus(b, step / 8)));
       const u = units.get(o.id);
       if (u) u.dist = o.dist; // made up: the Echo Monitor's ranging doesn't exist yet
+      // What the cave line really carries today: BATTERY and AUDIO broadcasts.
+      const bp = new Uint8Array(13), bv = new DataView(bp.buffer);
+      bv.setInt8(0, o.pct);
+      bv.setUint16(1, 3600 + o.pct * 6, true);
+      bv.setInt16(3, -120, true);
+      bp[5] = 1 | 128 | (o.pct < 40 ? 16 : 0);
+      bv.setInt8(6, 14);
+      bp[7] = 0;
+      bv.setUint16(9, Math.round(o.pct * 34.5), true);
+      bv.setUint16(11, 3450, true);
+      onLine("BUS " + toHex(encodeFrame(MSG.BATTERY, bp, o.id, o.dev, step / 8)));
+      onLine(`[line] ${o.id} #${step / 8} BATTERY, 22 bytes, ${(-40 - o.dist / 100).toFixed(1)} dBFS: sample`);
+      const ap = new Uint8Array(15);
+      const cav = talk.cave ? 1 : 0;
+      ap[0] = cav ? 1 | 32 : 0; // cave in, speaker (local) out
+      ap[2] = cav ? 4 : 0;
+      ap[3] = 0;
+      [cav ? -24 : -70, -128, -60, -128, -128].forEach((d, k) => (ap[4 + k] = d & 255));
+      [-128, -128, cav ? -14 : -99, -128, -128].forEach((d, k) => (ap[9 + k] = d & 255));
+      ap[14] = (5 << 4) | 5;
+      onLine("BUS " + toHex(encodeFrame(MSG.AUDIO, ap, o.id, o.dev, step / 8)));
     }
     step++;
   }, 250);

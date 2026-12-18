@@ -133,6 +133,20 @@ export function encodeStatus(r, seq = 0) {
   return f;
 }
 
+// Any message: header + payload + CRC (demo data and tests).
+export function encodeFrame(msg, payload, id = "EB-0000", dev = "EchoBridgeV2", seq = 0) {
+  const devCode = { EchoBridgeV2: 1, EchoPhoneV2: 2, devkit: 3 }[dev] || 1;
+  const src = parseInt((id || "").split("-")[1] || "0", 16);
+  const n = payload.length;
+  const f = new Uint8Array(HEADER + n + 2);
+  f.set([STX, n, seq & 255, src & 255, src >> 8, devCode, msg]);
+  f.set(payload, HEADER);
+  const c = crc16([CRC_EXTRA[msg]], crc16(f.subarray(1, HEADER + n)));
+  f[HEADER + n] = c & 255;
+  f[HEADER + n + 1] = c >> 8;
+  return f;
+}
+
 // MSG_LOG payload: one 64-byte entry of the unit's log (src/telemetry/elog.cpp).
 export function decodeLog(p) {
   if (p.length < 64) return null;
