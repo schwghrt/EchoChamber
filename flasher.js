@@ -101,9 +101,13 @@ class Link {
   async open() {
     await this.port.open({ baudRate: 115200, bufferSize: 65536 });
     // Both lines released: on the Bridge they drive the auto-reset circuit,
-    // on the Phone's own USB they can reset the chip.
+    // on the Phone's own USB they can reset the chip. Chrome opens with both
+    // asserted and, given both in one call, drops DTR first; DTR low with RTS
+    // still high is exactly esptool's "hold EN low" = a reset. So RTS first
+    // (DTR high + RTS low only pulls IO0, harmless while running), then DTR.
     try {
-      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await this.port.setSignals({ requestToSend: false });
+      await this.port.setSignals({ dataTerminalReady: false });
     } catch {}
     this.writer = this.port.writable.getWriter();
     this.alive = true;
