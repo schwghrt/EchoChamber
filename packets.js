@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2", 3: "devkit" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -149,4 +149,72 @@ export function decodeLog(p) {
     p: [0, 1, 2, 3, 4].map((i) => v.getInt32(20 + i * 4, true)),
     text,
   };
+}
+
+// MSG_BATTERY payload (13 bytes, packet.h).
+export function decodeBattery(p) {
+  if (p.length < 13) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  const f = p[5];
+  const ma = v.getInt16(3, true);
+  const rem = v.getUint16(9, true), full = v.getUint16(11, true);
+  return {
+    pct: v.getInt8(0) < 0 ? undefined : v.getInt8(0),
+    mv: v.getUint16(1, true) || undefined,
+    ma: ma === -32768 ? undefined : ma,
+    present: !!(f & 1), charging: !!(f & 2), usb: !!(f & 4), full: !!(f & 8),
+    low: !!(f & 16), critical: !!(f & 32), fault: !!(f & 64), gaugeReady: !!(f & 128),
+    tempC: v.getInt8(6) === NA8 ? undefined : v.getInt8(6),
+    ts: p[7] === 0xff ? undefined : { zone: ["normal", "too hot/cold", "cool", "warm"][p[7] & 3], off: !!(p[7] & 4) },
+    faults: p[8],
+    remMah: rem === 0xffff ? undefined : rem,
+    fullMah: full === 0xffff ? undefined : full,
+  };
+}
+
+// MSG_AUDIO payload (15 bytes). Ports: cave, headset, local, radio, cell.
+export const PORTS = ["cave", "headset", "local", "radio", "cell"];
+export function decodeAudio(p) {
+  if (p.length < 15) return null;
+  const act = p[0] | (p[1] << 8);
+  const s8 = (b) => (b > 127 ? b - 256 : b);
+  const ports = PORTS.map((name, k) => ({
+    name,
+    in: lvl(s8(p[4 + k])),
+    out: lvl(s8(p[9 + k])),
+    receiving: !!(act & (1 << (2 * k))),
+    sending: !!(act & (2 << (2 * k))),
+  })).filter((x) => x.in !== undefined || x.out !== undefined);
+  return { talk: p[2], plug: p[3], volSpk: p[14] >> 4, volHs: p[14] & 15, ports };
+}
+
+// MSG_HELLO payload (29 bytes).
+export function decodeHello(p) {
+  if (p.length < 29) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  let fw = "";
+  for (let i = 5; i < 25 && p[i]; i++) fw += String.fromCharCode(p[i]);
+  return { busVer: p[0], msgs: v.getUint32(1, true) >>> 0, fw, build: v.getUint32(25, true) };
+}
+
+// One line in words for any checked frame (bus console).
+export function describeFrame(h) {
+  const p = h.payload;
+  if (h.msg === MSG.TEXT) return `"${String.fromCharCode(...p)}"`;
+  if (h.msg === MSG.BATTERY) {
+    const b = decodeBattery(p);
+    if (!b) return "battery (too short)";
+    const bits = [b.present ? "cell" : "NO CELL", b.charging && "charging", b.usb && "USB", b.full && "full", b.fault && `FAULTS 0x${b.faults.toString(16)}`].filter(Boolean);
+    return `${b.pct ?? "?"} %, ${b.mv ?? "?"} mV, ${b.ma ?? "?"} mA, ${b.tempC ?? "?"} °C, ${b.remMah ?? "?"}/${b.fullMah ?? "?"} mAh, ${bits.join(", ")}`;
+  }
+  if (h.msg === MSG.AUDIO) {
+    const a = decodeAudio(p);
+    if (!a) return "audio (too short)";
+    return a.ports.map((x) => `${x.name} ${x.receiving ? "◀" : ""}${x.in ?? "–"}/${x.out ?? "–"}${x.sending ? "▶" : ""}`).join("  ") + `  vol ${a.volSpk}/${a.volHs}`;
+  }
+  if (h.msg === MSG.HELLO) {
+    const x = decodeHello(p);
+    return x ? `firmware ${x.fw}, built ${x.build}, bus v${x.busVer}` : "hello (too short)";
+  }
+  return `${p.length} bytes`;
 }

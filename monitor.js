@@ -12,7 +12,7 @@
 // "Show sample data" plays made-up records so the layout can be judged
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, MSG } from "./packets.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -304,7 +304,7 @@ function frame(f, hex) {
     }
     busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
   } else {
-    busLine("bus", h.id, `${h.type} #${h.seq}`, `${h.payload.length} bytes` + raw);
+    busLine("bus", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
 }
 function take(r, local) {
