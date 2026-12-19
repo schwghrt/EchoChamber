@@ -6,10 +6,10 @@
 export const STX = 0xec;
 export const HEADER = 7;
 export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52 };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2", 3: "devkit" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -233,5 +233,6 @@ export function describeFrame(h) {
     const x = decodeHello(p);
     return x ? `${x.label ? `"${x.label}", ` : ""}firmware ${x.fw}, built ${x.build}, bus v${x.busVer}` : "hello (too short)";
   }
+  if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
   return `${p.length} bytes`;
 }
