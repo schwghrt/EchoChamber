@@ -12,6 +12,7 @@
 // "Show sample data" plays made-up records so the layout can be judged
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
+import { initTests, testsOnLine } from "./tests.js";
 import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, encodeFrame, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +36,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "network", "log"];
+const TABS = ["update", "monitor", "network", "log", "tests"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
@@ -333,6 +334,7 @@ function drawRoster() {
 
 // ---------------------------------------------------------------- incoming lines
 function onLine(line) {
+  testsOnLine(line);
   if (!mode && !logReading) return;
   let m;
   if ((m = line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/))) {
@@ -601,6 +603,7 @@ async function clearLog() {
 // Called by flasher.js.
 export function initMonitor(hooks) {
   api = hooks;
+  initTests(hooks);
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
   $("l-save").addEventListener("click", saveLog);

@@ -154,8 +154,107 @@ table.logt td:last-child{text-align:left;color:var(--mute)}
 table.logt .lv{font:600 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
 table.logt .lv.warning{color:var(--clay)}table.logt .lv.error{color:var(--red)}table.logt .lv.info{color:var(--mute)}
 table.logt small{display:block;color:var(--mute)}
+/* Self-test */
+.suites{display:grid;gap:8px}
+.suite{background:var(--rock2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.suite b{font:800 16px Archivo,sans-serif}.suite small{color:var(--mute);font-size:13px;margin-left:4px}
+.suite p{margin:2px 0 0;color:var(--mute);font-size:13.5px;line-height:1.45}
+.suite p.w{color:var(--clay)}
+.suite button{min-height:38px;padding:7px 18px;font-size:14px}
+.verdict{display:flex;gap:16px;align-items:center;padding:18px 20px;margin-top:16px}
+.verdict .vi{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 26px Archivo,sans-serif;border:3px solid var(--line);color:var(--mute)}
+.verdict.pass .vi{background:var(--teal);border-color:var(--teal);color:var(--tealink)}
+.verdict.fail .vi{border-color:var(--red);color:var(--red)}
+.verdict.running .vi{border-color:var(--teal);color:var(--teal);animation:pulse 1.2s ease-in-out infinite}
+.verdict b{font:800 24px/1.15 Archivo,sans-serif;display:block}
+.verdict.fail b{color:var(--red)}
+.verdict small{color:var(--mute);font-size:13.5px}
+@keyframes pulse{50%{opacity:.4}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin-top:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile.fail,.tile.error{border-color:var(--red)}
+.tile .th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
+.tile b{font:800 15px Archivo,sans-serif}
+.tb{height:6px;border-radius:3px;background:var(--rock3);margin-top:10px;overflow:hidden}
+.tb i{display:block;height:100%;background:var(--teal);transition:width .25s}
+.tile.fail .tb i,.tile.error .tb i{background:var(--red)}
+.tile.wait .tb i,.tile.skip .tb i{background:var(--mute)}
+.pill{font:600 12px Inter,sans-serif;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.pill.pass{color:var(--teal);border-color:var(--teal)}
+.pill.fail,.pill.error{color:var(--red);border-color:var(--red)}
+.pill.running{color:var(--ink);border-color:var(--teal)}
+.pill.skip{color:var(--clay);border-color:var(--clay)}
+.xsuite{margin-top:14px}
+.xsuite>p.small,.small{color:var(--mute);font-size:13.5px;margin:0 0 12px}
+.xgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.xgrp{background:var(--rock2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.xgrp.bad{border-color:var(--red)}
+.xgrp h4{font:800 16px Archivo,sans-serif;margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.xgrp>p{color:var(--mute);font-size:13px;margin:0 0 6px;line-height:1.45}
+.xgrp.prof{grid-column:1/-1}
+.xr{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(150px,42%);gap:2px 12px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.xr:first-of-type{border-top:0}
+.xi{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 12px Inter,sans-serif;background:var(--teal);color:var(--tealink);margin-top:2px}
+.xr.fail .xi{background:var(--red);color:#2a0b07}
+.xr.skip .xi{background:var(--rock3);color:var(--mute)}
+.xn b{font:600 14.5px Inter,sans-serif;display:block}
+.xn small{color:var(--mute);font-size:12.5px;display:block;line-height:1.4}
+.xg{display:grid;gap:2px}
+@media(max-width:560px){.xr{grid-template-columns:22px minmax(0,1fr)}.xg{grid-column:2}}
+.xv{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.xv b{color:var(--ink);font:600 15px Inter,sans-serif}
+.xr.fail .xv b{color:var(--red)}
+.dl{color:var(--mute);font-size:12px}.dl.worse{color:var(--clay)}
+.gz{position:relative;height:14px;border-radius:4px;background:var(--rock3);margin-top:4px}
+.gz .zone{position:absolute;top:0;bottom:0;background:rgba(108,195,181,.2);border-radius:4px}
+.gz .lim{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink);opacity:.55}
+.gz .mark{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 2px var(--rock2)}
+.gz .mark.bad{background:var(--red)}
+.gz .prev{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--mute);opacity:.8}
+.xlist .xr:first-child{border-top:0}
+.mx-wrap{overflow-x:auto}
+table.mx{border-collapse:separate;border-spacing:3px;font-size:14px;font-variant-numeric:tabular-nums;min-width:460px}
+table.mx th{font-weight:500;color:var(--mute);text-align:left;padding:4px 8px 4px 0;font-size:13px}
+table.mx thead th{text-align:center}
+table.mx td{text-align:center;padding:8px 4px;border-radius:6px;min-width:62px}
+table.mx td.on{background:rgba(108,195,181,.22);color:var(--ink);font-weight:600}
+table.mx td.off{background:var(--rock2);color:#5d6662}
+table.mx td.bad{background:rgba(255,122,107,.18);color:var(--red);outline:2px solid var(--red);outline-offset:-2px}
+.mxkey{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:10px}
+.mxkey i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.mxkey i.on{background:rgba(108,195,181,.35)}.mxkey i.off{background:var(--rock2);border:1px solid var(--line)}.mxkey i.bad{border:2px solid var(--red)}
+svg.band{width:100%;max-width:420px;height:auto;display:block;margin:4px 0 2px}
+svg.band text{fill:var(--mute);font:11px Inter,sans-serif}
+svg.band text.lab{fill:var(--teal);font-size:11px}
+svg.band .grid{stroke:var(--line);stroke-width:1}
+svg.band .pass{fill:rgba(108,195,181,.06)}
+svg.band .win{fill:rgba(108,195,181,.22)}
+svg.band .resp{fill:none;stroke:var(--mute);stroke-width:2;stroke-dasharray:3 3}
+svg.band circle.ok{fill:var(--teal);stroke:var(--rock2);stroke-width:2}
+svg.band circle.bad{fill:var(--red);stroke:var(--rock2);stroke-width:2}
+.bandkey{color:var(--mute);font-size:12px;margin-bottom:6px}
+.budget{position:relative;height:16px;border-radius:5px;background:var(--rock3);margin:10px 0 26px}
+.budget i{display:block;height:100%;border-radius:5px;background:var(--teal)}
+.budget b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--clay)}
+.budget span{position:absolute;top:20px;transform:translateX(-50%);font-size:11.5px;color:var(--clay)}
+.pbars{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5em;gap:6px 10px;align-items:center;font-size:13.5px}
+.pbars .pl{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbars .pb{height:10px;background:var(--rock3);border-radius:3px;overflow:hidden}
+.pbars .pb i{display:block;height:100%;background:#3f8f84;border-radius:0 3px 3px 0}
+.pbars .pv{text-align:right;font-variant-numeric:tabular-nums}
+p.small{margin-top:10px}
+.beamwrap{display:grid;gap:8px}
+.beamwrap>div:first-child{justify-self:center;text-align:center;max-width:360px}
+svg.beamdial{width:100%;max-width:340px;height:auto;display:block}
+svg.beamdial text{fill:var(--mute);font:11px Inter,sans-serif}
+svg.beamdial text.lab{fill:var(--ink);font-weight:600}
+svg.beamdial .boff{stroke:var(--line);stroke-width:2;stroke-linecap:round}
+svg.beamdial .bon{stroke:var(--teal);stroke-width:5;stroke-linecap:round}
+svg.beamdial .bon.bad{stroke:var(--red)}
+svg.beamdial .box{fill:var(--rock3);stroke:var(--line)}
+svg.beamdial .mic{fill:var(--ink)}
 @media(max-width:520px){.step{grid-template-columns:1fr;padding:18px}.num{margin-bottom:4px}}
-@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(prefers-reduced-motion:reduce){.bar i,.tb i{transition:none}.verdict.running .vi{animation:none}}
 </style>
 </head>
 <body>
@@ -167,7 +266,7 @@ table.logt small{display:block;color:var(--mute)}
   </header>
 
   <h1>Echo Chamber</h1>
-  <p class="sub">Firmware updates and a live view for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable.</p>
+  <p class="sub">Firmware updates, a live view and a self-test for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable.</p>
 
   <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
 
@@ -176,6 +275,7 @@ table.logt small{display:block;color:var(--mute)}
     <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
+    <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
   </nav>
 
   <div role="tabpanel" id="p-update" aria-labelledby="t-update">
@@ -298,6 +398,21 @@ table.logt small{display:block;color:var(--mute)}
       <div class="tools"><button class="go" id="l-read">Read log</button><button id="l-save" disabled>Save</button><button id="l-clear" disabled>Clear log</button></div>
       <div class="msg" id="l-msg" role="status"></div>
       <div style="overflow-x:auto;margin-top:10px"><table class="nums logt" id="l-table"></table></div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-tests" aria-labelledby="t-tests" hidden>
+    <div class="panel connectbox">
+      <h2>Self-test</h2>
+      <p class="sub" style="margin:0 0 14px">Run it after every firmware change. It checks where each input goes, that every audio block still does its job inside its time, how much echo the cancellers remove on this unit, and that the two-mic beam turns. Settings on the unit stay as they are.</p>
+      <div class="suites" id="x-suites"></div>
+      <div class="tools" style="margin-top:14px"><button class="go" data-run="all">Run all (about 30 s)</button><button id="x-demo">Show sample results</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save report</button></div>
+      <div class="msg" id="x-msg" role="status"></div>
+    </div>
+    <div id="x-results" hidden>
+      <div class="panel verdict" id="x-verdict" role="status"></div>
+      <div class="tiles" id="x-tiles"></div>
+      <div id="x-detail"></div>
     </div>
   </div>
 
