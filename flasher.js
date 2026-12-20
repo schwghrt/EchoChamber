@@ -487,11 +487,17 @@ async function install() {
 // After a restart: the Phone's USB port goes away and comes back; the
 // Bridge's stays. Find our port again (no picker needed for a granted port).
 async function reconnect() {
-  const want = link?.port.getInfo() || {};
+  const same = link?.port;
+  const want = same?.getInfo() || {};
   const deadline = performance.now() + 30000;
   await sleep(1500);
   while (performance.now() < deadline) {
-    const ports = await navigator.serial.getPorts();
+    // The same port first: a Bridge's USB serial chip stays plugged in while
+    // the ESP32 restarts, and with two units on the cable another port with
+    // the same chip is a different unit (Sam, 2026-12-20). Only when that
+    // port has gone (the Phone's own USB comes back as a new port) try others.
+    const all = await navigator.serial.getPorts();
+    const ports = all.includes(same) ? [same] : all;
     for (const p of ports) {
       const i = p.getInfo();
       if (i.usbVendorId !== want.usbVendorId || i.usbProductId !== want.usbProductId) continue;
