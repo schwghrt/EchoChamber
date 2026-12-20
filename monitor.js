@@ -231,9 +231,9 @@ function drawCpu(c) {
     h += `<table class="nums tasks"><tr><th>Task</th><th>Core</th><th>Load</th><th>Stack left</th></tr>`;
     for (const t of c.tasks) {
       const nice = TASK_NAMES[t.name];
-      h += `<tr><td><b>${esc(t.name)}</b>${nice ? `<small>${esc(nice)}</small>` : ""}</td><td>${t.core ?? "either"}</td><td>${pc(t.load)}${bar(t.load, 80, t.name.startsWith("IDLE"))}</td><td${t.stack < 512 ? ' class="warnc"' : ""}>${t.stack} B</td></tr>`;
+      h += `<tr><td><b>${esc(t.name)}</b>${nice ? `<small>${esc(nice)}</small>` : ""}</td><td>${t.core ?? "either"}</td><td>${pc(t.load)}${bar(t.load, 80, t.name.startsWith("IDLE"))}</td><td${t.stack < 256 ? ' class="warnc"' : ""}>${t.stack} B</td></tr>`;
     }
-    h += `</table><p class="small">Over the last ${(c.windowMs / 1000).toFixed(1)} s. Load is the share of one core. Stack left is the least the task has ever had free since boot.</p>`;
+    h += `</table><p class="small">Over the last ${(c.windowMs / 1000).toFixed(1)} s. Load is the share of one core. Stack left is the least the task has ever had free since boot; red under 256 B.</p>`;
   }
   $("m-cpu").innerHTML = h;
 }
