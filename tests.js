@@ -31,6 +31,8 @@ const PARTS = {
   hw: { kind: "factory", range: "auto", title: "Hardware checks", time: "about 20 s", checks: 7,
     what: "Every chip answers, battery and charger, codecs, a speaker tone heard by both mics, the empty cave line, a short ring out, the flash log.",
     warn: "Unplug the headset, radio, cell phone and cave line first. Plays a tone and a short ring." },
+  board: { kind: "selftest", cmd: "board", title: "Chips and settings", time: "about 2 s", checks: 37,
+    what: "Low level, silent: every chip answers, every setting we wrote to the codecs, charger, fuel gauge, LED driver and keypad reads back the same, codecs locked to the bus, then memory, stacks, flash and the last restart." },
   audio: { kind: "selftest", cmd: "audio", title: "Routing", time: "about 3 s", checks: 25,
     what: "A tone into each input in turn; checks which outputs it reaches against the mix-minus table." },
   dsp: { kind: "selftest", cmd: "dsp", title: "Audio blocks", time: "about 15 s", checks: 37,
@@ -66,11 +68,22 @@ const GROUPS = {
   "same room": ["Same room (squeal guard)", "The PA trick's shift moves voice up cleanly; the detector finds a made-up talker near us under our own loud speaker, and isn't fooled by the speaker alone."],
   modem: ["Line modem", "A data frame through 30 dB of line loss and noise."],
   "audio task load": ["Live load", "The real audio task, right now, whatever the unit is doing."],
+  chips: ["Chips on I2C", "Each chip answers at its address."],
+  "codec A": ["Codec A (headset, radio)", "Its TDM setup in place, running and locked to the 48 kHz bus, no clock errors, every register we wrote reads back the same."],
+  "codec B": ["Codec B (cave line, speaker reference)", "As codec A."],
+  "codec C": ["Codec C (built-in mics)", "As codec A."],
+  keypad: ["Keypad / port expander", "Pin directions, pull-ups, interrupts and the outputs we set, read back."],
+  "LED driver": ["LED driver", "Chip on, scan lines, currents and brightness, read back."],
+  charger: ["Charger", "Watchdog off, discharge limit and cutoff, charge current and voltage, thermistor, button setup, faults."],
+  "fuel gauge": ["Fuel gauge", "Started with our cell settings, battery seen, voltage, temperature and learned capacity sane."],
+  memory: ["Memory", "Free RAM (now and the lowest it has been), PSRAM, and the least stack each task has had left."],
+  flash: ["Flash", "Which firmware slot is running and whether it's marked good; the voice prompt image."],
+  processor: ["Processor", "Chip temperature, clock speed and why it last restarted (a crash or brownout fails)."],
   "audio clocks": ["Audio clocks", "Real sample rates against the system timer. Off = the low, slow \u201calien\u201d sound."],
 };
 
 // Shown in the parts list, in this order.
-const LISTED = ["hw", "audio", "dsp", "echo", "beam", "hands"];
+const LISTED = ["hw", "board", "audio", "dsp", "echo", "beam", "hands"];
 
 // Friendlier names for the factory steps in the results (firmware names
 // are short, for the 23-character log entries).
@@ -281,7 +294,7 @@ function plan(what, fl) {
     const ear = fl.steps.find((s) => s.name === "earpiece")?.n || fl.n;
     items.push({ ask: ASK.prep });
     add("hw", 1, fl.firstGuided);
-    for (const id of ["audio", "dsp", "echo", "beam"]) add(id);
+    for (const id of ["board", "audio", "dsp", "echo", "beam"]) add(id);
     add("hands1", fl.firstGuided + 1, ear);
     items.push({ ask: ASK.hsEcho });
     add("echoHs");
@@ -685,7 +698,7 @@ function draw() {
     h += `<section class="panel card xsuite" aria-labelledby="xs-${s.id}"><h3 id="xs-${s.id}">${esc(s.title)}</h3><p class="small">${esc(s.what)}</p>`;
     if (s.kind === "factory") h += drawFactory(s);
     else if (s.cmd === "audio") h += drawRouting(s);
-    else if (s.cmd === "dsp") h += drawBlocks(s);
+    else if (s.cmd === "dsp" || s.cmd === "board") h += drawBlocks(s);
     else if (s.cmd === "beam" && !s.checks.every((c) => c.result === "skip")) h += drawBeam(s);
     else if (s.cmd === "echo") h += drawEcho(s);
     else h += `<div class="xlist">${s.checks.map((c) => row(s, c)).join("")}</div>`;
@@ -835,7 +848,7 @@ export function initTests(hooks) {
   }).join("");
   for (const b of document.querySelectorAll("#p-tests [data-run]")) {
     const r = b.dataset.run;
-    b.addEventListener("click", () => start(r === "full" ? "full" : r === "quick" ? ["audio", "dsp", "echo", "beam"] : [r]));
+    b.addEventListener("click", () => start(r === "full" ? "full" : r === "quick" ? ["board", "audio", "dsp", "echo", "beam"] : [r]));
   }
   $("x-now").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
@@ -856,7 +869,7 @@ export function testsBusy() {
 }
 
 function demoLines() {
-  const G = { audio: [], dsp: [], echo: [], beam: [], echoHs: [] };
+  const G = { board: DEMO_BOARD.trim().split("\n"), audio: [], dsp: [], echo: [], beam: [], echoHs: [] };
   let L = G.audio;
   const ins = ["cave line", "built-in mic", "headset mic", "radio", "phone"], outs = ["cave", "radio", "headset", "speaker", "phone"];
   const want = [[0, 1, 1, 1, 1], [1, 1, 0, 0, 1], [1, 1, 0, 0, 1], [1, 0, 1, 1, 1], [1, 1, 1, 1, 0]];
@@ -887,6 +900,48 @@ function demoLines() {
   L.push("ST|beam|end|0|4");
   return G;
 }
+const DEMO_BOARD = `
+ST|board|begin|Chips, settings and the processor
+ST|board|check|pass|||||chips: codec A (headset, radio)|answers at 0x52 on the main bus
+ST|board|check|pass|||||chips: codec B (cave line)|answers at 0x51 on the main bus
+ST|board|check|pass|||||chips: codec C (built-in mics)|answers at 0x53 on the main bus
+ST|board|check|pass|||||chips: keypad/expander|answers at 0x34 on the main bus
+ST|board|check|pass|||||chips: fuel gauge|answers at 0x55 on the main bus
+ST|board|check|pass|||||chips: charger|answers at 0x6A on the main bus
+ST|board|check|pass|||||chips: LED driver|answers at 0x40 on the LED bus
+ST|board|check|pass|||||codec A: set up and running|TDM setup in place, mode 7 (7 = running), bus rate code 20 (want 20), ratio 256
+ST|board|check|pass|||||codec A: no clock errors|clock error flags 00 00 (want 00 00; first run)
+ST|board|check|pass|41.00|||regs|codec A: registers read back|all 41 we wrote read back the same
+ST|board|check|pass|||||codec B: set up and running|TDM setup in place, mode 7 (7 = running), bus rate code 20 (want 20), ratio 256
+ST|board|check|pass|||||codec B: no clock errors|clock error flags 00 00 (want 00 00; first run)
+ST|board|check|pass|33.00|||regs|codec B: registers read back|all 33 we wrote read back the same
+ST|board|check|pass|||||codec C: set up and running|TDM setup in place, mode 7 (7 = running), bus rate code 20 (want 20), ratio 256
+ST|board|check|pass|||||codec C: no clock errors|clock error flags 00 00 (want 00 00; first run)
+ST|board|check|pass|30.00|||regs|codec C: registers read back|all 30 we wrote read back the same
+ST|board|check|pass|22.00|||regs|keypad: setup reads back|all 22 (pins, pulls, interrupts, outputs) as set
+ST|board|check|pass|||||LED driver: setup reads back|all 7 (enable, lines, currents, brightness) as set
+ST|board|check|pass|||||charger: watchdog off|IC_CTRL 03 (watchdog bits 3 = off; on, it resets every setting after 160 s)
+ST|board|check|pass|2800.00|||mV|charger: battery limits|discharge limit 3 A (want 3 A), cutoff 2800 mV (want 2800, or 2000 during a ring)
+ST|board|check|pass|500.00|500.00|500.00|mA|charger: charge current|500 mA (want 500)
+ST|board|check|pass|4200.00|4100.00|4200.00|mV|charger: charge voltage|4200 mV (want 4200, or 4100 for top-ups)
+ST|board|check|pass|||||charger: battery temperature|thermistor check on, zone normal
+ST|board|check|pass|||||charger: button setup|SHIP_RST 03 (want 03: button wakes, long press does nothing)
+ST|board|check|pass|||||charger: no faults now|USB in, charging (CC), battery OK; before this boot: no cut
+ST|board|check|pass|3450.00|||mAh|fuel gauge: set up|started, cell settings loaded, design capacity 3450 mAh (want 3450)
+ST|board|check|pass|||||fuel gauge: battery detected|flags 0188 (BAT_DET set)
+ST|board|check|pass|3921.00|3000.00|4250.00|mV|fuel gauge: cell|3921 mV, 71 %, 212 mA
+ST|board|check|pass|27.40|0.00|60.00|°C|fuel gauge: board temperature|27.4 °C (want 0-60)
+ST|board|check|pass|3310.00|1500.00|4000.00|mAh|fuel gauge: learned capacity|full charge 3310 mAh, health 96 % (want 1500-4000; first run)
+ST|board|check|pass|61.00|16.00||KB|memory: internal RAM|84 KB free now, lowest ever 61 KB, biggest block 40 KB (want lowest >= 16, block >= 8; first run)
+ST|board|check|pass|2.00|||MB|memory: PSRAM|2.0 MB, 1790 KB free
+ST|board|check|pass|980.00|512.00||B|memory: task stacks|least ever free: audio 1210 B, speaker canceller 980 B, main 3400 B (want >= 512)
+ST|board|check|pass|||||flash: firmware|running from app0, flashed by cable
+ST|board|check|pass|||||flash: voice prompts|prompt image found and checked
+ST|board|check|pass|46.00||80.00|°C|processor: temperature|46 °C inside the chip (want < 80), 240 MHz
+ST|board|check|pass|512.00|||s|processor: last restart|USB (flashing), up 512 s
+ST|board|end|0|37
+`;
+
 const DEMO_DSP = `
 ST|dsp|begin|Each audio block on known signals
 ST|dsp|check|pass|38.74|25.00||dB|echo canceller: learns the echo|38.7 dB of echo removed after 2 s (need 25)
