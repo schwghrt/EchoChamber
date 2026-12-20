@@ -13,7 +13,7 @@
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
 import { initTests, testsOnLine } from "./tests.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, encodeFrame, DEV, MSG } from "./packets.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, encodeFrame, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -210,6 +210,34 @@ function render(r) {
   }
 }
 
+// Processor card (Sam, 2026-12-20): both cores, the audio task's share of
+// each 10 ms block, and every task, busiest first.
+const TASK_NAMES = {
+  audio: "Audio mixer and DSP", spkaec: "Echo canceller worker (core 0)", loopTask: "Main loop: app, console, LEDs",
+  IDLE0: "Idle, core 0", IDLE1: "Idle, core 1", TinyUSB: "USB (cell phone port)", usbd: "USB (cell phone port)",
+  esp_timer: "System timers", ipc0: "System (core 0)", ipc1: "System (core 1)", "Tmr Svc": "Timer service",
+  uac_spk: "USB speaker stream", uac_mic: "USB mic stream", sys_evt: "System events", arduino_events: "System events",
+};
+function drawCpu(c) {
+  $("m-cpucard").hidden = false;
+  const pc = (v) => (v == null ? "—" : `${v.toFixed(v < 10 ? 1 : 0)} %`);
+  const bar = (v, warn, idle) => `<div class="cbar${idle ? " idle" : v != null && v >= warn ? " hot" : ""}"><i style="width:${Math.min(100, v || 0)}%"></i></div>`;
+  let h = `<div class="cores">`;
+  c.cores.forEach((v, i) => (h += `<div><div class="crow"><span>Core ${i}</span><b>${pc(v)}</b></div>${bar(v, 80)}</div>`));
+  h += `<div><div class="crow"><span>Audio task, each 10 ms block</span><b>${pc(c.audioAvg)} <small>worst ${pc(c.audioWorst)}</small></b></div>${bar(c.audioAvg, 70)}</div></div>`;
+  if (!c.perTask) {
+    h += `<p class="small">Per-task figures need firmware built with FreeRTOS run-time stats (in the build from Dec 20 on; it takes one full rebuild).</p>`;
+  } else {
+    h += `<table class="nums tasks"><tr><th>Task</th><th>Core</th><th>Load</th><th>Stack left</th></tr>`;
+    for (const t of c.tasks) {
+      const nice = TASK_NAMES[t.name];
+      h += `<tr><td><b>${esc(t.name)}</b>${nice ? `<small>${esc(nice)}</small>` : ""}</td><td>${t.core ?? "either"}</td><td>${pc(t.load)}${bar(t.load, 80, t.name.startsWith("IDLE"))}</td><td${t.stack < 512 ? ' class="warnc"' : ""}>${t.stack} B</td></tr>`;
+    }
+    h += `</table><p class="small">Over the last ${(c.windowMs / 1000).toFixed(1)} s. Load is the share of one core. Stack left is the least the task has ever had free since boot.</p>`;
+  }
+  $("m-cpu").innerHTML = h;
+}
+
 // ---------------------------------------------------------------- event log and bus console
 function addEvent(line) {
   events.push({ at: new Date(), line });
@@ -367,6 +395,11 @@ function frame(f, hex) {
   }
   if (!mode) return;
   const local = h.id === localId || (mode === "demo" && h.id === "EB-3F2A");
+  if (h.msg === MSG.CPU) {
+    const c = decodeCpu(h.payload);
+    if (local && c) drawCpu(c);
+    return busLine("mon", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
+  }
   if (h.msg === MSG.STATUS) {
     const r = decodeStatus(h.payload, h);
     if (!r) return busLine("bad", h.id, h.type, "status too short" + raw);
@@ -750,6 +783,22 @@ function startDemo() {
     };
     // Same path as a real unit: encode to an Echo Bus frame, then decode.
     onLine("BUS " + toHex(encodeStatus(r, step)));
+    if (step % 4 === 0) {
+      const busy = talk.call ? 1.4 : 1;
+      const j = (v) => Math.max(0, v * busy + (Math.random() - 0.5) * v * 0.2);
+      const tasks = [
+        { name: "IDLE0", load: 0, core: 0, stack: 620 }, { name: "IDLE1", load: 0, core: 1, stack: 640 },
+        { name: "audio", load: j(29), core: 1, stack: 1180 }, { name: "spkaec", load: j(17), core: 0, stack: 1460 },
+        { name: "loopTask", load: j(4.5), core: 1, stack: 5120 }, { name: "TinyUSB", load: talk.call ? 3.1 : 0.4, core: 0, stack: 2210 },
+        { name: "esp_timer", load: j(0.6), core: 0, stack: 2700 }, { name: "ipc0", load: 0, core: 0, stack: 600 }, { name: "ipc1", load: 0, core: 1, stack: 600 },
+      ];
+      const c0 = tasks.filter((t) => t.core === 0 && !t.name.startsWith("IDLE")).reduce((a, t) => a + t.load, 0);
+      const c1 = tasks.filter((t) => t.core === 1 && !t.name.startsWith("IDLE")).reduce((a, t) => a + t.load, 0);
+      tasks[0].load = 100 - c0;
+      tasks[1].load = 100 - c1;
+      tasks.sort((a, b) => b.load - a.load);
+      onLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
+    }
     if (step % 8 === 0) {
       const o = others[(step / 8) % others.length];
       const b = {

@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52 };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43 };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2", 3: "devkit" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -215,6 +215,33 @@ export function decodeHello(p) {
 }
 
 // One line in words for any checked frame (bus console).
+// MSG_CPU (USB only): core and task load, loads in 0.5 % steps, 255 = none.
+export function decodeCpu(p) {
+  if (p.length < 8) return null;
+  const pct = (b) => (b === 255 ? null : b / 2);
+  const r = { perTask: !!(p[0] & 1), cores: [pct(p[1]), pct(p[2])], audioAvg: pct(p[3]), audioWorst: pct(p[4]), windowMs: p[5] | (p[6] << 8), tasks: [] };
+  for (let i = 0, o = 8; i < p[7] && o + 14 <= p.length; i++, o += 14) {
+    let name = "";
+    for (let k = 0; k < 10 && p[o + k]; k++) name += String.fromCharCode(p[o + k]);
+    r.tasks.push({ name, load: p[o + 10] / 2, core: p[o + 11] === 255 ? null : p[o + 11], stack: p[o + 12] | (p[o + 13] << 8) });
+  }
+  return r;
+}
+export function encodeCpu(c) {
+  const n = c.tasks.length, p = new Uint8Array(8 + 14 * n);
+  const h = (v) => (v == null ? 255 : Math.max(0, Math.min(200, Math.round(v * 2))));
+  p.set([c.perTask ? 1 : 0, h(c.cores[0]), h(c.cores[1]), h(c.audioAvg), h(c.audioWorst), c.windowMs & 255, c.windowMs >> 8, n]);
+  c.tasks.forEach((t, i) => {
+    const o = 8 + 14 * i;
+    for (let k = 0; k < Math.min(10, t.name.length); k++) p[o + k] = t.name.charCodeAt(k);
+    p[o + 10] = h(t.load);
+    p[o + 11] = t.core == null ? 255 : t.core;
+    p[o + 12] = t.stack & 255;
+    p[o + 13] = (t.stack >> 8) & 255;
+  });
+  return p;
+}
+
 export function describeFrame(h) {
   const p = h.payload;
   if (h.msg === MSG.TEXT) return `"${String.fromCharCode(...p)}"`;
@@ -232,6 +259,12 @@ export function describeFrame(h) {
   if (h.msg === MSG.HELLO) {
     const x = decodeHello(p);
     return x ? `${x.label ? `"${x.label}", ` : ""}firmware ${x.fw}, built ${x.build}, bus v${x.busVer}` : "hello (too short)";
+  }
+  if (h.msg === MSG.CPU) {
+    const c = decodeCpu(p);
+    if (!c) return "cpu (too short)";
+    const f = (v) => (v == null ? "?" : v.toFixed(0) + " %");
+    return `core 0 ${f(c.cores[0])}, core 1 ${f(c.cores[1])}, audio ${f(c.audioAvg)} (worst ${f(c.audioWorst)})` + (c.tasks.length ? "; " + c.tasks.slice(0, 5).map((t) => `${t.name} ${t.load.toFixed(1)}`).join(", ") : "");
   }
   if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
   return `${p.length} bytes`;

@@ -138,6 +138,11 @@ table.nums{width:100%;border-collapse:collapse;font-size:15px;font-variant-numer
 table.nums td,table.nums th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left}
 table.nums th{font-weight:500;color:var(--mute)}
 table.nums td:last-child{text-align:right}
+.cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px 20px;margin-bottom:12px}
+.crow{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}.crow b{color:var(--ink);font-variant-numeric:tabular-nums}.crow small{color:var(--mute);font-weight:400}
+.cbar{height:8px;border-radius:4px;background:var(--rock3);overflow:hidden;margin-top:4px}.cbar i{display:block;height:100%;background:var(--teal)}.cbar.hot i{background:var(--clay)}.cbar.idle i{background:var(--mute);opacity:.5}
+table.tasks td small{display:block;color:var(--mute);font-size:12.5px}table.tasks td:nth-child(3){min-width:110px}table.tasks .cbar{margin-top:3px}
+table.tasks .warnc{color:var(--red)}
 .steps10{display:flex;gap:3px;margin:4px 0 10px}
 .steps10 i{flex:1;height:14px;border-radius:2px;background:var(--rock3)}
 .steps10 i.on{background:var(--teal)}
@@ -414,6 +419,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <section class="panel card" aria-labelledby="h-lv" style="grid-column:1/-1"><h3 id="h-lv">Audio levels (dBFS)</h3><div class="meters" id="m-levels"></div></section>
         <section class="panel card" aria-labelledby="h-dsp"><h3 id="h-dsp">Gain riders and echo cancellers</h3><div id="m-dsp"></div></section>
         <section class="panel card" aria-labelledby="h-vol"><h3 id="h-vol">Volume and plugged in</h3><div id="m-vol"></div></section>
+        <section class="panel card" aria-labelledby="h-cpu" id="m-cpucard" hidden style="grid-column:1/-1"><h3 id="h-cpu">Processor and tasks</h3><div id="m-cpu"></div></section>
         <section class="panel card" aria-labelledby="h-beam" id="m-beamcard" hidden><h3 id="h-beam">Mic beam</h3><div id="m-beam"></div></section>
         <section class="panel card" aria-labelledby="h-ev" style="grid-column:1/-1"><h3 id="h-ev">Event log</h3>
           <div class="tools"><input type="search" id="m-filter" placeholder="Filter, e.g. ring or power" aria-label="Filter events"><button id="m-clear">Clear</button><button id="m-save">Save</button></div>
