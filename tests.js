@@ -41,16 +41,16 @@ const PARTS = {
   beam: { kind: "selftest", cmd: "beam", title: "Mic beam", time: "about 5 s", checks: 4,
     what: "Hiss from the unit's own speaker as a talker off to one side; both mics must hear it and the beam must turn to it.",
     warn: "Unplug the headset first. Plays 4 s of hiss on the speaker." },
-  hands: { kind: "factory", range: "guided", title: "Hands-on checks", time: "about 5 min", checks: 20,
-    what: "Every button, the LEDs, speaker sound, the headset, the radio, the cell phone port, a cave phone, ring in and the power button. The page tells you what to do at each step.",
+  hands: { kind: "factory", range: "guided", title: "Hands-on checks", time: "about 6 min", checks: 22,
+    what: "Every button, the LEDs, speaker sound, the headset, the radio, the cell phone port, the cave wires (ring the phone, ring in, voice both ways) and the power button. The page tells you what to do at each step.",
     warn: "Have a headset, two radios, a phone with its cable and a cave phone on a line at hand." },
   // Parts of the Full test only.
   hands1: { kind: "factory", title: "Hands-on: buttons, LEDs, speaker, headset", checks: 12,
     what: "Every front button, the LEDs, speaker sound, then the headset: detect, its PTT, mic and earpiece." },
   echoHs: { kind: "selftest", cmd: "echo", title: "Echo cancellers, headset in", checks: 2,
     what: "The same echo test with the headset in: the earpiece-to-mic canceller this time." },
-  hands2: { kind: "factory", title: "Hands-on: radio, cell phone, cave line, power", checks: 8,
-    what: "Radio detect, receive and send, the cell phone port, a cave phone on the line, ring in, voice from the line, the power button." },
+  hands2: { kind: "factory", title: "Hands-on: radio, cell phone, cave wires, power", checks: 10,
+    what: "Radio detect, receive and send, the cell phone port, then the cave wires: find the phone, ring it, ring in, voice from it and a tone to it. Then the power button." },
 };
 // Audio-block groups: the part of a check's name before ": ".
 const GROUPS = {
@@ -82,7 +82,8 @@ const FNAME = {
   "btn ring": "Ring button", "btn ptt": "PTT button", leds: "LEDs, every colour", "speaker sound": "Speaker sounds clean",
   "headset in": "Headset detected", "headset ptt": "Headset PTT", "headset mic": "Headset mic", earpiece: "Earpiece sounds clean",
   "radio in": "Radio detected", "radio receive": "Radio receive", "radio send": "Radio send", "cell port": "Cell phone port",
-  "cave phones": "Cave phone found on the line", "ring in": "Ring in from a cave phone", "cave voice": "Voice from the cave phone",
+  "cave phones": "Cave phone found on the wires", "ring phone": "Rings the cave phone", "ring in": "Ring in from a cave phone",
+  "cave voice": "Voice from the cave phone", "cave send": "Tone reaches the cave phone",
   "power button": "Power button",
 };
 // What an automatic factory step is doing (they print no prompt).
@@ -96,7 +97,7 @@ const FDOING = {
 const ASK = {
   prep: { title: "Get ready",
     html: `<p>Unplug the <b>headset</b>, the <b>radio</b>, the <b>cell phone</b> and the <b>cave line</b> from the unit, and keep it on its USB cable.</p>
-      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, and a cave phone on a line you can plug into the unit.</p>
+      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, and cave wires with a cave phone on them (the page tells you when to plug them in).</p>
       <p>It takes about 10 minutes. The unit's own Ring button answers <b>yes</b> and PTT answers <b>no</b>, the same as the buttons here.</p>` },
   hsEcho: { title: "Headset echo",
     html: `<p>Leave the <b>headset plugged in</b>, but take it <b>off your head</b> and lay it down: the next test plays 3.5 s of hiss in the earpiece and some on the cave line.</p>` },
@@ -726,7 +727,9 @@ const DEMO_STEPS = [
   ["earpiece", 1, "Listen in the headset earpiece. Clean tone? RING = yes, PTT = no"],
   ["radio in", 0, "Plug in the test radio"], ["radio receive", 0, "Key a second radio and talk"],
   ["radio send", 1, "Listen on the second radio. Hear a tone? RING = yes, PTT = no"], ["cell port", 0, "Plug in the test phone (cell port)"],
-  ["cave phones", 0, "Connect a cave phone to the line"], ["ring in", 0, "Ring the Bridge from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
+  ["cave phones", 0, "Plug in the cave wires, with a cave phone on them"], ["ring phone", 1, "Ringing the cave phone every 8 s. Does it ring? RING = yes, PTT = no"],
+  ["ring in", 0, "Ring the Bridge from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
+  ["cave send", 1, "Listen in the cave phone. Hear a tone? RING = yes, PTT = no"],
   ["power button", 0, "Short-press the power button"],
 ].map(([name, q, prompt], i) => ({ n: i + 1, name, q: !!q, prompt }));
 const DEMO_DETAIL = {
