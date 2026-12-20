@@ -89,7 +89,7 @@ function parseImage(u8) {
 const built = (date, time) => (date ? `${date}, ${time.slice(0, 5)}` : "unknown");
 // "2.0.0, built Dec 20 2026, 13:05" once the firmware carries a release
 // version (version.txt); older builds carried a git hash: date only.
-const fwName = (i) => (/^\d+\.\d+\.\d+(-beta\.\d+|-dev)?$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
+const fwName = (i) => (/^\d+\.\d+\.\d+(-(alpha|beta)\.\d+|-dev)?$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
 
 // ---------------------------------------------------------------- serial lines
 class Link {
@@ -371,7 +371,7 @@ function buildChoices() {
   if (latest)
     h += `<label class="opt"><input type="radio" name="src" value="latest" checked><span><b>Latest: ${esc(latest.version)}</b><small>${esc(latest.notes || "")}</small></span></label>`;
   if (beta)
-    h += `<label class="opt"><input type="radio" name="src" value="beta" ${latest ? "" : "checked"}><span><b>Beta: ${esc(beta.version)}</b><small>For testing. ${esc(beta.notes || "")}</small></span></label>`;
+    h += `<label class="opt"><input type="radio" name="src" value="beta" ${latest ? "" : "checked"}><span><b>${/-alpha/.test(beta.version) ? "Alpha" : "Beta"}: ${esc(beta.version)}</b><small>For testing. ${esc(beta.notes || "")}</small></span></label>`;
   h += `<label class="opt"><input type="radio" name="src" value="file" ${latest || beta ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "EchoPhoneV2" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
   $("choices").innerHTML = h;
   for (const r of document.querySelectorAll("input[name=src]")) r.addEventListener("change", pick);
