@@ -87,6 +87,9 @@ function parseImage(u8) {
   };
 }
 const built = (date, time) => (date ? `${date}, ${time.slice(0, 5)}` : "unknown");
+// "2.0.0, built Dec 20 2026, 13:05" once the firmware carries a release
+// version (version.txt); older builds carried a git hash: date only.
+const fwName = (i) => (/^\d+\.\d+\.\d+$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
 
 // ---------------------------------------------------------------- serial lines
 class Link {
@@ -268,7 +271,7 @@ function showDevice() {
   const d = DEVICES[info.device] || { name: info.device };
   const pend = info.state === "pending";
   $("devbox").innerHTML = `<div class="dev">${ICON[info.device] || ICON.EchoBridgeV2}<div><b>${esc(d.name)}</b>
-    <div class="kv"><span>Firmware <b>${esc(built(info.date, info.time))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
+    <div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
   drawUnitBar();
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -285,7 +288,7 @@ function drawUnitBar() {
   const d = on ? DEVICES[info.device] || { name: info.device } : null;
   $("unitbar").classList.toggle("on", on);
   $("u-txt").innerHTML = on
-    ? `<b>${esc(d.name)}</b><small>Firmware ${esc(built(info.date, info.time))}${info.state === "pending" ? " (confirming)" : ""}</small>`
+    ? `<b>${esc(d.name)}</b><small>Firmware ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
     : `<b>No unit connected</b><small>Plug it in, turn it on, then press Connect.</small>`;
   $("u-connect").hidden = on;
   $("u-disconnect").hidden = !on;
@@ -399,7 +402,7 @@ async function pick() {
   image = data;
   imageInfo = p;
   const same = p.date === info.date && p.time === info.time;
-  msg($("s2msg"), `${DEVICES[p.device].name} firmware built ${built(p.date, p.time)}, ${kb(p.size)}.` + (prompts ? ` New voice prompts too (${kb(prompts.length)}).` : "") + (same && !prompts ? " This is the same build the unit already has." : ""), same && !prompts ? "note" : "ok");
+  msg($("s2msg"), `${DEVICES[p.device].name} firmware ${fwName(p)}, ${kb(p.size)}.` + (prompts ? ` New voice prompts too (${kb(prompts.length)}).` : "") + (same && !prompts ? " This is the same build the unit already has." : ""), same && !prompts ? "note" : "ok");
   $("install").disabled = false;
   setStep(3, 2);
 }
@@ -455,7 +458,7 @@ async function install() {
     if (!info) throw new Error("the unit didn't come back on the cable. Unplug it, plug it in again and Connect: it will be on the new firmware, or back on the old one if the new one failed.");
     showDevice();
     if (info.slot !== target) {
-      msg($("s3msg"), `The new firmware didn't pass its start-up check, so the unit went back to its previous firmware (${built(info.date, info.time)}). Nothing is broken. The log below shows what it printed.`, "bad");
+      msg($("s3msg"), `The new firmware didn't pass its start-up check, so the unit went back to its previous firmware (${fwName(info)}). Nothing is broken. The log below shows what it printed.`, "bad");
       return;
     }
     for (let s = CONFIRM_S + 3; s > 0; s--) {
@@ -467,7 +470,7 @@ async function install() {
     if (after) info = after;
     showDevice();
     if (info.slot === target && info.state === "valid") {
-      msg($("s3msg"), `Done. The ${DEVICES[info.device].name} is running firmware built ${built(info.date, info.time)}. You can unplug it.`, "ok");
+      msg($("s3msg"), `Done. The ${DEVICES[info.device].name} is running firmware ${fwName(info)}. You can unplug it.`, "ok");
       setStep(3, 3);
     } else if (info.slot === prevSlot) {
       msg($("s3msg"), "The new firmware stopped during its first run, so the unit went back to the previous firmware. Nothing is broken; the log below shows what happened.", "bad");
