@@ -41,16 +41,16 @@ const PARTS = {
   beam: { kind: "selftest", cmd: "beam", title: "Mic beam", time: "about 5 s", checks: 4,
     what: "Hiss from the unit's own speaker as a talker off to one side; both mics must hear it and the beam must turn to it.",
     warn: "Unplug the headset first. Plays 4 s of hiss on the speaker." },
-  hands: { kind: "factory", range: "guided", title: "Hands-on checks", time: "about 6 min", checks: 22,
-    what: "Every button, the LEDs, speaker sound, the headset, the radio, the cell phone port, the cave wires (ring the phone, ring in, voice both ways) and the power button. The page tells you what to do at each step.",
+  hands: { kind: "factory", range: "guided", title: "Hands-on checks", time: "about 7 min", checks: 24,
+    what: "Every button, the LEDs, speaker sound, the headset, the radio, the cell phone port, the cave wires (shorted, then with a phone: ring it, ring in, voice both ways, data to a second Bridge) and the power button. The page tells you what to do at each step.",
     warn: "Have a headset, two radios, a phone with its cable and a cave phone on a line at hand." },
   // Parts of the Full test only.
   hands1: { kind: "factory", title: "Hands-on: buttons, LEDs, speaker, headset", checks: 12,
     what: "Every front button, the LEDs, speaker sound, then the headset: detect, its PTT, mic and earpiece." },
   echoHs: { kind: "selftest", cmd: "echo", title: "Echo cancellers, headset in", checks: 2,
     what: "The same echo test with the headset in: the earpiece-to-mic canceller this time." },
-  hands2: { kind: "factory", title: "Hands-on: radio, cell phone, cave wires, power", checks: 10,
-    what: "Radio detect, receive and send, the cell phone port, then the cave wires: find the phone, ring it, ring in, voice from it and a tone to it. Then the power button." },
+  hands2: { kind: "factory", title: "Hands-on: radio, cell phone, cave wires, power", checks: 12,
+    what: "Radio detect, receive and send, the cell phone port, then the cave wires: shorted, then with a phone on them (find it, ring it, ring in, voice from it, a tone to it), data both ways with a second Bridge. Then the power button." },
 };
 // Audio-block groups: the part of a check's name before ": ".
 const GROUPS = {
@@ -84,6 +84,7 @@ const FNAME = {
   "radio in": "Radio detected", "radio receive": "Radio receive", "radio send": "Radio send", "cell port": "Cell phone port",
   "cave phones": "Cave phone found on the wires", "ring phone": "Rings the cave phone", "ring in": "Ring in from a cave phone",
   "cave voice": "Voice from the cave phone", "cave send": "Tone reaches the cave phone",
+  "cave short": "Shorted cave wires read as shorted", "data link": "Data both ways with a second Bridge",
   "power button": "Power button",
 };
 // What an automatic factory step is doing (they print no prompt).
@@ -97,7 +98,7 @@ const FDOING = {
 const ASK = {
   prep: { title: "Get ready",
     html: `<p>Unplug the <b>headset</b>, the <b>radio</b>, the <b>cell phone</b> and the <b>cave line</b> from the unit, and keep it on its USB cable.</p>
-      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, and cave wires with a cave phone on them (the page tells you when to plug them in).</p>
+      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, cave wires with a cave phone on them, a short wire to short them, and a second Bridge if you have one (the page tells you when).</p>
       <p>It takes about 10 minutes. The unit's own Ring button answers <b>yes</b> and PTT answers <b>no</b>, the same as the buttons here.</p>` },
   hsEcho: { title: "Headset echo",
     html: `<p>Leave the <b>headset plugged in</b>, but take it <b>off your head</b> and lay it down: the next test plays 3.5 s of hiss in the earpiece and some on the cave line.</p>` },
@@ -727,16 +728,18 @@ const DEMO_STEPS = [
   ["earpiece", 1, "Listen in the headset earpiece. Clean tone? RING = yes, PTT = no"],
   ["radio in", 0, "Plug in the test radio"], ["radio receive", 0, "Key a second radio and talk"],
   ["radio send", 1, "Listen on the second radio. Hear a tone? RING = yes, PTT = no"], ["cell port", 0, "Plug in the test phone (cell port)"],
+  ["cave short", 0, "Short the two cave wires together"],
   ["cave phones", 0, "Plug in the cave wires, with a cave phone on them"], ["ring phone", 1, "Ringing the cave phone every 8 s. Does it ring? RING = yes, PTT = no"],
   ["ring in", 0, "Ring the Bridge from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
   ["cave send", 1, "Listen in the cave phone. Hear a tone? RING = yes, PTT = no"],
+  ["data link", 0, "Put a second, awake Bridge on the cave wires (SKIP if you have only one)"],
   ["power button", 0, "Short-press the power button"],
 ].map(([name, q, prompt], i) => ({ n: i + 1, name, q: !!q, prompt }));
 const DEMO_DETAIL = {
   chips: "all 7 answer", power: "cell 3987 mV, 81 %, -92 mA, USB in", codecs: "A, B, C set up, 16 kHz clock locked",
   "speaker>mics": "mic A -38.2 dBFS, mic B -40.9, room -71.3 (tone -18 dBFS out, mic gain 16 dB)", "cave line open": "open line, echo -6.1 dB",
   "ring out": "rang 1.5 s, wake latch set and released", "flash log": "log entry written and read back", "headset mic": "loudest -21.4 dBFS",
-  "radio receive": "loudest -18.0 dBFS", "cave phones": "phones on the line, echo -31.8 dB", "cell port": "phone enumerated us as a headset",
+  "radio receive": "loudest -18.0 dBFS", "cave phones": "phones on the line, echo -31.8 dB", "cave short": "reads shorted, echo -20.4 dB", "data link": "unit 90D4 answered, its signal -47.2 dBFS", "cell port": "phone enumerated us as a headset",
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Plays one factory part: guided steps wait briefly as if done (a question
