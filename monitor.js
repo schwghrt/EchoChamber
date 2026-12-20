@@ -337,6 +337,11 @@ function onLine(line) {
   testsOnLine(line);
   if (!mode && !logReading) return;
   let m;
+  if (logReading && (m = line.match(/LOG START (\d+)/))) {
+    logTotal = +m[1];
+    logProgress();
+    return;
+  }
   if ((m = line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/))) {
     const hex = m[1].toUpperCase();
     // The Bridge echoes what we type: our own frame coming back isn't news.
@@ -357,7 +362,7 @@ function frame(f, hex) {
   if (!h.ok) return busLine("bad", h.id || "?", h.type || "?", `rejected: ${h.error}${raw}`);
   if (h.msg === MSG.LOG) {
     const e = decodeLog(h.payload);
-    if (e && logReading) logReading.push(e), (logUnit = h.id);
+    if (e && logReading) logReading.push(e), (logUnit = h.id), logProgress();
     return;
   }
   if (!mode) return;
@@ -510,11 +515,19 @@ const CODE_NAMES = {
   0x0001: "Start", 0x0002: "Log cleared",
   0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back", 0x0013: "No voice prompts", 0x0014: "Voice prompts written",
   0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB", 0x0103: "Battery cut (power lost)",
-  0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble",
+  0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble", 0x0203: "Audio clock wrong",
   0x0300: "PTT stuck", 0x0301: "Radio send limit",
   0x0400: "Factory step", 0x0401: "Factory test passed", 0x0402: "Factory test FAILED", 0x0403: "Factory flash test",
 };
-let logReading = null, logData = null, clearArmed = 0, logUnit = null;
+let logReading = null, logData = null, clearArmed = 0, logUnit = null, logTotal = 0;
+// Progress while the log comes in: "LOG START <n>" says how many (newer
+// firmware); without it the bar just shows it's busy.
+function logProgress() {
+  const n = logReading?.length || 0, bar = $("l-bar");
+  bar.classList.toggle("busy", !logTotal);
+  bar.style.width = logTotal ? `${Math.min(100, (100 * n) / logTotal)}%` : "";
+  $("l-progtxt").textContent = logTotal ? `${n} of ${logTotal} entries` : `${n} entries so far`;
+}
 async function readLog() {
   const lmsg = $("l-msg");
   if (!api.current()) {
@@ -524,6 +537,9 @@ async function readLog() {
   const { link, info } = api.current();
   $("l-read").disabled = true;
   logReading = [];
+  logTotal = 0;
+  $("l-prog").hidden = false;
+  logProgress();
   msg(lmsg, "Reading the log…");
   try {
     await link.send("log dump\r");
@@ -537,6 +553,7 @@ async function readLog() {
     msg(lmsg, "Couldn't read the log: " + e.message + ".", "bad");
   } finally {
     logReading = null;
+    $("l-prog").hidden = true;
     $("l-read").disabled = false;
   }
 }

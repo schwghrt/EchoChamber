@@ -72,6 +72,9 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
 /* Monitor */
+.bar i.busy{width:30%!important;animation:slide 1.2s ease-in-out infinite alternate}
+@keyframes slide{from{margin-left:0}to{margin-left:70%}}
+@media (prefers-reduced-motion:reduce){.bar i.busy{animation:none;width:100%!important;opacity:.5}}
 .unitbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:0 0 14px;background:rgba(20,24,27,.95)}
 .unitbar .dot{width:12px;height:12px;border-radius:50%;background:#5d6662;flex:none}
 .unitbar.on .dot{background:var(--teal);box-shadow:0 0 0 4px rgba(108,195,181,.18)}
@@ -435,6 +438,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <p class="sub" style="margin:0 0 14px">Errors and notable events the unit has kept in its own memory, across restarts and power-offs: starts and why, updates, ship mode, low battery, codec and audio trouble. Newest at the top.</p>
       <div class="tools"><button class="go" id="l-read">Read log</button><button id="l-save" disabled>Save</button><button id="l-clear" disabled>Clear log</button></div>
       <div class="msg" id="l-msg" role="status"></div>
+      <div id="l-prog" hidden><div class="bar" aria-hidden="true"><i id="l-bar"></i></div><div class="prog"><span id="l-progtxt"></span><span></span></div></div>
       <div style="overflow-x:auto;margin-top:10px"><table class="nums logt" id="l-table"></table></div>
     </div>
   </div>
