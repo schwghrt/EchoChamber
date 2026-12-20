@@ -97,7 +97,7 @@ const FNAME = {
   "headset in": "Headset detected", "headset ptt": "Headset PTT", "headset mic": "Headset mic", earpiece: "Earpiece sounds clean",
   "radio in": "Radio detected", "radio receive": "Radio receive", "radio send": "Radio send", "cell port": "Cell phone port",
   "cave phones": "Cave phone found on the wires", "ring phone": "Rings the cave phone", "ring in": "Ring in from a cave phone",
-  "cave voice": "Voice from the cave phone", "cave send": "Tone reaches the cave phone",
+  "cave voice": "Voice from the cave phone", "cave send": "Beeps reach the cave phone",
   "cave short": "Shorted cave wires read as shorted", "data link": "Data both ways with a second Bridge",
   "power button": "Power button",
 };
@@ -756,7 +756,7 @@ const DEMO_STEPS = [
   ["cave short", 0, "Short the two cave wires together"],
   ["cave phones", 0, "Plug in the cave wires, with a cave phone on them"], ["ring phone", 1, "Ringing the cave phone every 8 s. Does it ring? RING = yes, PTT = no"],
   ["ring in", 0, "Ring the Bridge from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
-  ["cave send", 1, "Listen in the cave phone. Hear a tone? RING = yes, PTT = no"],
+  ["cave send", 1, "Listen in the cave phone. Hear beeps? RING = yes, PTT = no"],
   ["data link", 0, "Put a second, awake Bridge on the cave wires (SKIP if you have only one)"],
   ["power button", 0, "Short-press the power button"],
 ].map(([name, q, prompt], i) => ({ n: i + 1, name, q: !!q, prompt }));
