@@ -89,7 +89,7 @@ function parseImage(u8) {
 const built = (date, time) => (date ? `${date}, ${time.slice(0, 5)}` : "unknown");
 // "2.0.0, built Dec 20 2026, 13:05" once the firmware carries a release
 // version (version.txt); older builds carried a git hash: date only.
-const fwName = (i) => (/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
+const fwName = (i) => (/^\d+\.\d+\.\d+(-beta\.\d+|-dev)?$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
 
 // ---------------------------------------------------------------- serial lines
 class Link {
