@@ -648,7 +648,7 @@ function drawNow() {
   }
   if (p.kind === "selftest") {
     const def = PARTS[p.id];
-    el.innerHTML = `<div class="nk">${partLine}</div><h3><span class="spin" aria-hidden="true"></span>Testing, nothing to do</h3>
+    el.innerHTML = `<div class="nk">${partLine}</div><h3><span class="spin" aria-hidden="true"></span>Testing… no action needed from you</h3>
       <p class="nt">${esc(def.what)}</p>${def.warn ? `<p class="nw">${esc(def.warn)}</p>` : ""}<div class="nb">${stopBtn}</div>`;
     return;
   }
@@ -660,7 +660,7 @@ function drawNow() {
   const of = run.fn ? ` · step ${p.cur} of ${run.fn}` : "";
   let body;
   if (!guided) {
-    body = `<h3><span class="spin" aria-hidden="true"></span>${esc(FDOING[step?.name] || "Checking " + name)}</h3><p class="nt">Automatic, nothing to do.</p>`;
+    body = `<h3><span class="spin" aria-hidden="true"></span>${esc(FDOING[step?.name] || "Checking " + name)}</h3><p class="nt">Automatic, no action needed from you.</p>`;
   } else {
     const text = (p.prompt || step.prompt).replace(/\s*RING = yes, PTT = no\s*$/, "");
     const limit = q ? 60 : 120;
