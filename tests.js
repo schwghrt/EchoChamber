@@ -65,6 +65,7 @@ const GROUPS = {
   "voice band filter": ["Voice band filter", "The 300–3400 Hz send filter on the cave line and radio."],
   modem: ["Line modem", "A data frame through 30 dB of line loss and noise."],
   "audio task load": ["Live load", "The real audio task, right now, whatever the unit is doing."],
+  "audio clocks": ["Audio clocks", "Real sample rates against the system timer. Off = the low, slow \u201calien\u201d sound."],
 };
 
 // Shown in the parts list, in this order.
@@ -912,6 +913,9 @@ ST|dsp|check|pass|412.00||700.00|us|modem: receive time|412 us (budget 700)
 ST|dsp|check|pass|96.00||250.00|us|modem: send time|96 us (budget 250)
 ST|dsp|check|pass|44.00||70.00|%|audio task load: average (live)|44 % (need < 70)
 ST|dsp|check|pass|49.00||85.00|%|audio task load: worst block (live)|49 % (need < 85)
+ST|dsp|check|pass|48.00|47.52|48.48|kHz|audio clocks: codec bus (live)|48.00 kHz over 2 s (want 48 +-1 %)
+ST|dsp|check|pass|16.00|15.84|16.16|kHz|audio clocks: speaker (live)|16.00 kHz over 2 s (want 16 +-1 %)
+ST|dsp|check|pass|100.00|97.00|103.00|/s|audio clocks: loop blocks (live)|100.0 blocks a second (want 100 +-3)
 ST|dsp|prof|cpu|MHz|240
 ST|dsp|prof|block|peaks|38
 ST|dsp|prof|block|resample in|590
@@ -928,5 +932,5 @@ ST|dsp|prof|block|mix/rest|187
 ST|dsp|prof|block|resample out+modem tx|649
 ST|dsp|prof|mix|squeal suppressors|304
 ST|dsp|prof|mix|out filters+limiters|425
-ST|dsp|end|0|42
+ST|dsp|end|0|45
 `;
