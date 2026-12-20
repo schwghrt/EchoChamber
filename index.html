@@ -161,6 +161,26 @@ table.logt small{display:block;color:var(--mute)}
 .suite p{margin:2px 0 0;color:var(--mute);font-size:13.5px;line-height:1.45}
 .suite p.w{color:var(--clay)}
 .suite button{min-height:38px;padding:7px 18px;font-size:14px}
+.full{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--teal);border-radius:12px;background:rgba(108,195,181,.07)}
+.full b{font:800 19px Archivo,sans-serif}.full small{color:var(--mute);font-size:13px;margin-left:4px}
+.full p{margin:4px 0 0;color:var(--mute);font-size:14px}
+h4.parts{font:600 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px}
+.now{margin-top:16px;padding:20px 22px;border-color:var(--teal);box-shadow:0 0 0 1px var(--teal) inset}
+.now .nk{font:600 12.5px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--teal)}
+.now h3{font:800 22px/1.25 Archivo,sans-serif;margin:8px 0 6px;display:flex;align-items:center;gap:10px}
+.now h3.big{font-size:clamp(24px,4vw,32px)}
+.now .nt{color:var(--mute);margin:4px 0 0}
+.now .nt p{margin:0 0 8px}.now .nt b{color:var(--ink)}
+.now .nw{color:var(--clay);margin:6px 0 0}
+.now .nb{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.now .nb button{min-height:48px;padding:10px 22px}
+.now button.no{border-color:var(--red);color:var(--red)}
+.now button.quiet{margin-left:auto;background:none;color:var(--mute)}
+.cd{height:6px;border-radius:3px;background:var(--rock3);overflow:hidden;margin-top:14px}
+.cd i{display:block;height:100%;background:var(--teal);transition:width 1s linear}
+.spin{flex:none;width:18px;height:18px;border-radius:50%;border:3px solid var(--rock3);border-top-color:var(--teal);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:520px){.full{grid-template-columns:1fr}.now button.quiet{margin-left:0}}
 .verdict{display:flex;gap:16px;align-items:center;padding:18px 20px;margin-top:16px}
 .verdict .vi{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 26px Archivo,sans-serif;border:3px solid var(--line);color:var(--mute)}
 .verdict.pass .vi{background:var(--teal);border-color:var(--teal);color:var(--tealink)}
@@ -254,7 +274,7 @@ svg.beamdial .bon.bad{stroke:var(--red)}
 svg.beamdial .box{fill:var(--rock3);stroke:var(--line)}
 svg.beamdial .mic{fill:var(--ink)}
 @media(max-width:520px){.step{grid-template-columns:1fr;padding:18px}.num{margin-bottom:4px}}
-@media(prefers-reduced-motion:reduce){.bar i,.tb i{transition:none}.verdict.running .vi{animation:none}}
+@media(prefers-reduced-motion:reduce){.bar i,.tb i,.cd i{transition:none}.verdict.running .vi,.spin{animation:none}}
 </style>
 </head>
 <body>
@@ -404,12 +424,15 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-tests" aria-labelledby="t-tests" hidden>
     <div class="panel connectbox">
       <h2>Self-test</h2>
-      <p class="sub" style="margin:0 0 14px">Run it after every firmware change. It checks where each input goes, that every audio block still does its job inside its time, how much echo the cancellers remove on this unit, and that the two-mic beam turns. Settings on the unit stay as they are.</p>
+      <p class="sub" style="margin:0 0 14px">Tests the whole unit: every chip, button, LED and port, where each input goes, that every audio block still does its job inside its time, how much echo the cancellers remove, and that the two-mic beam turns. Run it after every firmware change. Settings on the unit stay as they are.</p>
+      <div class="full"><div><b>Full test</b> <small>about 10 minutes, guided</small><p>Everything below in one go, in the order that needs the fewest cable changes. It tells you what to plug in or press, and asks when you need to look or listen.</p></div><button class="go" data-run="full">Start full test</button></div>
+      <h4 class="parts">Or one part at a time</h4>
       <div class="suites" id="x-suites"></div>
-      <div class="tools" style="margin-top:14px"><button class="go" data-run="all">Run all (about 30 s)</button><button id="x-demo">Show sample results</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save report</button></div>
+      <div class="tools" style="margin-top:14px"><button data-run="quick">Audio self-tests only (about 35 s)</button><button id="x-demo">Show a sample run</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save report</button></div>
       <div class="msg" id="x-msg" role="status"></div>
     </div>
     <div id="x-results" hidden>
+      <div class="panel now" id="x-now" hidden aria-live="polite"></div>
       <div class="panel verdict" id="x-verdict" role="status"></div>
       <div class="tiles" id="x-tiles"></div>
       <div id="x-detail"></div>

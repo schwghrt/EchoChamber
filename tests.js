@@ -1,38 +1,57 @@
-// Self-test tab (web/flasher, Echo Chamber). Sam 2026-12-19: run the audio
-// self-tests from the page and see how they went, graphically.
+// Self-test tab (web/flasher, Echo Chamber). Sam 2026-12-19: run the tests
+// from the page and see how they went, graphically; then (same day) "walk
+// through all of this, and include the factory tests: I want to test
+// everything".
 //
-// The page sends `selftest <suite> ui` for each suite; the unit prints its
-// normal console lines plus one "ST|..." line per check
-// (src/audio/dsp_selftest.h):
-//   ST|<suite>|begin|<title>
-//   ST|<suite>|check|<pass|fail|skip>|<reading>|<lowest ok>|<highest ok>|<unit>|<name>|<detail>
-//   ST|<suite>|prof|<group>|<name>|<us>
-//   ST|<suite>|end|<failed>|<checks>
-// Everything drawn here comes from those lines. The last full result for
-// each kind of unit is kept in this browser, so a run can be compared with
-// the one before (the point of the test: catch what a change broke).
+// Two kinds of part, both driven over the console:
+// 1. Self-tests: `selftest <suite> ui`. The unit prints one "ST|..." line
+//    per check (src/audio/dsp_selftest.h):
+//      ST|<suite>|begin|<title>
+//      ST|<suite>|check|<pass|fail|skip>|<reading>|<lowest ok>|<highest ok>|<unit>|<name>|<detail>
+//      ST|<suite>|prof|<group>|<name>|<us>
+//      ST|<suite>|end|<failed>|<checks>
+// 2. Factory steps (src/app/factory.cpp): `factory list ui` gives the steps
+//    (FSTEP|<n>|<name>|<question>|<prompt>), `factory from <n> to <m>` runs
+//    some of them. The unit prints "FACTORY >> <what to do>" and, per step,
+//    "FACTORY step n/N name: PASS|FAIL|SKIP (detail)", then "FACTORY RESULT".
+//    The page shows the instruction big, with Yes / No / Skip buttons (the
+//    unit's own Ring = yes and PTT = no work too).
+// The Full test runs everything in an order that needs the fewest cable
+// changes, and stops to tell you what to plug in or unplug. The last result
+// of each part is kept in this browser, so the next run shows what moved.
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
-const IDLE_MS = 30000; // no test line for this long = the unit stopped answering
+const SELFTEST_IDLE_MS = 30000; // no test line for this long = the unit stopped answering
+const FACTORY_IDLE_MS = 45000;  // guided steps repeat their prompt every 10 s
 
-// Suites in run order. `checks` is only for the progress bar before the
-// first run (after that, the last run's count is used).
-const SUITES = [
-  { id: "audio", title: "Routing", time: "about 3 s", checks: 25,
+// The parts. `checks` is only for the progress bar before the first run.
+const PARTS = {
+  hw: { kind: "factory", range: "auto", title: "Hardware checks", time: "about 20 s", checks: 7,
+    what: "Every chip answers, battery and charger, codecs, a speaker tone heard by both mics, the empty cave line, a short ring out, the flash log.",
+    warn: "Unplug the headset, radio, cell phone and cave line first. Plays a tone and a short ring." },
+  audio: { kind: "selftest", cmd: "audio", title: "Routing", time: "about 3 s", checks: 25,
     what: "A tone into each input in turn; checks which outputs it reaches against the mix-minus table." },
-  { id: "dsp", title: "Audio blocks", time: "about 15 s", checks: 37,
+  dsp: { kind: "selftest", cmd: "dsp", title: "Audio blocks", time: "about 15 s", checks: 37,
     what: "Each processing block on made-up signals: still does its job, still fits its time. Then the live load. Silent." },
-  { id: "echo", title: "Echo cancellers", time: "about 12 s", checks: 2,
-    what: "Hiss out of the cave line and the earpiece or speaker; how much echo each canceller removes on this unit.",
+  echo: { kind: "selftest", cmd: "echo", title: "Echo cancellers", time: "about 12 s", checks: 2,
+    what: "Hiss out of the cave line and the earpiece (headset in) or speaker (headset out); how much echo each canceller removes on this unit.",
     warn: "Plays 3.5 s of hiss on the cave line. Headset in: hiss in the earpiece, so take it off your head." },
-  { id: "beam", title: "Mic beam", time: "about 5 s", checks: 4,
+  beam: { kind: "selftest", cmd: "beam", title: "Mic beam", time: "about 5 s", checks: 4,
     what: "Hiss from the unit's own speaker as a talker off to one side; both mics must hear it and the beam must turn to it.",
     warn: "Unplug the headset first. Plays 4 s of hiss on the speaker." },
-];
-const SUITE = Object.fromEntries(SUITES.map((s) => [s.id, s]));
-
+  hands: { kind: "factory", range: "guided", title: "Hands-on checks", time: "about 5 min", checks: 20,
+    what: "Every button, the LEDs, speaker sound, the headset, the radio, the cell phone port, a cave phone, ring in and the power button. The page tells you what to do at each step.",
+    warn: "Have a headset, two radios, a phone with its cable and a cave phone on a line at hand." },
+  // Parts of the Full test only.
+  hands1: { kind: "factory", title: "Hands-on: buttons, LEDs, speaker, headset", checks: 12,
+    what: "Every front button, the LEDs, speaker sound, then the headset: detect, its PTT, mic and earpiece." },
+  echoHs: { kind: "selftest", cmd: "echo", title: "Echo cancellers, headset in", checks: 2,
+    what: "The same echo test with the headset in: the earpiece-to-mic canceller this time." },
+  hands2: { kind: "factory", title: "Hands-on: radio, cell phone, cave line, power", checks: 8,
+    what: "Radio detect, receive and send, the cell phone port, a cave phone on the line, ring in, voice from the line, the power button." },
+};
 // Audio-block groups: the part of a check's name before ": ".
 const GROUPS = {
   "echo canceller": ["Echo canceller", "A private copy on a made-up echo: learns it, keeps working while both ends talk, follows a changed line."],
@@ -47,10 +66,46 @@ const GROUPS = {
   "audio task load": ["Live load", "The real audio task, right now, whatever the unit is doing."],
 };
 
+// Shown in the parts list, in this order.
+const LISTED = ["hw", "audio", "dsp", "echo", "beam", "hands"];
+
+// Friendlier names for the factory steps in the results (firmware names
+// are short, for the 23-character log entries).
+const FNAME = {
+  chips: "Every chip answers (I2C)", power: "Battery, gauge and charger", codecs: "Codecs set up, clock locked",
+  "speaker>mics": "Speaker tone reaches both mics", "cave line open": "Empty cave line reads open",
+  "ring out": "Ring out, wake latch clears", "flash log": "Flash log writes and reads back",
+  "btn spk up": "Speaker volume up button", "btn spk down": "Speaker volume down button",
+  "btn hs up": "Headset volume up button", "btn hs down": "Headset volume down button",
+  "btn ring": "Ring button", "btn ptt": "PTT button", leds: "LEDs, every colour", "speaker sound": "Speaker sounds clean",
+  "headset in": "Headset detected", "headset ptt": "Headset PTT", "headset mic": "Headset mic", earpiece: "Earpiece sounds clean",
+  "radio in": "Radio detected", "radio receive": "Radio receive", "radio send": "Radio send", "cell port": "Cell phone port",
+  "cave phones": "Cave phone found on the line", "ring in": "Ring in from a cave phone", "cave voice": "Voice from the cave phone",
+  "power button": "Power button",
+};
+// What an automatic factory step is doing (they print no prompt).
+const FDOING = {
+  chips: "Asking every chip on the I2C buses to answer", power: "Reading the battery gauge and the charger",
+  codecs: "Checking the three codecs and their clock", "speaker>mics": "Playing a tone on the speaker; both mics must hear it",
+  "cave line open": "Checking the empty cave line", "ring out": "Ringing the empty line for 1.5 s",
+  "flash log": "Writing a log entry and reading it back",
+};
+// Page-side stops in the Full test.
+const ASK = {
+  prep: { title: "Get ready",
+    html: `<p>Unplug the <b>headset</b>, the <b>radio</b>, the <b>cell phone</b> and the <b>cave line</b> from the unit, and keep it on its USB cable.</p>
+      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, and a cave phone on a line you can plug into the unit.</p>
+      <p>It takes about 10 minutes. The unit's own Ring button answers <b>yes</b> and PTT answers <b>no</b>, the same as the buttons here.</p>` },
+  hsEcho: { title: "Headset echo",
+    html: `<p>Leave the <b>headset plugged in</b>, but take it <b>off your head</b> and lay it down: the next test plays 3.5 s of hiss in the earpiece and some on the cave line.</p>` },
+};
+
 let api = null;
-let run = null; // { suites: {id: {...}}, raw: [], started, unit, demo }
-let last = null; // previous complete result for this kind of unit (localStorage)
-let waiter = null; // { suite, resolve, reject, timer }
+let run = null; // { suites, order, raw, started, unit, busy, demo, current, ask, abort }
+let last = null; // previous results for this kind of unit (localStorage)
+let waiter = null; // { resolve, reject, timer, idle }
+let fcollect = null; // FSTEP lines while `factory list ui` answers
+let tick = null;
 
 // ---------------------------------------------------------------- storage
 const KEY = (dev) => "echo-tests-" + (dev || "unit");
@@ -62,93 +117,183 @@ function loadLast(dev) {
     return null;
   }
 }
+// Each part that finished replaces its own values; the others keep theirs.
 function saveLast(dev, r) {
   try {
-    const vals = {};
-    for (const s of Object.values(r.suites)) for (const c of s.checks) if (Number.isFinite(c.v)) vals[s.id + "|" + c.name] = c.v;
-    const counts = Object.fromEntries(Object.values(r.suites).map((s) => [s.id, s.checks.length]));
-    localStorage.setItem(KEY(dev), JSON.stringify({ at: r.started.toISOString(), vals, counts }));
+    const old = loadLast(dev) || { vals: {}, counts: {} };
+    for (const s of Object.values(r.suites)) {
+      if (s.state !== "pass" && s.state !== "fail") continue;
+      for (const k of Object.keys(old.vals)) if (k.startsWith(s.id + "|")) delete old.vals[k];
+      for (const c of s.checks) if (Number.isFinite(c.v)) old.vals[s.id + "|" + c.name] = c.v;
+      old.counts[s.id] = s.checks.length;
+    }
+    old.at = r.started.toISOString();
+    localStorage.setItem(KEY(dev), JSON.stringify(old));
   } catch {}
 }
 
 // ---------------------------------------------------------------- parsing
 const num = (s) => (s === "" || s == null ? NaN : parseFloat(s));
-function newSuite(id) {
-  return { id, title: SUITE[id]?.title || id, state: "wait", checks: [], prof: [], fails: 0, total: 0 };
+function newPart(id, from, to) {
+  const d = PARTS[id];
+  const p = { id, kind: d.kind, cmd: d.cmd, title: d.title, what: d.what, state: "wait", checks: [], prof: [], fails: 0, total: 0, from, to };
+  p.expected = d.kind === "factory" && from ? to - from + 1 : d.checks;
+  return p;
 }
 function take(line) {
   if (!run) return;
   const t = line.trim();
-  if (!t.startsWith("ST|")) {
-    if (t && !/BUS [0-9A-F]{18,}/i.test(t)) run.raw.push(t);
-    return;
-  }
+  if (!t || /BUS [0-9A-F]{18,}/i.test(t)) return;
   run.raw.push(t);
-  const f = t.split("|");
-  const id = f[1], kind = f[2];
-  const s = (run.suites[id] ||= newSuite(id));
-  if (kind === "begin") {
-    s.state = "running";
-    s.started = Date.now();
-  } else if (kind === "check") {
-    s.checks.push({ result: f[3], v: num(f[4]), lo: num(f[5]), hi: num(f[6]), unit: f[7] || "", name: f[8] || "", detail: f.slice(9).join("|") });
-  } else if (kind === "prof") {
-    s.prof.push({ group: f[3], name: f[4], us: num(f[5]) });
-  } else if (kind === "end") {
-    s.fails = +f[3] || 0;
-    s.total = +f[4] || 0;
-    s.state = s.checks.some((c) => c.result === "skip") && !s.total ? "skip" : s.fails ? "fail" : "pass";
-    s.secs = s.started ? (Date.now() - s.started) / 1000 : 0;
-  }
-  if (waiter && waiter.suite === id) {
-    clearTimeout(waiter.timer);
-    if (kind === "end") {
-      const w = waiter;
-      waiter = null;
-      w.resolve();
-    } else armIdle();
+  const p = run.current && run.suites[run.current];
+  if (!p) return;
+  let m;
+  if (t.startsWith("ST|")) {
+    const f = t.split("|");
+    if (p.kind !== "selftest" || f[1] !== p.cmd) return;
+    const kind = f[2];
+    if (kind === "begin") {
+      p.state = "running";
+      p.started = Date.now();
+    } else if (kind === "check") {
+      p.checks.push({ result: f[3], v: num(f[4]), lo: num(f[5]), hi: num(f[6]), unit: f[7] || "", name: f[8] || "", detail: f.slice(9).join("|") });
+    } else if (kind === "prof") {
+      p.prof.push({ group: f[3], name: f[4], us: num(f[5]) });
+    } else if (kind === "end") {
+      p.fails = +f[3] || 0;
+      p.total = +f[4] || 0;
+      p.state = p.checks.some((c) => c.result === "skip") && !p.total ? "skip" : p.fails ? "fail" : "pass";
+      return settle(true);
+    }
+    rearm();
+  } else if (p.kind === "factory" && t.startsWith("FACTORY")) {
+    if ((m = t.match(/^FACTORY step (\d+)\/(\d+) (.+?): (PASS|FAIL|SKIP) \((.*)\)$/))) {
+      const n = +m[1], name = m[3], res = m[4].toLowerCase();
+      p.checks.push({ result: res, v: NaN, lo: NaN, hi: NaN, unit: "", name: FNAME[name] || name, detail: m[5], step: n });
+      if (res === "fail") p.fails++;
+      p.cur = n + 1;
+      p.prompt = "";
+      p.hint = "";
+      p.stepAt = Date.now();
+    } else if ((m = t.match(/^FACTORY >> (.*?)(?: \(still waiting, step \d+\/\d+\))?$/))) {
+      p.prompt = m[1];
+    } else if ((m = t.match(/^FACTORY that was (.*)$/))) {
+      p.hint = "That was " + m[1].replace(/;/, ". Still").replace(/_/g, " ").toLowerCase() + ".";
+    } else if (/^FACTORY START/.test(t)) {
+      p.state = "running";
+      p.cur = p.from;
+      p.stepAt = Date.now();
+      p.started = Date.now();
+    } else if (/^FACTORY stopped/.test(t)) {
+      p.stopped = true;
+    } else if (/^FACTORY RESULT/.test(t)) {
+      p.total = p.checks.filter((c) => c.result !== "skip").length;
+      p.state = p.stopped ? "error" : p.fails ? "fail" : "pass";
+      return settle(true);
+    }
+    rearm();
   }
   schedule();
 }
-function armIdle() {
+function rearm() {
+  if (!waiter) return;
   clearTimeout(waiter.timer);
-  waiter.timer = setTimeout(() => {
-    const w = waiter;
-    waiter = null;
-    w.reject(new Error("the unit stopped answering"));
-  }, IDLE_MS);
+  waiter.timer = setTimeout(() => settle(false, new Error("the unit stopped answering")), waiter.idle);
+}
+function settle(ok, err) {
+  schedule();
+  const w = waiter;
+  if (!w) return;
+  waiter = null;
+  clearTimeout(w.timer);
+  ok ? w.resolve() : w.reject(err);
 }
 
-// One suite: send, wait for its begin (or the old firmware's answer), then its end.
-async function runSuite(link, id) {
-  run.suites[id] = newSuite(id);
-  run.suites[id].state = "running";
+// ---------------------------------------------------------------- running a part
+async function runPart(link, p) {
+  run.current = p.id;
+  p.state = "running";
   schedule();
   const done = new Promise((resolve, reject) => {
-    waiter = { suite: id, resolve, reject };
-    armIdle();
+    waiter = { resolve, reject, idle: p.kind === "factory" ? FACTORY_IDLE_MS : SELFTEST_IDLE_MS };
+    rearm();
   });
-  const drop = () => {
-    clearTimeout(waiter?.timer);
-    waiter = null;
-  };
   try {
-    await link.send(`selftest ${id} ui\r`);
-    // Firmware from before this tab answers with its usage line instead.
-    const first = await Promise.race([
-      link.waitFor(/^\s*ST\|\w+\|begin|selftest \[all\|audio\|dsp\|echo\|beam\]\s*$|unknown command/, 8000).then((m) => m[0]),
-      done.then(() => "ST|done"),
-    ]);
-    if (!first.startsWith("ST|")) throw new Error("old");
+    if (p.kind === "selftest") {
+      await link.send(`selftest ${p.cmd} ui\r`);
+      // Firmware from before this tab answers with its usage line instead.
+      const first = await Promise.race([
+        link.waitFor(/^\s*ST\|\w+\|begin|selftest \[all\|audio\|dsp\|echo\|beam\]\s*$|unknown command/, 8000).then((m) => m[0]),
+        done.then(() => "ST|done"),
+      ]);
+      if (!first.startsWith("ST|")) throw new Error("old");
+    } else {
+      await link.send(`factory from ${p.from} to ${p.to}\r`);
+      const first = await Promise.race([link.waitFor(/FACTORY START|usage: factory/, 5000).then((m) => m[0]), done.then(() => "FACTORY START")]);
+      if (!first.startsWith("FACTORY START")) throw new Error("old");
+    }
     await done;
   } catch (e) {
-    drop();
+    if (waiter) settle(true); // drop it
+    if (p.state === "running" || p.state === "wait") p.state = "error";
     throw e.message === "timeout" ? new Error("the unit didn't start the test") : e;
+  } finally {
+    run.current = null;
   }
+}
+
+// The factory step list, from the unit itself.
+async function factorySteps(link) {
+  fcollect = [];
+  try {
+    await link.send("factory list ui\r");
+    const m = await link.waitFor(/FSTEP\|end\|(\d+)\|(\d+)|usage: factory|unknown command/, 4000);
+    if (!m[1]) throw new Error("old");
+    const steps = fcollect.map((l) => l.split("|")).filter((f) => /^\d+$/.test(f[1]))
+      .map((f) => ({ n: +f[1], name: f[2], q: f[3] === "1", prompt: f.slice(4).join("|") }));
+    return { steps, n: +m[1], firstGuided: +m[2] };
+  } catch (e) {
+    throw e.message === "timeout" ? new Error("old") : e;
+  } finally {
+    fcollect = null;
+  }
+}
+
+// A stop in the Full test: the page tells you what to do, you press Continue.
+function askUser(a) {
+  return new Promise((resolve, reject) => {
+    run.ask = { ...a, resolve, reject };
+    schedule();
+  });
+}
+
+// What a list of part ids (or "full") becomes: parts with their step ranges, and stops.
+function plan(what, fl) {
+  const need = what === "full" ? ["prep"] : [];
+  const items = [];
+  const add = (id, from, to) => items.push({ part: newPart(id, from, to) });
+  if (what === "full") {
+    const ear = fl.steps.find((s) => s.name === "earpiece")?.n || fl.n;
+    items.push({ ask: ASK.prep });
+    add("hw", 1, fl.firstGuided);
+    for (const id of ["audio", "dsp", "echo", "beam"]) add(id);
+    add("hands1", fl.firstGuided + 1, ear);
+    items.push({ ask: ASK.hsEcho });
+    add("echoHs");
+    if (ear < fl.n) add("hands2", ear + 1, fl.n);
+  } else {
+    for (const id of what) {
+      if (id === "hw") add("hw", 1, fl.firstGuided);
+      else if (id === "hands") add("hands", fl.firstGuided + 1, fl.n);
+      else add(id);
+    }
+  }
+  void need;
+  return items;
 }
 
 // ---------------------------------------------------------------- run
-async function start(ids) {
+async function start(what) {
   if (run?.busy) return;
   const out = $("x-msg");
   if (!api.current()) {
@@ -157,33 +302,55 @@ async function start(ids) {
     if (!api.current()) return msg(out, "Not connected. See the Update tab for what went wrong.", "bad");
   }
   const { link, info } = api.current();
-  last = loadLast(info.device);
-  run = { suites: {}, raw: [], started: new Date(), unit: info, busy: true, order: ids, demo: false };
-  for (const id of ids) run.suites[id] = newSuite(id);
-  setButtons();
+  if (info.device === "EchoPhoneV2") return msg(out, "The Echo Phone doesn't have these tests yet; they're on the Echo Bridge only for now.", "note");
   msg(out, "");
+  const wantsFactory = what === "full" || what.includes("hw") || what.includes("hands");
+  let fl = null;
+  try {
+    if (wantsFactory) fl = await factorySteps(link);
+  } catch (e) {
+    return msg(out, e.message === "old" ? "This unit's firmware doesn't have the page's test hooks yet. Update it on the Update tab first." : "Couldn't read the test steps: " + e.message + ".", e.message === "old" ? "note" : "bad");
+  }
+  last = loadLast(info.device);
+  const items = plan(what, fl);
+  run = { suites: {}, order: [], raw: [], started: new Date(), unit: info, busy: true, demo: false, full: what === "full", fsteps: fl?.steps, fn: fl?.n };
+  for (const it of items) if (it.part) (run.suites[it.part.id] = it.part), run.order.push(it.part.id);
+  startTick();
+  setButtons();
   $("x-results").hidden = false;
   draw();
-  $("x-verdict").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("x-now").scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    for (const id of ids) {
-      msg(out, `Running: ${SUITE[id].title}…`);
-      await runSuite(link, id);
+    for (const it of items) {
+      if (run.abort) break;
+      if (it.ask) await askUser(it.ask);
+      else await runPart(link, it.part);
     }
-    msg(out, "");
-    if (ids.length === SUITES.length) saveLast(info.device, run);
+    msg(out, run.abort ? "Stopped. The parts that finished are below." : "");
+    saveLast(info.device, run);
   } catch (e) {
-    const cur = Object.values(run.suites).find((s) => s.state === "running");
-    if (cur) cur.state = "error";
-    if (e.message === "old") $("x-results").hidden = true;
-    if (e.message === "old") msg(out, "This unit's firmware doesn't have the self-test for this page yet. Update it on the Update tab first.", "note");
-    else msg(out, "Test stopped: " + e.message + ". Check the cable, wake the unit, and run it again.", "bad");
+    if (e.message === "stop") msg(out, "Stopped. The parts that finished are below.");
+    else if (e.message === "old") {
+      $("x-results").hidden = true;
+      msg(out, "This unit's firmware doesn't have the page's test hooks yet. Update it on the Update tab first.", "note");
+    } else msg(out, "Test stopped: " + e.message + ". Check the cable, wake the unit, and run it again.", "bad");
+    saveLast(info.device, run);
   } finally {
     run.busy = false;
+    run.ask = null;
     run.ended = new Date();
+    stopTick();
     setButtons();
     draw();
   }
+}
+function startTick() {
+  clearInterval(tick);
+  tick = setInterval(schedule, 1000);
+}
+function stopTick() {
+  clearInterval(tick);
+  tick = null;
 }
 function setButtons() {
   const busy = !!run?.busy;
@@ -194,6 +361,30 @@ function setButtons() {
 function msg(el, text, kind = "") {
   el.className = "msg " + kind;
   el.textContent = text;
+}
+
+// Buttons on the "now" card.
+async function act(what) {
+  if (!run?.busy) return;
+  const link = run.demo ? null : api.current()?.link;
+  const p = run.current && run.suites[run.current];
+  if (what === "continue" && run.ask) {
+    const a = run.ask;
+    run.ask = null;
+    a.resolve();
+  } else if (what === "stop") {
+    run.abort = true;
+    if (run.ask) {
+      const a = run.ask;
+      run.ask = null;
+      a.reject(new Error("stop"));
+    } else if (p?.kind === "factory") await link?.send("factory stop\r").catch(() => {});
+    if (run.demo) run.demoStop = true;
+  } else if (["yes", "no", "skip"].includes(what) && p?.kind === "factory") {
+    if (run.demo) run.demoAnswer = what;
+    else await link?.send(what + "\r").catch(() => {});
+  }
+  schedule();
 }
 
 // ---------------------------------------------------------------- drawing
@@ -267,19 +458,20 @@ function delta(c, prev) {
 const ICON = { pass: "✓", fail: "✕", skip: "–" };
 function row(s, c, label) {
   const prev = last?.vals?.[s.id + "|" + c.name];
-  const val = c.result === "skip" ? "" : `<div class="xv"><b>${esc(fmt(c.v, c.unit))}</b> <span>${esc(limitText(c))}</span> ${delta(c, prev)}</div>`;
+  const has = Number.isFinite(c.v) || Number.isFinite(c.lo) || Number.isFinite(c.hi);
+  const val = c.result === "skip" || !has ? "" : `<div class="xv"><b>${esc(fmt(c.v, c.unit))}</b> <span>${esc(limitText(c))}</span> ${delta(c, prev)}</div>`;
   return `<div class="xr ${c.result}"><span class="xi" aria-label="${c.result}">${ICON[c.result] || "?"}</span>
     <div class="xn"><b>${esc(label || c.name)}</b><small>${esc(c.detail)}</small></div>
     <div class="xg">${val}${gauge(c, prev)}</div></div>`;
 }
 
 function suiteTile(s) {
-  const def = SUITE[s.id];
-  const expected = last?.counts?.[s.id] || def.checks;
+  const expected = (s.kind === "factory" ? s.expected : last?.counts?.[s.id] || s.expected) || 1;
   const n = s.checks.length;
   const pct = s.state === "pass" || s.state === "fail" || s.state === "skip" ? 100 : Math.min(95, (n / expected) * 100);
-  const word = { wait: "Waiting", running: `Running… ${n} of ~${expected}`, pass: `Passed, ${s.total} checks`, fail: `${s.fails} of ${s.total} failed`, skip: "Skipped", error: "Stopped" }[s.state];
-  return `<div class="tile ${s.state}"><div class="th"><b>${esc(def.title)}</b><span class="pill ${s.state}">${esc(word)}</span></div>
+  const sk = s.checks.filter((c) => c.result === "skip").length;
+  const word = { wait: "Waiting", running: `Running… ${n} of ${s.kind === "factory" ? "" : "~"}${expected}`, pass: `Passed, ${s.total} check${s.total === 1 ? "" : "s"}${sk ? `, ${sk} skipped` : ""}`, fail: `${s.fails} of ${s.total} failed`, skip: "Skipped", error: "Stopped" }[s.state];
+  return `<div class="tile ${s.state}"><div class="th"><b>${esc(s.title)}</b><span class="pill ${s.state}">${esc(word)}</span></div>
     <div class="tb"><i style="width:${pct}%"></i></div></div>`;
 }
 
@@ -408,20 +600,76 @@ function drawBeam(s) {
   return `<div class="beamwrap"><div>${svg}<p class="small">${esc(side)}</p></div><div class="xlist">${rest.map((c) => row(s, c)).join("")}${ang ? row(s, ang) : ""}</div></div>`;
 }
 
+// A factory part's steps, one row each.
+function drawFactory(s) {
+  const rows = s.checks.map((c) => row(s, c)).join("");
+  const left = s.state === "running" && s.cur ? s.to - s.cur + 1 : 0;
+  return `<div class="xlist">${rows || '<div class="empty">No steps finished yet.</div>'}</div>${left > 0 ? `<p class="small">${left} more step${left > 1 ? "s" : ""} to go in this part.</p>` : ""}`;
+}
+
+// The card on top while a test runs: what is happening, what to do.
+function drawNow() {
+  const el = $("x-now");
+  if (!run?.busy) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const stopBtn = `<button data-act="stop" class="quiet">Stop the test</button>`;
+  if (run.ask) {
+    el.innerHTML = `<div class="nk">Before the next part</div><h3>${esc(run.ask.title)}</h3><div class="nt">${run.ask.html}</div>
+      <div class="nb"><button class="go" data-act="continue">Continue</button>${stopBtn}</div>`;
+    return;
+  }
+  const p = run.current && run.suites[run.current];
+  const idx = run.order.indexOf(run.current) + 1;
+  const partLine = p ? `Part ${idx} of ${run.order.length}: ${esc(p.title)}` : "";
+  if (!p) {
+    el.innerHTML = `<div class="nk">${partLine}</div><h3>Starting…</h3>`;
+    return;
+  }
+  if (p.kind === "selftest") {
+    const def = PARTS[p.id];
+    el.innerHTML = `<div class="nk">${partLine}</div><h3><span class="spin" aria-hidden="true"></span>Testing, nothing to do</h3>
+      <p class="nt">${esc(def.what)}</p>${def.warn ? `<p class="nw">${esc(def.warn)}</p>` : ""}<div class="nb">${stopBtn}</div>`;
+    return;
+  }
+  // Factory step.
+  const step = run.fsteps?.find((x) => x.n === p.cur) || null;
+  const name = step ? FNAME[step.name] || step.name : "";
+  const guided = !!(p.prompt || step?.prompt);
+  const q = !!step?.q;
+  const of = run.fn ? ` · step ${p.cur} of ${run.fn}` : "";
+  let body;
+  if (!guided) {
+    body = `<h3><span class="spin" aria-hidden="true"></span>${esc(FDOING[step?.name] || "Checking " + name)}</h3><p class="nt">Automatic, nothing to do.</p>`;
+  } else {
+    const text = (p.prompt || step.prompt).replace(/\s*RING = yes, PTT = no\s*$/, "");
+    const limit = q ? 60 : 120;
+    const left = Math.max(0, limit - Math.floor((Date.now() - (p.stepAt || Date.now())) / 1000));
+    body = `<h3 class="big">${esc(text)}</h3>${p.hint ? `<p class="nw">${esc(p.hint)}</p>` : ""}
+      <div class="cd"><i style="width:${(left / limit) * 100}%"></i></div><p class="nt small">${left} s left${q ? ". Ring on the unit = yes, PTT = no." : ", then this step fails."}</p>`;
+  }
+  const answers = q ? `<button class="go" data-act="yes">Yes</button><button class="no" data-act="no">No</button>` : "";
+  el.innerHTML = `<div class="nk">${partLine}${of}${name ? " · " + esc(name) : ""}</div>${body}
+    <div class="nb">${answers}<button data-act="skip">Skip this step</button>${stopBtn}</div>`;
+}
+
 function draw() {
   if (!run) return;
-  const order = run.order || SUITES.map((x) => x.id);
-  const list = order.map((id) => run.suites[id]).filter(Boolean);
+  drawNow();
+  const list = run.order.map((id) => run.suites[id]).filter(Boolean);
   $("x-tiles").innerHTML = list.map(suiteTile).join("");
-  const done = list.filter((s) => ["pass", "fail", "skip", "error"].includes(s.state));
   const checks = list.reduce((t, s) => t + s.checks.filter((c) => c.result !== "skip").length, 0);
   const fails = list.reduce((t, s) => t + s.checks.filter((c) => c.result === "fail").length, 0);
-  const err = list.some((s) => s.state === "error");
+  const skips = list.reduce((t, s) => t + s.checks.filter((c) => c.result === "skip").length, 0);
+  const err = list.some((s) => s.state === "error" || s.state === "wait");
   let verdict, cls;
   if (run.busy) (verdict = `Testing… ${checks} checks so far${fails ? `, ${fails} failed` : ""}`), (cls = "running");
   else if (err) (verdict = `Stopped early: ${checks} checks ran, ${fails} failed`), (cls = "fail");
   else if (fails) (verdict = `${fails} of ${checks} checks failed`), (cls = "fail");
   else (verdict = `All ${checks} checks passed`), (cls = "pass");
+  if (!run.busy && skips) verdict += `, ${skips} skipped`;
   const when = run.ended || run.started;
   $("x-verdict").className = "panel verdict " + cls;
   $("x-verdict").innerHTML = `<span class="vi">${cls === "pass" ? "✓" : cls === "fail" ? "✕" : "…"}</span><div><b>${esc(verdict)}</b>
@@ -429,29 +677,28 @@ function draw() {
   let h = "";
   for (const s of list) {
     if (!s.checks.length && !s.prof.length) continue;
-    const def = SUITE[s.id];
-    h += `<section class="panel card xsuite" aria-labelledby="xs-${s.id}"><h3 id="xs-${s.id}">${esc(def.title)}</h3><p class="small">${esc(def.what)}</p>`;
-    if (s.id === "audio") h += drawRouting(s);
-    else if (s.id === "dsp") h += drawBlocks(s);
-    else if (s.id === "beam" && !s.checks.every((c) => c.result === "skip")) h += drawBeam(s);
-    else if (s.id === "echo") h += drawEcho(s);
+    h += `<section class="panel card xsuite" aria-labelledby="xs-${s.id}"><h3 id="xs-${s.id}">${esc(s.title)}</h3><p class="small">${esc(s.what)}</p>`;
+    if (s.kind === "factory") h += drawFactory(s);
+    else if (s.cmd === "audio") h += drawRouting(s);
+    else if (s.cmd === "dsp") h += drawBlocks(s);
+    else if (s.cmd === "beam" && !s.checks.every((c) => c.result === "skip")) h += drawBeam(s);
+    else if (s.cmd === "echo") h += drawEcho(s);
     else h += `<div class="xlist">${s.checks.map((c) => row(s, c)).join("")}</div>`;
     h += `</section>`;
   }
   $("x-detail").innerHTML = h;
-  void done;
 }
 
 // ---------------------------------------------------------------- report
 function reportText() {
-  const lines = [`Echo self-test, ${run.unit?.device || ""} firmware ${run.unit?.date || ""} ${run.unit?.time || ""}, ${run.started.toISOString()}${run.demo ? " (SAMPLE DATA)" : ""}`];
-  return lines.concat(run.raw.filter((l) => !l.startsWith("ST|"))).join("\n") + "\n";
+  const lines = [`Echo test, ${run.unit?.device || ""} firmware ${run.unit?.date || ""} ${run.unit?.time || ""}, ${run.started.toISOString()}${run.demo ? " (SAMPLE DATA)" : ""}`];
+  return lines.concat(run.raw.filter((l) => !l.startsWith("ST|") && !l.startsWith("FSTEP|"))).join("\n") + "\n";
 }
 function saveReport() {
   if (!run) return;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([reportText()], { type: "text/plain" }));
-  a.download = `echo-selftest-${run.unit?.device || "unit"}-${stamp()}.txt`;
+  a.download = `echo-test-${run.unit?.device || "unit"}-${stamp()}.txt`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -466,10 +713,130 @@ async function copyReport() {
 }
 
 // ---------------------------------------------------------------- sample data
-// A made-up Echo Bridge run (numbers like the bench ones of 2026-12-19),
-// played line by line so the layout and the live progress can be judged.
+// The Bridge's factory steps as its firmware lists them (for the sample run).
+const DEMO_STEPS = [
+  ["chips", 0, ""], ["power", 0, ""], ["codecs", 0, ""], ["speaker>mics", 0, ""], ["cave line open", 0, ""], ["ring out", 0, ""], ["flash log", 0, ""],
+  ["btn spk up", 0, "Press SPEAKER VOLUME UP"], ["btn spk down", 0, "Press SPEAKER VOLUME DOWN"], ["btn hs up", 0, "Press HEADSET VOLUME UP"],
+  ["btn hs down", 0, "Press HEADSET VOLUME DOWN"], ["btn ring", 0, "Press RING"], ["btn ptt", 0, "Press PTT"],
+  ["leds", 1, "All 48 LEDs cycle red, green, blue, white. Every LED, every colour? RING = yes, PTT = no"],
+  ["speaker sound", 1, "Listen to the speaker (low, mid, high tones). Clean, no rattle? RING = yes, PTT = no"],
+  ["headset in", 0, "Plug in the headset"], ["headset ptt", 0, "Press the headset's PTT"], ["headset mic", 0, "Talk into the headset mic (no need to press PTT)"],
+  ["earpiece", 1, "Listen in the headset earpiece. Clean tone? RING = yes, PTT = no"],
+  ["radio in", 0, "Plug in the test radio"], ["radio receive", 0, "Key a second radio and talk"],
+  ["radio send", 1, "Listen on the second radio. Hear a tone? RING = yes, PTT = no"], ["cell port", 0, "Plug in the test phone (cell port)"],
+  ["cave phones", 0, "Connect a cave phone to the line"], ["ring in", 0, "Ring the Bridge from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
+  ["power button", 0, "Short-press the power button"],
+].map(([name, q, prompt], i) => ({ n: i + 1, name, q: !!q, prompt }));
+const DEMO_DETAIL = {
+  chips: "all 7 answer", power: "cell 3987 mV, 81 %, -92 mA, USB in", codecs: "A, B, C set up, 16 kHz clock locked",
+  "speaker>mics": "mic A -38.2 dBFS, mic B -40.9, room -71.3 (tone -18 dBFS out, mic gain 16 dB)", "cave line open": "open line, echo -6.1 dB",
+  "ring out": "rang 1.5 s, wake latch set and released", "flash log": "log entry written and read back", "headset mic": "loudest -21.4 dBFS",
+  "radio receive": "loudest -18.0 dBFS", "cave phones": "phones on the line, echo -31.8 dB", "cell port": "phone enumerated us as a headset",
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Plays one factory part: guided steps wait briefly as if done (a question
+// waits for an answer on the card, so the buttons can be tried).
+async function demoFactory(p) {
+  run.current = p.id;
+  take(`FACTORY START steps, ${p.to - p.from + 1} steps`);
+  for (let n = p.from; n <= p.to && !run.demoStop; n++) {
+    const st = DEMO_STEPS[n - 1];
+    if (st.prompt) take("FACTORY >> " + st.prompt);
+    let res = "PASS", det = DEMO_DETAIL[st.name] || (st.prompt ? "seen" : "ok");
+    if (st.q) {
+      run.demoAnswer = null;
+      for (let i = 0; i < 40 && !run.demoAnswer && !run.demoStop; i++) await wait(100);
+      const a = run.demoAnswer || "yes";
+      res = a === "no" ? "FAIL" : a === "skip" ? "SKIP" : "PASS";
+      det = a === "no" ? "tester said no" : a === "skip" ? "skipped by tester" : "tester said yes";
+    } else {
+      run.demoAnswer = null;
+      for (let i = 0; i < (st.prompt ? 9 : 4) && !run.demoAnswer && !run.demoStop; i++) await wait(100);
+      if (run.demoAnswer === "skip") (res = "SKIP"), (det = "skipped by tester");
+      if (st.name === "cell port" && !run.demoAnswer) (res = "SKIP"), (det = "skipped by tester");
+    }
+    if (run.demoStop) break;
+    take(`FACTORY step ${n}/${DEMO_STEPS.length} ${st.name}: ${res} (${det})`);
+  }
+  if (run.demoStop) take("FACTORY stopped by tester");
+  take("FACTORY RESULT PASS: demo");
+  run.current = null;
+}
+async function startDemo() {
+  if (run?.busy) return;
+  last = loadLast("sample");
+  const fl = { steps: DEMO_STEPS, n: DEMO_STEPS.length, firstGuided: 7 };
+  const items = plan("full", fl);
+  run = { suites: {}, order: [], raw: [], started: new Date(), unit: { device: "Echo Bridge V2" }, busy: true, demo: true, full: true, fsteps: DEMO_STEPS, fn: DEMO_STEPS.length };
+  for (const it of items) if (it.part) (run.suites[it.part.id] = it.part), run.order.push(it.part.id);
+  $("x-results").hidden = false;
+  startTick();
+  setButtons();
+  msg($("x-msg"), "Sample run: made up, nothing is sent to a unit. Try the buttons on the card.", "note");
+  draw();
+  $("x-now").scrollIntoView({ behavior: "smooth", block: "start" });
+  const st = demoLines();
+  try {
+    for (const it of items) {
+      if (run.demoStop) break;
+      if (it.ask) {
+        await askUser(it.ask);
+        continue;
+      }
+      const p = it.part;
+      if (p.kind === "factory") {
+        await demoFactory(p);
+        continue;
+      }
+      run.current = p.id;
+      for (const l of st[p.id === "echoHs" ? "echoHs" : p.cmd] || []) {
+        take(l);
+        await wait(l.includes("|begin|") ? 400 : 50);
+      }
+      run.current = null;
+    }
+  } catch {}
+  run.busy = false;
+  run.ask = null;
+  run.ended = new Date();
+  stopTick();
+  saveLast("sample", run); // a second sample run shows the comparison marks
+  setButtons();
+  draw();
+}
+
+// ---------------------------------------------------------------- setup
+export function initTests(hooks) {
+  api = hooks;
+  $("x-suites").innerHTML = LISTED.map((id) => {
+    const s = PARTS[id];
+    return `<div class="suite"><div><b>${esc(s.title)}</b> <small>${esc(s.time)}</small>
+    <p>${esc(s.what)}</p>${s.warn ? `<p class="w">${esc(s.warn)}</p>` : ""}</div><button data-run="${id}">Run</button></div>`;
+  }).join("");
+  for (const b of document.querySelectorAll("#p-tests [data-run]")) {
+    const r = b.dataset.run;
+    b.addEventListener("click", () => start(r === "full" ? "full" : r === "quick" ? ["audio", "dsp", "echo", "beam"] : [r]));
+  }
+  $("x-now").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (b) act(b.dataset.act);
+  });
+  $("x-demo").addEventListener("click", startDemo);
+  $("x-save").addEventListener("click", saveReport);
+  $("x-copy").addEventListener("click", copyReport);
+  setButtons();
+}
+export function testsOnLine(line) {
+  if (fcollect && /^\s*FSTEP\|/.test(line)) fcollect.push(line.trim());
+  if (run?.busy && !run.demo) take(line);
+}
+export function testsBusy() {
+  return !!run?.busy && !run.demo;
+}
+
 function demoLines() {
-  const L = [];
+  const G = { audio: [], dsp: [], echo: [], beam: [], echoHs: [] };
+  let L = G.audio;
   const ins = ["cave line", "built-in mic", "headset mic", "radio", "phone"], outs = ["cave", "radio", "headset", "speaker", "phone"];
   const want = [[0, 1, 1, 1, 1], [1, 1, 0, 0, 1], [1, 1, 0, 0, 1], [1, 0, 1, 1, 1], [1, 1, 1, 1, 0]];
   L.push("ST|audio|begin|Which outputs each input reaches");
@@ -478,19 +845,27 @@ function demoLines() {
     L.push(`ST|audio|check|pass|${db.toFixed(2)}|${w ? "-32.00" : ""}|${w ? "" : "-60.00"}|dBFS|${a} > ${b}|${w ? "should reach" : "should not reach"}: ${db.toFixed(1)} dBFS`);
   }));
   L.push("ST|audio|end|0|25");
-  L.push(...DEMO_DSP.trim().split("\n"));
+  G.dsp = DEMO_DSP.trim().split("\n");
+  L = G.echo;
   L.push("ST|echo|begin|Echo each canceller removes on this unit");
   L.push("ST|echo|check|pass|48.30|35.00||dB|cave line echo|echo comes back 26 dB down, canceller removes 22.3 dB: 48 dB below the send (need 35, first-run)");
   L.push("ST|echo|check|skip|||||headset echo|no headset plugged in");
-  L.push("ST|echo|check|pass|21.70|15.00||dB|speaker echo (speaker -> mic A)|canceller removes 21.7 dB (need 15, first-run)");
+  L.push("ST|echo|check|pass|13.90|12.00||dB|speaker echo (speaker -> mic A)|echo 29 dB over the mic\'s hiss (-75 dBFS); canceller removes 13.9 dB (need 12, first-run)");
   L.push("ST|echo|end|0|2");
+  G.echoHs = [
+    "ST|echo|begin|Echo each canceller removes on this unit",
+    "ST|echo|check|pass|51.20|35.00||dB|cave line echo|echo comes back 26 dB down, canceller removes 25.2 dB: 51 dB below the send (need 35, first-run)",
+    "ST|echo|check|pass|18.40|15.00||dB|headset echo (earpiece -> mic)|echo 27 dB over the mic's hiss (-71 dBFS); canceller removes 18.4 dB (need 15, first-run)",
+    "ST|echo|end|0|2",
+  ];
+  L = G.beam;
   L.push("ST|beam|begin|Own speaker as an off-axis talker");
   L.push("ST|beam|check|pass|-31.40|-65.00||dBFS|mic A hears it|-31.4 dBFS (need > -65)");
   L.push("ST|beam|check|pass|-28.90|-65.00||dBFS|mic B hears it|-28.9 dBFS (need > -65)");
   L.push("ST|beam|check|pass|-2.50|-12.00|12.00|dB|mics A and B match|A is -2.5 dB from B (need within 12)");
   L.push("ST|beam|check|pass|-60.00|-60.00|-60.00|deg|beam turns to the speaker side|beam -60 deg (speaker is on mic A's side), spread 5.1 dB");
   L.push("ST|beam|end|0|4");
-  return L;
+  return G;
 }
 const DEMO_DSP = `
 ST|dsp|begin|Each audio block on known signals
@@ -549,43 +924,3 @@ ST|dsp|prof|mix|squeal suppressors|304
 ST|dsp|prof|mix|out filters+limiters|425
 ST|dsp|end|0|37
 `;
-async function startDemo() {
-  if (run?.busy) return;
-  last = loadLast("sample");
-  $("x-results").hidden = false;
-  run = { suites: {}, raw: [], started: new Date(), unit: { device: "Echo Bridge V2" }, busy: true, order: SUITES.map((s) => s.id), demo: true };
-  for (const s of SUITES) run.suites[s.id] = newSuite(s.id);
-  $("x-results").hidden = false;
-  setButtons();
-  msg($("x-msg"), "Sample results: made up, nothing was sent to a unit.", "note");
-  draw();
-  $("x-verdict").scrollIntoView({ behavior: "smooth", block: "start" });
-  for (const l of demoLines()) {
-    take(l);
-    await new Promise((r) => setTimeout(r, l.includes("|begin|") ? 400 : 60));
-  }
-  run.busy = false;
-  run.ended = new Date();
-  saveLast("sample", run); // a second sample run shows the comparison marks
-  setButtons();
-  draw();
-}
-
-// ---------------------------------------------------------------- setup
-export function initTests(hooks) {
-  api = hooks;
-  $("x-suites").innerHTML = SUITES.map((s) => `<div class="suite"><div><b>${esc(s.title)}</b> <small>${esc(s.time)}</small>
-    <p>${esc(s.what)}</p>${s.warn ? `<p class="w">${esc(s.warn)}</p>` : ""}</div><button data-run="${s.id}">Run</button></div>`).join("");
-  for (const b of document.querySelectorAll("#p-tests [data-run]"))
-    b.addEventListener("click", () => start(b.dataset.run === "all" ? SUITES.map((s) => s.id) : [b.dataset.run]));
-  $("x-demo").addEventListener("click", startDemo);
-  $("x-save").addEventListener("click", saveReport);
-  $("x-copy").addEventListener("click", copyReport);
-  setButtons();
-}
-export function testsOnLine(line) {
-  if (run?.busy && !run.demo) take(line);
-}
-export function testsBusy() {
-  return !!run?.busy && !run.demo;
-}
