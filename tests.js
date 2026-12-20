@@ -24,7 +24,7 @@ const SUITES = [
     what: "A tone into each input in turn; checks which outputs it reaches against the mix-minus table." },
   { id: "dsp", title: "Audio blocks", time: "about 15 s", checks: 37,
     what: "Each processing block on made-up signals: still does its job, still fits its time. Then the live load. Silent." },
-  { id: "echo", title: "Echo cancellers", time: "about 8 s", checks: 2,
+  { id: "echo", title: "Echo cancellers", time: "about 12 s", checks: 2,
     what: "Hiss out of the cave line and the earpiece or speaker; how much echo each canceller removes on this unit.",
     warn: "Plays 3.5 s of hiss on the cave line. Headset in: hiss in the earpiece, so take it off your head." },
   { id: "beam", title: "Mic beam", time: "about 5 s", checks: 4,
@@ -380,27 +380,28 @@ function drawEcho(s) {
 
 // The beam as seen from above: the box front at the bottom, mics A and B on
 // it, the five beams fanned out, the one it chose lit, the speaker on the right.
+// Mic A is on the speaker (right) side: Sam's `selftest beam`, 2026-12-19,
+// beam -60 = toward A. So negative angles are drawn to the right.
 function drawBeam(s) {
   const by = (n) => s.checks.find((c) => c.name === n);
   const ang = by("beam turns to the speaker side");
   const W = 300, H = 170, cx = W / 2, cy = 140, r = 110;
   let svg = `<svg class="beamdial" viewBox="0 0 ${W} ${H}" role="img" aria-label="Beam ${ang ? ang.v + " degrees" : "not measured"}">`;
   for (const a of [-60, -30, 0, 30, 60]) {
-    const t = (a * Math.PI) / 180, x = cx + Math.sin(t) * r, y = cy - Math.cos(t) * r;
+    const t = (a * Math.PI) / 180, x = cx - Math.sin(t) * r, y = cy - Math.cos(t) * r;
     const on = ang && Number.isFinite(ang.v) && Math.round(ang.v) === a;
     svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" class="${on ? (ang.result === "fail" ? "bon bad" : "bon") : "boff"}"/>`;
-    svg += `<text x="${cx + Math.sin(t) * (r + 14)}" y="${cy - Math.cos(t) * (r + 14) + 4}" text-anchor="middle">${a > 0 ? "+" : ""}${a}°</text>`;
+    svg += `<text x="${cx - Math.sin(t) * (r + 14)}" y="${cy - Math.cos(t) * (r + 14) + 4}" text-anchor="middle">${a > 0 ? "+" : ""}${a}°</text>`;
   }
   svg += `<rect x="${cx - 60}" y="${cy}" width="120" height="14" rx="3" class="box"/>`;
   svg += `<circle cx="${cx - 21}" cy="${cy + 7}" r="5" class="mic"/><circle cx="${cx + 21}" cy="${cy + 7}" r="5" class="mic"/>`;
-  svg += `<text x="${cx - 21}" y="${cy - 8}" text-anchor="middle" class="lab">A</text><text x="${cx + 21}" y="${cy - 8}" text-anchor="middle" class="lab">B</text>`;
+  svg += `<text x="${cx - 21}" y="${cy - 8}" text-anchor="middle" class="lab">B</text><text x="${cx + 21}" y="${cy - 8}" text-anchor="middle" class="lab">A</text>`;
   svg += `<text x="${W - 6}" y="${cy + 12}" text-anchor="end" class="lab">speaker side →</text>`;
   svg += `</svg>`;
-  // Mic A drawn on the left is a guess until this test says otherwise.
   let side = "";
   if (ang && Number.isFinite(ang.v)) {
-    if (ang.v === 60) side = "The beam turned toward mic B, so mic B is on the speaker's side of the box.";
-    else if (ang.v === -60) side = "The beam turned toward mic A, so mic A is on the speaker's side of the box (the drawing has A and B swapped).";
+    if (ang.v === 60) side = "The beam turned toward mic B, but mic A should be on the speaker side: are the mic cables swapped on this unit?";
+    else if (ang.v === -60) side = "The beam turned toward mic A, on the speaker side, as it should.";
     else side = "The beam didn't turn to the speaker.";
   }
   const rest = s.checks.filter((c) => c !== ang);
@@ -487,7 +488,7 @@ function demoLines() {
   L.push("ST|beam|check|pass|-31.40|-65.00||dBFS|mic A hears it|-31.4 dBFS (need > -65)");
   L.push("ST|beam|check|pass|-28.90|-65.00||dBFS|mic B hears it|-28.9 dBFS (need > -65)");
   L.push("ST|beam|check|pass|-2.50|-12.00|12.00|dB|mics A and B match|A is -2.5 dB from B (need within 12)");
-  L.push("ST|beam|check|pass|60.00|||deg|beam turns to the speaker side|beam +60 deg (speaker is on mic B's side), spread 3.4 dB");
+  L.push("ST|beam|check|pass|-60.00|-60.00|-60.00|deg|beam turns to the speaker side|beam -60 deg (speaker is on mic A's side), spread 5.1 dB");
   L.push("ST|beam|end|0|4");
   return L;
 }
