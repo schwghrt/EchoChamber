@@ -352,7 +352,7 @@ function drawRoster() {
     list
       .map((u) => {
         const r = u.rec;
-        const stale = Date.now() - u.at > 10000;
+        const stale = Date.now() - u.at > 45000; // STATUS comes every ~30 s (jittered); late at 45 s (Sam)
         return `<div class="unit"><span class="dot" style="${u.local ? "background:var(--teal)" : ""}${stale ? ";border-color:var(--clay)" : ""}"></span>
         <div><b>${esc((u.local ? localLabel : heard.get(r.id)?.hello?.label) || r.id || r.from)}</b> <small>${(u.local ? localLabel : heard.get(r.id)?.hello?.label) ? esc(r.id) + " · " : ""}${esc(DEV_NAME[r.dev] || r.dev || "")}${u.local ? " · on this cable" : ""}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
         <div class="r">${r.bat?.pct != null ? r.bat.pct + " %" : "—"} · ${esc(state(r))}<br>${u.dist != null ? u.dist + " m along the line" : "distance —"}</div></div>`;
