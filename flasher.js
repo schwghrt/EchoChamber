@@ -269,13 +269,32 @@ function showDevice() {
   const pend = info.state === "pending";
   $("devbox").innerHTML = `<div class="dev">${ICON[info.device] || ICON.EchoBridgeV2}<div><b>${esc(d.name)}</b>
     <div class="kv"><span>Firmware <b>${esc(built(info.date, info.time))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
+  drawUnitBar();
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // ---------------------------------------------------------------- step 1
+// Connection bar above the tabs (Sam, 2026-12-20): Connect / Disconnect
+// from any tab, and what's on the cable.
+function msg1(text, kind) {
+  msg($("s1msg"), text, kind);
+  msg($("u-msg"), kind === "ok" ? "" : text, kind);
+}
+function drawUnitBar() {
+  const on = !!(link?.alive && info);
+  const d = on ? DEVICES[info.device] || { name: info.device } : null;
+  $("unitbar").classList.toggle("on", on);
+  $("u-txt").innerHTML = on
+    ? `<b>${esc(d.name)}</b><small>Firmware ${esc(built(info.date, info.time))}${info.state === "pending" ? " (confirming)" : ""}</small>`
+    : `<b>No unit connected</b><small>Plug it in, turn it on, then press Connect.</small>`;
+  $("u-connect").hidden = on;
+  $("u-disconnect").hidden = !on;
+  $("u-disconnect").disabled = busy;
+}
+
 async function connect() {
   if (busy) return;
-  msg($("s1msg"), "");
+  msg1("");
   let port;
   try {
     port = await navigator.serial.requestPort({ filters: FILTERS });
@@ -283,41 +302,40 @@ async function connect() {
     return; // closed the picker
   }
   busy = true;
-  $("connect").disabled = true;
+  $("u-connect").disabled = true;
   try {
     if (link) await link.close();
     useLink(new Link(port));
-    msg($("s1msg"), "Talking to the unit…");
+    msg1("Talking to the unit…");
     await link.open();
     info = await askInfo(link);
     if (!info) {
       await link.close();
       link = null;
-      msg($("s1msg"), "No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
+      msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
       return;
     }
     if (!DEVICES[info.device]) {
-      msg($("s1msg"), `This unit reports "${info.device}", which this page doesn't know.`, "bad");
+      msg1(`This unit reports "${info.device}", which this page doesn't know.`, "bad");
       return;
     }
     await setClock(link);
     showDevice();
     if (info.next === "none") {
-      msg($("s1msg"), "This unit still has the old flash layout with only one firmware slot. Do one Recovery install (below); after that, updates work from here.", "note");
+      msg1("This unit still has the old flash layout with only one firmware slot. Do one Recovery install (below); after that, updates work from here.", "note");
       return;
     }
-    msg($("s1msg"), "Connected.", "ok");
-    $("connect").hidden = true;
-    $("disconnect").hidden = false;
+    msg1("Connected.", "ok");
     setStep(2, 1);
     buildChoices();
     connected = true;
     mon?.onConnected();
   } catch (e) {
-    msg($("s1msg"), "Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
+    msg1("Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
   } finally {
     busy = false;
-    $("connect").disabled = false;
+    $("u-connect").disabled = false;
+    drawUnitBar();
   }
 }
 
@@ -329,10 +347,9 @@ async function disconnect() {
   link = info = image = imageInfo = prompts = null;
   $("devbox").innerHTML = "";
   $("choices").innerHTML = "";
-  $("connect").hidden = false;
-  $("disconnect").hidden = true;
   $("install").disabled = true;
-  msg($("s1msg"), "");
+  msg1("");
+  drawUnitBar();
   msg($("s2msg"), "");
   setStep(1, 0);
 }
@@ -417,7 +434,7 @@ async function install() {
   busy = true;
   await mon?.stopForUpdate();
   $("install").disabled = true;
-  $("disconnect").disabled = true;
+  drawUnitBar();
   const prevSlot = info.slot, target = info.next;
   const t0 = performance.now();
   try {
@@ -463,7 +480,7 @@ async function install() {
   } finally {
     busy = false;
     $("install").disabled = !image;
-    $("disconnect").disabled = false;
+    drawUnitBar();
   }
 }
 
@@ -586,10 +603,14 @@ async function rinstall() {
 // ---------------------------------------------------------------- start
 if (!("serial" in navigator)) {
   $("nosupport").hidden = false;
-  for (const b of ["connect", "rconnect"]) $(b).disabled = true;
+  for (const b of ["u-connect", "rconnect"]) $(b).disabled = true;
 }
-$("connect").addEventListener("click", connect);
-$("disconnect").addEventListener("click", disconnect);
+$("u-connect").addEventListener("click", connect);
+// Through the monitor so a live view is stopped first.
+$("u-disconnect").addEventListener("click", async () => {
+  await mon?.disconnectAll();
+  if (link) await disconnect();  // e.g. a unit that still needs a recovery install
+});
 $("install").addEventListener("click", install);
 $("rconnect").addEventListener("click", rconnect);
 $("rinstall").addEventListener("click", rinstall);

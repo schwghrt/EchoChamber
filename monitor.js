@@ -480,7 +480,7 @@ async function connectAndStart(msgEl) {
     msg(msgEl, "");
     await api.connect();
     if (!api.current()) {
-      msg(msgEl, "Not connected. See the Update tab for what went wrong.", "bad");
+      msg(msgEl, "Not connected. The bar at the top says what went wrong.", "bad");
       return;
     }
   }
@@ -519,7 +519,7 @@ async function readLog() {
   const lmsg = $("l-msg");
   if (!api.current()) {
     await api.connect();
-    if (!api.current()) return msg(lmsg, "Not connected. See the Update tab for what went wrong.", "bad");
+    if (!api.current()) return msg(lmsg, "Not connected. The bar at the top says what went wrong.", "bad");
   }
   const { link, info } = api.current();
   $("l-read").disabled = true;
@@ -608,8 +608,6 @@ export function initMonitor(hooks) {
   $("l-read").addEventListener("click", readLog);
   $("l-save").addEventListener("click", saveLog);
   $("l-clear").addEventListener("click", clearLog);
-  $("m-connbtn").addEventListener("click", () => connectAndStart($("m-msg")));
-  $("n-connbtn").addEventListener("click", () => connectAndStart($("n-msg")));
   $("m-demo").addEventListener("click", startDemo);
   $("n-demo").addEventListener("click", startDemo);
   $("m-stop").addEventListener("click", stopAndDisconnect);
@@ -645,7 +643,7 @@ export function initMonitor(hooks) {
     selectTab(location.hash === "#network" ? "network" : "monitor");
     startDemo();
   }
-  return { onLine, onConnected, onDisconnected, stopForUpdate: stopLive };
+  return { onLine, onConnected, onDisconnected, stopForUpdate: stopLive, disconnectAll: stopAndDisconnect };
 }
 
 async function selectTab(t) {

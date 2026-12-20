@@ -72,6 +72,15 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
 /* Monitor */
+.unitbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:0 0 14px;background:rgba(20,24,27,.95)}
+.unitbar .dot{width:12px;height:12px;border-radius:50%;background:#5d6662;flex:none}
+.unitbar.on .dot{background:var(--teal);box-shadow:0 0 0 4px rgba(108,195,181,.18)}
+.unitbar .ut{flex:1 1 220px;min-width:0;font-size:15px}
+.unitbar .ut b{display:block}
+.unitbar .ut small{color:var(--mute);font-size:13px}
+.unitbar .msg{margin:0;flex-basis:100%}
+.unitbar .msg:empty{display:none}
+.unitbar button{padding:8px 16px;min-height:40px}
 .mbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 18px}
 .mbar .who{font:800 20px Archivo,sans-serif}
 .mbar .rename{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -290,6 +299,14 @@ svg.beamdial .mic{fill:var(--ink)}
 
   <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
 
+  <div class="panel unitbar" id="unitbar" aria-label="Unit connection">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="ut" id="u-txt"><b>No unit connected</b><small>Plug it in, turn it on, then press Connect.</small></span>
+    <button class="go" id="u-connect">Connect</button>
+    <button id="u-disconnect" hidden>Disconnect</button>
+    <div class="msg" id="u-msg" role="status"></div>
+  </div>
+
   <nav class="tabs" role="tablist" aria-label="Echo Chamber">
     <button role="tab" id="t-update" aria-controls="p-update" aria-selected="true">Update</button>
     <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
@@ -305,8 +322,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="num">1</div>
       <div>
         <h2>Connect</h2>
-        <p id="s1hint">Echo Phone: its USB-C port. Echo Bridge: the USB port that is not the cell phone port. Turn the unit on, then press Connect and pick it from the list.</p>
-        <div class="row"><button class="go" id="connect">Connect</button><button id="disconnect" hidden>Disconnect</button></div>
+        <p id="s1hint">Echo Phone: its USB-C port. Echo Bridge: the USB port that is not the cell phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list.</p>
         <div id="devbox"></div>
         <div class="msg" id="s1msg" role="status"></div>
       </div>
@@ -358,7 +374,8 @@ svg.beamdial .mic{fill:var(--ink)}
     <div class="panel connectbox" id="m-connect">
       <h2>Live monitor</h2>
       <p class="sub" style="margin:0 0 14px">Shows what the unit is doing right now: battery, the cave line, who is talking, audio levels, echo cancellers and everything plugged in. It doesn't change anything on the unit.</p>
-      <div class="row"><button class="go" id="m-connbtn">Connect</button><button id="m-demo">Show sample data</button></div>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: the live view starts by itself.</p>
+      <div class="row"><button id="m-demo">Show sample data</button></div>
       <div class="msg" id="m-msg" role="status"></div>
     </div>
     <div id="m-live" hidden>
@@ -389,7 +406,8 @@ svg.beamdial .mic{fill:var(--ink)}
     <div class="panel connectbox" id="n-connect">
       <h2>Network</h2>
       <p class="sub" style="margin:0 0 14px">Every unit on the cave line, and every message that crosses it. Each unit passes on the messages it hears, so plugging into any one of them shows the whole line. Until the cave network is built this shows only the unit on the cable.</p>
-      <div class="row"><button class="go" id="n-connbtn">Connect</button><button id="n-demo">Show sample data</button></div>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: the network view starts by itself.</p>
+      <div class="row"><button id="n-demo">Show sample data</button></div>
       <div class="msg" id="n-msg" role="status"></div>
     </div>
     <div id="n-live" hidden>

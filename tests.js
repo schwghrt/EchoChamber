@@ -301,7 +301,7 @@ async function start(what) {
   if (!api.current()) {
     msg(out, "");
     await api.connect();
-    if (!api.current()) return msg(out, "Not connected. See the Update tab for what went wrong.", "bad");
+    if (!api.current()) return msg(out, "Not connected. The bar at the top says what went wrong.", "bad");
   }
   const { link, info } = api.current();
   if (info.device === "EchoPhoneV2") return msg(out, "The Echo Phone doesn't have these tests yet; they're on the Echo Bridge only for now.", "note");
