@@ -67,6 +67,23 @@ summary{cursor:pointer;color:var(--mute);font-weight:600;padding:8px 0}
 select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
 pre#log{font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:#080a0b;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c2bd;margin:8px 0 0}
 footer{margin-top:36px;color:var(--mute);font-size:13px}
+/* Test report as a PDF (Sam, 2026-12-20): the results as they look here, on white paper. */
+#x-print{display:none}
+@media print{
+  :root{color-scheme:light;--rock:#fff;--rock2:#eef1f0;--rock3:#e3e8e6;--ink:#15191b;--mute:#566060;--line:#cfd6d3;--panel:#fff;--teal:#25806f;--tealink:#fff;--clay:#9a5b17;--red:#b83227}
+  html,body{background:#fff!important;color:var(--ink)}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #cave,header,h1,main>.sub,.tabs,#unitbar,#nosupport,[role=tabpanel]:not(#p-tests),#p-tests>.connectbox,#x-now,main>details,footer{display:none!important}
+  #p-tests,#x-results{display:block!important}
+  main{max-width:none;padding:0}
+  .panel{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+  #x-print{display:block;margin:0 0 14px;padding:0 0 10px;border-bottom:2px solid var(--teal)}
+  #x-print b{font:800 22px Archivo,sans-serif;display:block}
+  #x-print span{color:var(--mute);font-size:13px}
+  .verdict,.tiles>*,.xsuite,.xgrp,.xrow,table.mx{break-inside:avoid}
+  .xsuite{margin-top:12px}
+  @page{margin:12mm}
+}
 /* Tabs */
 .tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
@@ -450,10 +467,11 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="full"><div><b>Full test</b> <small>about 10 minutes, guided</small><p>Everything below in one go, in the order that needs the fewest cable changes. It tells you what to plug in or press, and asks when you need to look or listen.</p></div><button class="go" data-run="full">Start full test</button></div>
       <h4 class="parts">Or one part at a time</h4>
       <div class="suites" id="x-suites"></div>
-      <div class="tools" style="margin-top:14px"><button data-run="quick">Audio self-tests only (about 35 s)</button><button id="x-demo">Show a sample run</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save report</button></div>
+      <div class="tools" style="margin-top:14px"><button data-run="quick">Audio self-tests only (about 35 s)</button><button id="x-demo">Show a sample run</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save text</button><button class="go" id="x-pdf" disabled>Save as PDF</button></div>
       <div class="msg" id="x-msg" role="status"></div>
     </div>
     <div id="x-results" hidden>
+      <div id="x-print"><b>Echo Products · unit test report</b><span id="x-printline"></span></div>
       <div class="panel now" id="x-now" hidden aria-live="polite"></div>
       <div class="panel verdict" id="x-verdict" role="status"></div>
       <div class="tiles" id="x-tiles"></div>

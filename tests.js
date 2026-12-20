@@ -360,7 +360,7 @@ function setButtons() {
   const busy = !!run?.busy;
   for (const b of document.querySelectorAll("#p-tests [data-run]")) b.disabled = busy;
   $("x-demo").disabled = busy;
-  $("x-save").disabled = $("x-copy").disabled = busy || !run;
+  $("x-save").disabled = $("x-copy").disabled = $("x-pdf").disabled = busy || !run;
 }
 function msg(el, text, kind = "") {
   el.className = "msg " + kind;
@@ -706,6 +706,17 @@ function saveReport() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+// The results as a PDF: the browser's print dialog, "Save as PDF", with a
+// print style (index.html) that keeps only the results, on white.
+function savePdf() {
+  if (!run) return;
+  const when = run.ended || run.started;
+  $("x-printline").textContent = `${run.unit?.device || "unit"}${run.unit?.date ? ", firmware " + run.unit.date + " " + (run.unit.time || "") : ""} · tested ${when.toLocaleString()}${run.demo ? " · SAMPLE DATA" : ""}`;
+  const title = document.title;
+  document.title = `echo-test-${run.unit?.device || "unit"}-${stamp()}`;  // the PDF's file name
+  window.print();
+  setTimeout(() => (document.title = title), 1000);
+}
 async function copyReport() {
   if (!run) return;
   try {
@@ -831,6 +842,7 @@ export function initTests(hooks) {
   });
   $("x-demo").addEventListener("click", startDemo);
   $("x-save").addEventListener("click", saveReport);
+  $("x-pdf").addEventListener("click", savePdf);
   $("x-copy").addEventListener("click", copyReport);
   setButtons();
 }
