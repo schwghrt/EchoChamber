@@ -2,19 +2,7 @@
   "devices": {
     "EchoBridgeV2": {
       "name": "Echo Bridge V2",
-      "releases": [
-        {
-          "version": "2026-12-20 13:05",
-          "notes": "Monitor CPU card, Settings tab, squeal and same-room fixes",
-          "built": "Dec 20 2026 13:05:58",
-          "size": 861072,
-          "app": "firmware/EchoBridgeV2/20261220-130558/firmware.bin",
-          "bootloader": "firmware/EchoBridgeV2/20261220-130558/bootloader.bin",
-          "partitions": "firmware/EchoBridgeV2/20261220-130558/partitions.bin",
-          "prompts": "firmware/EchoBridgeV2/20261220-130558/prompts.bin",
-          "promptsCrc": "f673f5bf"
-        }
-      ]
+      "releases": []
     },
     "EchoPhoneV2": {
       "name": "Echo Phone V2",
