@@ -857,7 +857,6 @@ function demoLines() {
   L = G.echo;
   L.push("ST|echo|begin|Echo each canceller removes on this unit");
   L.push("ST|echo|check|pass|48.30|35.00||dB|cave line echo|echo comes back 26 dB down, canceller removes 22.3 dB: 48 dB below the send (need 35, first-run)");
-  L.push("ST|echo|check|skip|||||headset echo|no headset plugged in");
   L.push("ST|echo|check|pass|13.90|12.00||dB|speaker echo (speaker -> mic A)|echo 29 dB over the mic\'s hiss (-75 dBFS); canceller removes 13.9 dB (need 12, first-run)");
   L.push("ST|echo|end|0|2");
   G.echoHs = [
