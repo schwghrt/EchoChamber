@@ -89,7 +89,7 @@ function parseImage(u8) {
 const built = (date, time) => (date ? `${date}, ${time.slice(0, 5)}` : "unknown");
 // "2.0.0, built Dec 20 2026, 13:05" once the firmware carries a release
 // version (version.txt); older builds carried a git hash: date only.
-const fwName = (i) => (/^\d+\.\d+\.\d+$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
+const fwName = (i) => (/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(i.version || "") ? `${i.version}, built ` : "") + built(i.date, i.time);
 
 // ---------------------------------------------------------------- serial lines
 class Link {
@@ -247,6 +247,13 @@ async function loadManifest() {
   }
 }
 const releasesFor = (dev) => manifest?.devices?.[dev]?.releases || [];
+// Newest first. Latest = the newest normal release; a beta is offered
+// beside it only while it's newer than that (Sam, 2026-12-20).
+const latestFor = (dev) => releasesFor(dev).find((r) => !r.beta);
+const betaFor = (dev) => {
+  const rel = releasesFor(dev), i = rel.findIndex((r) => !r.beta);
+  return rel.slice(0, i < 0 ? rel.length : i).find((r) => r.beta);
+};
 async function fetchBin(path) {
   const r = await fetch(new URL(path, manifestUrl), { cache: "no-store" });
   if (!r.ok) throw new Error(`download failed (${r.status})`);
@@ -359,12 +366,13 @@ async function disconnect() {
 
 // ---------------------------------------------------------------- step 2
 function buildChoices() {
-  const rel = releasesFor(info.device);
-  const latest = rel[0];
+  const latest = latestFor(info.device), beta = betaFor(info.device);
   let h = "";
   if (latest)
     h += `<label class="opt"><input type="radio" name="src" value="latest" checked><span><b>Latest: ${esc(latest.version)}</b><small>${esc(latest.notes || "")}</small></span></label>`;
-  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "EchoPhoneV2" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
+  if (beta)
+    h += `<label class="opt"><input type="radio" name="src" value="beta" ${latest ? "" : "checked"}><span><b>Beta: ${esc(beta.version)}</b><small>For testing. ${esc(beta.notes || "")}</small></span></label>`;
+  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest || beta ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "EchoPhoneV2" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
   $("choices").innerHTML = h;
   for (const r of document.querySelectorAll("input[name=src]")) r.addEventListener("change", pick);
   $("file").addEventListener("change", pick);
@@ -377,8 +385,8 @@ async function pick() {
   const src = document.querySelector("input[name=src]:checked")?.value;
   let data;
   try {
-    if (src === "latest") {
-      const rel = releasesFor(info.device)[0];
+    if (src === "latest" || src === "beta") {
+      const rel = src === "beta" ? betaFor(info.device) : latestFor(info.device);
       if (rel.prompts && !+info.promptsmax)
         return msg($("s2msg"), "This release keeps the voice prompts in their own flash area, which this unit doesn't have yet (its flash layout is older). Use \"Recovery: full install\" below once; after that normal updates work.", "bad");
       msg($("s2msg"), "Downloading…");
@@ -565,7 +573,7 @@ async function rinstall() {
   if (!dev) return msg($("rmsg"), "Pick the device first.", "bad");
   if (rguess && dev !== rguess)
     return msg($("rmsg"), `This unit looks like an ${DEVICES[rguess].name} (USB chip and flash size), not an ${DEVICES[dev].name}. Pick ${DEVICES[rguess].name}.`, "bad");
-  const rel = releasesFor(dev)[0];
+  const rel = latestFor(dev) || releasesFor(dev)[0];
   if (!rel?.bootloader || !rel?.partitions) return msg($("rmsg"), `No recovery files for the ${DEVICES[dev].name} on this site yet.`, "bad");
   busy = true;
   $("rinstall").disabled = true;
