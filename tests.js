@@ -60,7 +60,8 @@ const GROUPS = {
   beam: ["Two-mic beam (made-up talker)", "A talker at −50°, 0° and +60°: the beam must pick the nearest of its five, and match mic B to A."],
   squeal: ["Squeal suppressor", "Ignores hiss; catches a 2 kHz squeal fast and notches it."],
   limiter: ["Output limiter", "Never past its ceiling; lets go afterwards."],
-  leveller: ["Leveller (ALC)", "Brings quiet speech to −20 dBFS, ignores a click, turns loud speech down."],
+  leveller: ["Leveller (ALC)", "Brings quiet speech to −20 dBFS, ignores a click, turns loud speech down, leaves line hiss alone."],
+  "cave gate": ["Cave line gate", "Keeps an idle line's hiss off the speaker and headset; opens on speech, even quiet speech."],
   "voice band filter": ["Voice band filter", "The 300–3400 Hz send filter on the cave line and radio."],
   modem: ["Line modem", "A data frame through 30 dB of line loss and noise."],
   "audio task load": ["Live load", "The real audio task, right now, whatever the unit is doing."],
@@ -897,6 +898,11 @@ ST|dsp|check|pass|0.00|-0.09||dB|limiter: lets go after|quiet signal at +0.00 dB
 ST|dsp|check|pass|-20.00|-22.00|-18.00|dBFS|leveller: brings speech up|-40 dBFS speech out at -20.0 dBFS after 3 s (want -20 +-2), gaps moved it 0.00 dB
 ST|dsp|check|pass|0.00||1.00|dB|leveller: ignores a click|a 20 ms click moved it 0.0 dB (want < 1)
 ST|dsp|check|pass|-15.13||-14.50|dBFS|leveller: turns loud speech down|-3 dBFS in, -15.1 dBFS out after 120 ms (want < -14.5: its -12 dB floor)
+ST|dsp|check|pass|0.00||1.00|dB|leveller: leaves line hiss alone|10 s of -46 dBFS open-line hiss turned it up 0.0 dB (want < 1)
+ST|dsp|check|pass|0.00||0.00|ms|cave gate: shut on line hiss|open 0 ms of 10 s idle open line (want 0)
+ST|dsp|check|pass|20.00||30.00|ms|cave gate: opens on speech|-30 dBFS words over the hiss: open after 20 ms, shut 0 times between words (want <= 30 ms, 0)
+ST|dsp|check|pass|450.00|300.00|600.00|ms|cave gate: shuts after talk|line hiss gone 450 ms after the last word (want 300-600: 400 ms hang + fade)
+ST|dsp|check|pass|20.00||30.00|ms|cave gate: opens on quiet speech|-42 dBFS words on a -60 dBFS line: open after 20 ms, shut 0 times (want <= 30 ms, 0)
 ST|dsp|check|pass|-19.16||-15.00|dB|voice band filter: 100 Hz|-19.2 dB (want below -15)
 ST|dsp|check|pass|-0.05|-1.00|0.50|dB|voice band filter: 1000 Hz|-0.1 dB (want -1.0 to +0.5)
 ST|dsp|check|pass|-1.81|-4.00|0.50|dB|voice band filter: 3000 Hz|-1.8 dB (want -4.0 to +0.5)
@@ -922,5 +928,5 @@ ST|dsp|prof|block|mix/rest|187
 ST|dsp|prof|block|resample out+modem tx|649
 ST|dsp|prof|mix|squeal suppressors|304
 ST|dsp|prof|mix|out filters+limiters|425
-ST|dsp|end|0|37
+ST|dsp|end|0|42
 `;
