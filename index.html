@@ -309,6 +309,9 @@ svg.beamdial .box{fill:var(--rock3);stroke:var(--line)}
 svg.beamdial .mic{fill:var(--ink)}
 @media(max-width:520px){.step{grid-template-columns:1fr;padding:18px}.num{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.bar i,.tb i,.cd i{transition:none}.verdict.running .vi,.spin{animation:none}}
+.setting{padding:14px;border-radius:10px;background:var(--rock2);border:1px solid var(--line)}.setting h3{margin:0 0 6px}.setting .sub{margin:0 0 12px}
+.sw{display:flex;gap:10px;align-items:center;font-size:16px;margin:6px 0 12px}.sw input{width:20px;height:20px;accent-color:var(--teal)}
+.range{display:grid;grid-template-columns:auto minmax(0,1fr) 64px;gap:12px;align-items:center}.range input{width:100%;accent-color:var(--teal)}.range output{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -338,6 +341,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
+    <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
   </nav>
 
   <div role="tabpanel" id="p-update" aria-labelledby="t-update">
@@ -463,6 +467,24 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="msg" id="l-msg" role="status"></div>
       <div id="l-prog" hidden><div class="bar" aria-hidden="true"><i id="l-bar"></i></div><div class="prog"><span id="l-progtxt"></span><span></span></div></div>
       <div style="overflow-x:auto;margin-top:10px"><table class="nums logt" id="l-table"></table></div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-settings" aria-labelledby="t-settings" hidden>
+    <div class="panel connectbox">
+      <h2>Settings</h2>
+      <p class="sub" style="margin:0 0 14px">Saved on the unit itself: they stay through restarts, power-offs and updates. Each change is saved as soon as you make it.</p>
+      <div class="msg" id="s-msg" role="status"></div>
+      <div id="s-form" hidden>
+        <section class="setting">
+          <h3>Headset sidetone</h3>
+          <p class="sub">While you hold talk on the headset, you hear your own voice in the earpiece, so you know the mic is working and don't shout. If a headset squeals, the unit turns it down by itself until the headset is unplugged.</p>
+          <label class="sw"><input type="checkbox" id="s-st-on"> Sidetone on</label>
+          <div class="range"><label for="s-st-db">Level</label><input type="range" id="s-st-db" min="-30" max="12" step="1"><output id="s-st-dbv" for="s-st-db"></output></div>
+          <p class="small">Starts at −6 dB. Lower it if your own voice is too loud or a headset squeals.</p>
+        </section>
+        <div class="tools" style="margin-top:14px"><button id="s-reset">Back to the defaults</button></div>
+      </div>
     </div>
   </div>
 

@@ -36,7 +36,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "network", "log", "tests"];
+const TABS = ["update", "monitor", "network", "log", "tests", "settings"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
@@ -650,6 +650,38 @@ async function clearLog() {
   }
 }
 
+// Settings tab (Sam, 2026-12-20): values the user picks, saved on the unit
+// (console `user`, reply "USER sidetone=on sidetonedb=-6.0").
+const USER_RE = /^\s*USER (.*)$|unknown command/;
+function showUser(line) {
+  const kv = Object.fromEntries(line.trim().split(/\s+/).map((p) => p.split("=")));
+  $("s-st-on").checked = kv.sidetone === "on";
+  $("s-st-db").value = Math.round(parseFloat(kv.sidetonedb));
+  $("s-st-db").disabled = kv.sidetone !== "on";
+  $("s-st-dbv").textContent = `${Math.round(parseFloat(kv.sidetonedb))} dB`;
+  $("s-form").hidden = false;
+}
+async function userCmd(cmd, note) {
+  const cur = api.current();
+  if (!cur) {
+    $("s-form").hidden = true;
+    return msg($("s-msg"), "Connect a unit to see and change its settings.", "note");
+  }
+  try {
+    await cur.link.send(`user${cmd ? " " + cmd : ""}\r`);
+    const r = await cur.link.waitFor(USER_RE, 3000);
+    if (!r[1]) {
+      $("s-form").hidden = true;
+      return msg($("s-msg"), "This unit's firmware doesn't have saved settings yet. Update it on the Update tab first.", "note");
+    }
+    showUser(r[1]);
+    msg($("s-msg"), note || "", note ? "ok" : "");
+  } catch {
+    msg($("s-msg"), "The unit didn't answer. Try again.", "bad");
+  }
+}
+const loadSettings = () => userCmd("", "");
+
 // Called by flasher.js.
 export function initMonitor(hooks) {
   api = hooks;
@@ -673,6 +705,10 @@ export function initMonitor(hooks) {
     form.querySelector(".cancel").addEventListener("click", () => (form.hidden = true));
     form.addEventListener("submit", (e) => (e.preventDefault(), saveLabel(form, input.value)));
   }
+  $("s-st-on").addEventListener("change", (e) => userCmd(`sidetone ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
+  $("s-st-db").addEventListener("input", (e) => ($("s-st-dbv").textContent = `${e.target.value} dB`));
+  $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
+  $("s-reset").addEventListener("click", () => userCmd("reset", "Back to the defaults."));
   $("m-filter").addEventListener("input", drawEvents);
   $("m-clear").addEventListener("click", () => ((events.length = 0), drawEvents()));
   $("m-save").addEventListener("click", () => save(`echo-events-${rec?.id || "unit"}-${stamp()}.txt`, events.map((e) => `${e.at.toISOString()}  ${e.line}`).join("\n") + "\n"));
@@ -705,12 +741,15 @@ async function selectTab(t) {
   }
   if (!wanted()) await stopLive();
   else if (!mode && api.current()) await startLive();
+  if (t === "settings") loadSettings();
 }
 function onConnected() {
   if (wanted() && !mode) startLive();
+  if (tab === "settings") loadSettings();
 }
 function onDisconnected() {
   clearInterval(keepTimer);
+  if (tab === "settings") loadSettings();
   if (mode === "live") {
     mode = null;
     showLive(false);
