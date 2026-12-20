@@ -37,6 +37,24 @@ layout, or a unit whose firmware can't answer. It guesses the device from the
 USB chip and flash size (Bridge: CP2102N, 4 MB; Phone: ESP32-S3 USB, 16 MB).
 Echo Phone: hold Talk while plugging in. Recovery erases saved settings.
 
+## Self-test
+
+The Self-test tab tests the whole unit (Echo Bridge; the Echo Phone has no
+tests yet). **Full test** walks through everything in the order that needs
+the fewest cable changes: the automatic factory checks, the audio
+self-tests with the headset out, the hands-on factory steps up to the
+earpiece, the echo test again with the headset in, then the rest of the
+hands-on steps. Each part can also run on its own.
+
+- Self-tests: `selftest audio|dsp|echo|beam ui`; `ui` adds one `ST|...` line
+  per check (format in `src/audio/dsp_selftest.h`).
+- Factory steps: `factory list ui` (one `FSTEP|...` line per step) and
+  `factory from <n> to <m>`; the page shows each `FACTORY >>` instruction
+  big, with Yes / No / Skip / Stop (sends `yes`, `no`, `skip`, `factory stop`).
+
+The last result of each part is kept in the browser, so the next run shows
+what moved. Page: `tests.js`.
+
 ## Live monitor, network view and Echo Bus
 
 The Monitor and Network tabs use the same USB connection. The page sends
@@ -113,7 +131,9 @@ of `manifest.json` (5 kept per device). Then copy it to the site and push:
 
     python tools/publish_flasher.py        (EchoChamber clone next to this repo, or give its folder)
 
-then commit and push the EchoChamber repo in GitHub Desktop.
+then commit and push the EchoChamber repo in GitHub Desktop. In this repo,
+commit only `web/flasher/manifest.json` (the release list); the binaries
+under `web/flasher/firmware/` are ignored here and live on the site.
 
 Voice prompts (2026-12-18) live in their own flash partition (0x2D0000, 1 MB),
 not in the app. A normal update sends them (`fwprompts`) only when the unit's
