@@ -161,7 +161,7 @@ function newPart(id, from, to) {
 function take(line) {
   if (!run) return;
   const t = line.trim();
-  if (!t || /BUS [0-9A-F]{18,}/i.test(t)) return;
+  if (!t || /BUS [0-9A-F]{18,}/i.test(t) || /^VOX [A-Za-z0-9+/=]{16,}/.test(t)) return;
   run.raw.push(t);
   const p = run.current && run.suites[run.current];
   if (!p) return;
