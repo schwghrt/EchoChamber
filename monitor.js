@@ -13,7 +13,6 @@
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
 import { initTests, testsOnLine } from "./tests.js";
-import { initTranscript, transcriptOnLine, stopTranscript } from "./transcript.js";
 import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, encodeFrame, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +36,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "network", "log", "tests", "settings", "transcript"];
+const TABS = ["update", "monitor", "network", "log", "tests", "settings"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
@@ -364,8 +363,6 @@ function drawRoster() {
 // ---------------------------------------------------------------- incoming lines
 function onLine(line) {
   testsOnLine(line);
-  transcriptOnLine(line);
-  if (/^VOX [A-Za-z0-9+/=]{16,}/.test(line)) return; // transcript audio, not an event
   if (!mode && !logReading) return;
   let m;
   if (logReading && (m = line.match(/LOG START (\d+)/))) {
@@ -689,7 +686,6 @@ const loadSettings = () => userCmd("", "");
 export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
-  initTranscript(hooks);
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
   $("l-save").addEventListener("click", saveLog);
@@ -733,8 +729,7 @@ export function initMonitor(hooks) {
     selectTab(location.hash === "#network" ? "network" : "monitor");
     startDemo();
   }
-  const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
-  return { onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
+  return { onLine, onConnected, onDisconnected, stopForUpdate: stopLive, disconnectAll: stopAndDisconnect };
 }
 
 async function selectTab(t) {
@@ -754,7 +749,6 @@ function onConnected() {
 }
 function onDisconnected() {
   clearInterval(keepTimer);
-  stopTranscript(true);
   if (tab === "settings") loadSettings();
   if (mode === "live") {
     mode = null;

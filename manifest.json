@@ -2,7 +2,20 @@
   "devices": {
     "EchoBridgeV2": {
       "name": "Echo Bridge V2",
-      "releases": []
+      "releases": [
+        {
+          "version": "2.0.0-alpha.1",
+          "beta": true,
+          "notes": "First Alpha",
+          "built": "Dec 21 2026 22:16:33",
+          "size": 818672,
+          "app": "firmware/EchoBridgeV2/20261221-221633/firmware.bin",
+          "bootloader": "firmware/EchoBridgeV2/20261221-221633/bootloader.bin",
+          "partitions": "firmware/EchoBridgeV2/20261221-221633/partitions.bin",
+          "prompts": "firmware/EchoBridgeV2/20261221-221633/prompts.bin",
+          "promptsCrc": "f673f5bf"
+        }
+      ]
     },
     "EchoPhoneV2": {
       "name": "Echo Phone V2",
