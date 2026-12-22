@@ -6,6 +6,9 @@
 <title>Echo Chamber</title>
 <meta name="description" content="Echo Chamber: update the firmware on an Echo Bridge or Echo Phone over USB, and watch what a unit is doing live, from Chrome or Edge.">
 <link rel="icon" href="assets/icon.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="theme-color" content="#0c0e10">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
@@ -67,6 +70,8 @@ summary{cursor:pointer;color:var(--mute);font-weight:600;padding:8px 0}
 select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
 pre#log{font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:#080a0b;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c2bd;margin:8px 0 0}
 footer{margin-top:36px;color:var(--mute);font-size:13px}
+#offline{margin-top:8px}
+#offline button{margin-left:10px;font:inherit;font-size:12px;color:var(--ink);background:var(--rock3);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
 /* Test report as a PDF (Sam, 2026-12-20): the results as they look here, on white paper. */
 #x-print{display:none}
 @media print{
@@ -312,6 +317,16 @@ svg.beamdial .mic{fill:var(--ink)}
 .setting{padding:14px;border-radius:10px;background:var(--rock2);border:1px solid var(--line)}.setting h3{margin:0 0 6px}.setting .sub{margin:0 0 12px}
 .sw{display:flex;gap:10px;align-items:center;font-size:16px;margin:6px 0 12px}.sw input{width:20px;height:20px;accent-color:var(--teal)}
 .range{display:grid;grid-template-columns:auto minmax(0,1fr) 64px;gap:12px;align-items:center}.range input{width:100%;accent-color:var(--teal)}.range output{text-align:right;font-variant-numeric:tabular-nums}
+/* Transcript tab */
+.vopts{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+.vopts span label{margin-left:10px;white-space:nowrap}.vopts select{font:15px Inter,sans-serif;background:var(--rock3);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-left:6px}
+.vlines{margin-top:14px;max-height:60vh;overflow-y:auto}
+.vline{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.vline:last-child{border-bottom:0}
+.vt{font:13px ui-monospace,monospace;color:var(--mute)}.vs{font-size:13px;color:var(--teal);white-space:nowrap}
+.vp{min-height:32px;padding:4px 10px;font-size:13px}
+.dim{color:var(--mute)}.bad{color:var(--red)}
+@media (max-width:600px){.vline{grid-template-columns:auto minmax(0,1fr) auto}.vs{grid-column:2}.vx{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -342,6 +357,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
     <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
+    <button role="tab" id="t-transcript" aria-controls="p-transcript" aria-selected="false">Transcript</button>
   </nav>
 
   <div role="tabpanel" id="p-update" aria-labelledby="t-update">
@@ -488,6 +504,30 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
   </div>
 
+  <div role="tabpanel" id="p-transcript" aria-labelledby="t-transcript" hidden>
+    <div class="panel connectbox">
+      <h2>Transcript</h2>
+      <p class="sub" style="margin:0 0 14px">Writes down what's said through the Echo Bridge on the cable: the cave line, its own mic, the radio and a cell call. The speech-to-text runs in this browser; no audio leaves this computer. The first time, it downloads the speech model (once, then it's kept).</p>
+      <div class="vopts">
+        <span><b>Listen to</b>
+          <label><input type="checkbox" id="v-src0" checked> Cave line</label>
+          <label><input type="checkbox" id="v-src1" checked> Bridge mic</label>
+          <label><input type="checkbox" id="v-src2" checked> Radio</label>
+          <label><input type="checkbox" id="v-src3" checked> Cell call</label></span>
+        <label><b>Speech model</b> <select id="v-model">
+          <option value="Xenova/whisper-tiny.en">Fast (40 MB)</option>
+          <option value="Xenova/whisper-base.en" selected>Good (75 MB)</option>
+          <option value="Xenova/whisper-small.en">Best (250 MB, needs a graphics card)</option>
+        </select></label>
+      </div>
+      <div class="tools" style="margin-top:12px"><button class="go" id="v-start">Start</button><button id="v-stop" hidden>Stop</button><span style="flex:1"></span><button id="v-copy" disabled>Copy text</button><button id="v-save" disabled>Save text</button><button id="v-clear" disabled>Clear</button></div>
+      <div class="msg" id="v-msg" role="status"></div>
+      <p class="small" id="v-status"></p>
+      <p class="small"><span id="v-live" aria-live="off"></span> <span id="v-unit" class="dim"></span></p>
+    </div>
+    <div class="panel connectbox vlines" id="v-lines" aria-live="polite"></div>
+  </div>
+
   <div role="tabpanel" id="p-tests" aria-labelledby="t-tests" hidden>
     <div class="panel connectbox">
       <h2>Self-test</h2>
@@ -512,7 +552,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <pre id="log"></pre>
   </details>
 
-  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers. Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.</footer>
+  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers. Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.<div id="offline"><span id="offline-msg"></span><button id="install" hidden>Install as an app</button></div></footer>
 </main>
 
 <script>
@@ -614,6 +654,28 @@ svg.beamdial .mic{fill:var(--ink)}
   draw();
   const ro = new ResizeObserver(draw);
   ro.observe(document.documentElement);
+}
+</script>
+<script>
+// Offline (sw.js): keep the page and the newest firmware so Echo Chamber
+// opens with no internet, and offer to install it as an app.
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  const msg = document.getElementById("offline-msg");
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "ec-offline")
+      msg.textContent = (navigator.onLine ? "" : "Offline: using the saved copy. ") + (e.data.firmwareFiles
+        ? "Saved for offline use: this page and the newest firmware."
+        : "Saved for offline use: this page (firmware not saved yet).");
+  });
+  navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((r) => {
+    if (r.active) r.active.postMessage("ec-status");
+  }).catch(() => {});
+  if (!navigator.onLine) msg.textContent = "Offline: using the saved copy.";
+  let prompt = null;
+  const btn = document.getElementById("install");
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e; btn.hidden = false; });
+  btn.addEventListener("click", async () => { btn.hidden = true; if (prompt) { prompt.prompt(); prompt = null; } });
+  addEventListener("appinstalled", () => { btn.hidden = true; });
 }
 </script>
 <script type="module" src="flasher.js"></script>

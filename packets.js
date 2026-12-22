@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43 };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2", 3: "devkit" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -268,4 +268,37 @@ export function describeFrame(h) {
   }
   if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
   return `${p.length} bytes`;
+}
+
+// MSG_VOICE (speech-to-text audio, USB only, as "VOX <base64 frame>"):
+// 10-byte head, then IMA ADPCM codes, 2 a byte, first sample in the low
+// nibble. Each frame carries the coder state, so it decodes on its own.
+const ADPCM_STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+const ADPCM_IDX = [-1, -1, -1, -1, 2, 4, 6, 8];
+export function decodeVoice(p) {
+  if (p.length < 10) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  let pred = v.getInt16(6, true), idx = Math.min(88, p[8]);
+  const n = (p.length - 10) * 2, pcm = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const code = (p[10 + (i >> 1)] >> ((i & 1) * 4)) & 15;
+    const step = ADPCM_STEP[idx];
+    let dq = step >> 3;
+    if (code & 4) dq += step;
+    if (code & 2) dq += step >> 1;
+    if (code & 1) dq += step >> 2;
+    pred = Math.max(-32768, Math.min(32767, pred + (code & 8 ? -dq : dq)));
+    idx = Math.max(0, Math.min(88, idx + ADPCM_IDX[code & 7]));
+    pcm[i] = pred / 32768;
+  }
+  return { start: !!(p[0] & 1), end: !!(p[0] & 2), gap: !!(p[0] & 4), sources: p[1], index: v.getUint32(2, true), rate: p[9] === 1 ? 8000 : 8000, pcm };
+}
+export function fromBase64(b) {
+  try {
+    const s = atob(b), u8 = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+    return u8;
+  } catch {
+    return null;
+  }
 }

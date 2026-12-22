@@ -1,0 +1,14 @@
+{
+  "name": "Echo Chamber",
+  "short_name": "Echo Chamber",
+  "description": "Firmware updates, live view and tests for the Echo Bridge and Echo Phone, over USB. Works offline once opened.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0e10",
+  "theme_color": "#0c0e10",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
