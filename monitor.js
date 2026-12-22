@@ -551,7 +551,7 @@ const CODE_NAMES = {
   0x0001: "Start", 0x0002: "Log cleared",
   0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back", 0x0013: "No voice prompts", 0x0014: "Voice prompts written",
   0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB", 0x0103: "Battery cut (power lost)",
-  0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble", 0x0203: "Audio clock wrong",
+  0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble", 0x0203: "Audio clock wrong", 0x0204: "Codec clock changed",
   0x0300: "PTT stuck", 0x0301: "Radio send limit",
   0x0400: "Factory step", 0x0401: "Factory test passed", 0x0402: "Factory test FAILED", 0x0403: "Factory flash test",
 };
@@ -607,7 +607,7 @@ function details(e) {
     case 0x0101: return `${p[0]} %, ${(p[1] / 1000).toFixed(2)} V`;
     case 0x0200: return `codec ${String.fromCharCode(p[0])}, ${p[1] ? "fine after" : "still bad"}`;
     case 0x0201: return `codec ${String.fromCharCode(p[0])}`;
-    case 0x0202: return `${p[0]} blocks missed, ${p[1]} read errors, ${p[2]} late, ${p[3]} overloaded, worst load ${p[4]} %`;
+    case 0x0202: return `${p[0] < 0 ? `${-p[0]} extra blocks (window spanned a restart)` : `${p[0]} blocks missed`}, ${p[1]} read errors, ${p[2]} late, ${p[3]} overloaded, worst load ${p[4]} %`;
     case 0x0400: return `step ${p[0]} ${["passed", "FAILED", "skipped"][p[1]] || ""}` + (p.slice(2).some((x) => x) ? `, readings ${p.slice(2).map((x) => (x / 10).toFixed(1)).join(" / ")}` : "");
     case 0x0401: return `${p[0]} steps passed` + (p[1] ? `, ${p[1]} skipped` : "");
     case 0x0402: return `${p[0]} of ${p[2]} failed (steps ${[...Array(31).keys()].filter((n) => (p[3] >>> n) & 1).join(", ")})` + (p[1] ? `, ${p[1]} skipped` : "");
