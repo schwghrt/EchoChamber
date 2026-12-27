@@ -132,6 +132,29 @@ going on up to date, once a second (every 12 s asleep). The Bridge records them 
 The activities are `powerlog::Use`: add new ones at the end, there and in
 `packets.js`, and name them in `power.js`. `?demo#power` plays sample data.
 
+MSG 17 LINE (62 bytes) and MSG 18 LINE LOG (28, 28 or 23 bytes), Echo Bridge, USB
+only, for the Cave line tab (`cave.js`). LINE is the state now: phones, open or
+shorted, the step of a check or a ring, the next check and what it waits for, the last
+measurements and the data counters; on every change (at most 10 a second) and once a
+second. LINE LOG is one entry: a line check (routine ones that give about the same share
+a row), a ring with the time of each step, or a data message. The Bridge keeps the last
+24, 12 and 40 (`src/line/line_log.h`, tested by `tools/line_test`), and saves checks and
+rings to flash together with the sleep log. The page sends `mon line on` once, right
+after `mon on`. Watching never makes the Bridge check the line more often, because
+phones hear the ticks; only the "Check now" button does, with `cave check`. New reasons
+go at the end of the enums there, in `packets.js` and in `cave.js`. `?demo#line` plays
+sample data.
+
+MSG 19 JOBS (250 bytes, once a second) and MSG 20 JOB SLOW (33 bytes), Echo Bridge, USB
+only, for the Main loop tab (`mainloop.js`), after `mon jobs on`. JOBS has, for each of
+the main loop's 16 jobs, the time it used, the longest just now and since the start, and
+a code for what it's doing, and its part of the longest lap. JOB SLOW is one time a job took 30 ms or more; the Bridge
+keeps the last 20. Sleeping isn't counted. Times are by the clock, so they include the
+audio task cutting in. A new job goes where it runs in `loopwatch::Job`
+(`src/app/loop_watch.h`, tested by `tools/loop_test`), in `jobStates()` in
+`src/main.cpp`, in `packets.js` and in `mainloop.js`. `?demo#loop` plays sample data;
+its times are made up.
+
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has
 received and checked up the USB link unchanged. The other way, `BUS <hex>`

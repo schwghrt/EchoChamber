@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14, POWER_USE: 15, POWER_TREND: 16 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f, 15: 0x94, 16: 0x4b };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14, POWER_USE: 15, POWER_TREND: 16, LINE: 17, LINE_LOG: 18, JOBS: 19, JOB_SLOW: 20 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f, 15: 0x94, 16: 0x4b, 17: 0x87, 18: 0x36, 19: 0xc9, 20: 0x71 };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log", 15: "power use", 16: "power trend" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log", 15: "power use", 16: "power trend", 17: "line", 18: "line log", 19: "jobs", 20: "slow job" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -406,6 +406,112 @@ export function encodeSleepLog(e) {
   v.setUint32(61, e.utc || 0, true);
   return p;
 }
+
+// Payloads that are just a row of figures: [name, type]. "db" and "ms10" are in
+// steps of 0.1 (null = none), "t" is a uint16 with 0xFFFF = none, "s20" is text.
+const SIZE = { u8: 1, u16: 2, t: 2, i16: 2, db: 2, ms10: 2, u24: 3, u32: 4, s20: 20 };
+const sizeOf = (spec) => spec.reduce((a, [, t]) => a + SIZE[t], 0);
+function unpack(spec, p, at = 0) {
+  if (p.length < at + sizeOf(spec)) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength), r = {};
+  for (const [k, t] of spec) {
+    const x = t === "s20" ? text20(p, at) : t === "u8" ? p[at] : t === "u32" ? v.getUint32(at, true) : t === "u24" ? v.getUint32(at - 1, true) >>> 8 : t === "i16" || t === "db" ? v.getInt16(at, true) : v.getUint16(at, true);
+    r[k] = t === "db" ? (x === -32768 ? null : x / 10) : t === "ms10" ? (x === 0xffff ? null : x / 10) : t === "t" ? (x === 0xffff ? null : x) : x;
+    at += SIZE[t];
+  }
+  return r;
+}
+function pack(spec, r) {
+  const p = new Uint8Array(sizeOf(spec));
+  let at = 0;
+  for (const [k, t] of spec) {
+    const x = r[k];
+    if (t === "s20") [...(x || "")].slice(0, 19).forEach((c, i) => (p[at + i] = c.charCodeAt(0)));
+    else {
+      let n = t === "db" ? (x == null ? 0x8000 : Math.round(x * 10)) : t === "ms10" ? (x == null ? 0xffff : Math.round(x * 10)) : t === "t" ? x ?? 0xffff : Math.round(x || 0);
+      for (let i = 0; i < SIZE[t]; i++, n = Math.floor(n / 256)) p[at + i] = n & 255;
+    }
+    at += SIZE[t];
+  }
+  return p;
+}
+const join = (...parts) => Uint8Array.from(parts.flatMap((x) => [...x]));
+
+// MSG_LINE and MSG_LINE_LOG (USB only, Echo Bridge, `mon line on`): the cave line.
+// Layout: src/telemetry/packet.h. The lists are in the order of the enums in
+// src/line/line_log.h; a newer unit may add some at the end.
+const LINE = [
+  ["nowMs", "u32"], ["line", "u8"], ["step", "u8"], ["nextWhy", "u8"], ["wait", "u8"], ["nextMs", "u32"], ["sinceMs", "u32"],
+  ["threshold", "db"], ["shortBelow", "db"], ["echo", "db"], ["low", "db"], ["delayMs", "ms10"], ["removed", "db"], ["seesEcho", "db"],
+  ["ring", "u8"], ["ringIn", "u8"], ["data", "u8"], ["band", "db"],
+  ["sent", "u32"], ["cameBack", "u32"], ["heard", "u32"], ["broken", "u32"], ["starts", "u32"], ["statusS", "u16"], ["batteryS", "u16"], ["helloS", "u16"], ["how", "u8"],
+];
+const LINE_STATES = ["unknown", "phones", "open", "shorted"];
+const LINE_WHY = ["boot", "ringOut", "noAnswer", "disagree", "retry", "again", "routine", "asked", "ring", "voice"];
+const LINE_RESULTS = ["unknown", "phones", "open", "shorted", "noEcho", "disturbed"];
+const RING_ENDS = ["goingOn", "letGo", "timeUp", "cancelled", "quiet", "answered", "rangOut", "neverCame", "restart"];
+const LINE_LOG = [
+  [["ms", "u32"], ["times", "u16"], ["why", "u8"], ["result", "u8"], ["echo", "db"], ["lo", "db"], ["hi", "db"], ["low", "db"], ["delayMs", "ms10"]],
+  [["flags", "u8"], ["end", "u8"], ["t0", "t"], ["t1", "t"], ["t2", "t"], ["t3", "t"], ["t4", "t"], ["t5", "t"], ["pulses", "u16"], ["hz10", "u16"]],
+  [["way", "u8"], ["msg", "u8"], ["dev", "u8"], ["src", "u16"], ["seq", "u8"], ["len", "u8"], ["arg", "u16"], ["level", "db"], ["margin", "db"]],
+];
+const LINE_KINDS = ["check", "ring", "data"], WAYS = ["sent", "received", "broken"];
+const LOG_HEAD = [["kind", "u8"], ["n", "u32"], ["at", "u32"], ["old", "u8"]];
+const bitsOf = (names, x) => Object.fromEntries(names.map((k, i) => [k, !!((x >> i) & 1)]));
+const maskOf = (names, o = {}) => names.reduce((a, k, i) => (o[k] ? a | (1 << i) : a), 0);
+const WAIT_BITS = ["asleep", "inUse", "justSent"], RINGIN_BITS = ["heard", "expected", "sound", "latch"], DATA_BITS = ["sending", "auto", "busy", "muted", "lineOn"];
+export function decodeLine(p) {
+  const r = unpack(LINE, p);
+  return r && {
+    ...r, line: LINE_STATES[r.line] || "unknown", nextWhy: LINE_WHY[r.nextWhy] || "", sinceMs: r.sinceMs === NEVER ? null : r.sinceMs,
+    wait: bitsOf(WAIT_BITS, r.wait), ringIn: bitsOf(RINGIN_BITS, r.ringIn), data: bitsOf(DATA_BITS, r.data),
+  };
+}
+export const encodeLine = (r) => pack(LINE, {
+  ...r, line: LINE_STATES.indexOf(r.line), nextWhy: LINE_WHY.indexOf(r.nextWhy), sinceMs: r.sinceMs ?? NEVER,
+  wait: maskOf(WAIT_BITS, r.wait), ringIn: maskOf(RINGIN_BITS, r.ringIn), data: maskOf(DATA_BITS, r.data),
+});
+export function decodeLineLog(p) {
+  const h = unpack(LOG_HEAD, p), spec = h && LINE_LOG[h.kind], r = spec && unpack(spec, p, sizeOf(LOG_HEAD));
+  if (!r) return null;
+  const e = { ...h, ...r, kind: LINE_KINDS[h.kind], old: !!h.old };
+  if (e.kind === "check") return { ...e, why: LINE_WHY[r.why] || "", result: LINE_RESULTS[r.result] || "unknown" };
+  if (e.kind === "ring") return { ...e, in: !!(r.flags & 1), test: !!(r.flags & 2), end: RING_ENDS[r.end] || "quiet", t: [r.t0, r.t1, r.t2, r.t3, r.t4, r.t5], hz: r.hz10 / 10 };
+  return { ...e, way: WAYS[r.way] || "broken", id: `${DEV_PREFIX[r.dev] || "??"}-${r.src.toString(16).toUpperCase().padStart(4, "0")}`, type: MSG_NAME[r.msg] || `msg${r.msg}` };
+}
+export function encodeLineLog(e) {
+  const k = LINE_KINDS.indexOf(e.kind), r = { ...e };
+  if (k === 0) (r.why = LINE_WHY.indexOf(e.why)), (r.result = LINE_RESULTS.indexOf(e.result));
+  if (k === 1) (r.flags = (e.in ? 1 : 0) | (e.test ? 2 : 0)), (r.end = RING_ENDS.indexOf(e.end)), (r.hz10 = (e.hz || 0) * 10), e.t.forEach((x, i) => (r["t" + i] = x));
+  if (k === 2) r.way = WAYS.indexOf(e.way);
+  return join(pack(LOG_HEAD, { kind: k, n: e.n, at: e.at, old: e.old ? 1 : 0 }), pack(LINE_LOG[k], r));
+}
+
+// MSG_JOBS and MSG_JOB_SLOW (USB only, Echo Bridge, `mon jobs on`): the main loop's
+// jobs, in the order of loopwatch::Job (src/app/loop_watch.h).
+export const JOBS = ["buttons", "ring", "app", "factory", "update", "monitor", "lineData", "sidetone", "log", "battery", "powerButton", "leds", "call", "probes", "console", "speech"];
+const JOBS_HEAD = [["nowMs", "u32"], ["windowMs", "u16"], ["laps", "u16"], ["longestLap", "u32"], ["sleptMs", "u16"], ["worstLap", "u32"], ["worstLapAt", "u32"], ["slow", "u16"], ["slowMs", "u8"], ["n", "u8"]];
+const JOB = [["us", "u16"], ["longest", "u16"], ["worst", "u24"], ["doing", "u8"], ["arg", "i16"], ["lastS", "t"]];
+const JOB_SLOW = [["n", "u32"], ["atMs", "u32"], ["us", "u32"], ["job", "u8"], ["note", "s20"]];
+export function decodeJobs(p) {
+  const r = unpack(JOBS_HEAD, p);
+  if (!r) return null;
+  r.jobs = Array.from({ length: r.n }, (_, i) => {
+    const j = unpack(JOB, p, sizeOf(JOBS_HEAD) + i * sizeOf(JOB));
+    return j && { ...j, job: JOBS[i] || `job ${i + 1}`, us: j.us * 16, longest: j.longest * 16, doing: j.doing & 0x7f, over: !!(j.doing & 0x80) };
+  });
+  if (r.jobs.includes(null)) return null;
+  // Each job's part of the longest lap; older firmware doesn't send it.
+  const at = sizeOf(JOBS_HEAD) + r.n * sizeOf(JOB);
+  if (p.length >= at + 2 * r.n) r.jobs.forEach((j, i) => (j.inLongest = (p[at + 2 * i] | (p[at + 2 * i + 1] << 8)) * 16));
+  return r;
+}
+export const encodeJobs = (r) => join(pack(JOBS_HEAD, { ...r, n: r.jobs.length }), ...r.jobs.map((j) => pack(JOB, { ...j, us: j.us / 16, longest: j.longest / 16, doing: (j.doing || 0) | (j.over ? 0x80 : 0) })), ...r.jobs.map((j) => pack([["x", "u16"]], { x: (j.inLongest || 0) / 16 })));
+export function decodeJobSlow(p) {
+  const r = unpack(JOB_SLOW, p);
+  return r && { ...r, job: JOBS[r.job] || `job ${r.job + 1}` };
+}
+export const encodeJobSlow = (r) => pack(JOB_SLOW, { ...r, job: JOBS.indexOf(r.job) });
 
 export function describeFrame(h) {
   const p = h.payload;

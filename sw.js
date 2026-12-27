@@ -27,6 +27,8 @@ const SHELL = [
   "audio-sample.txt",
   "sleep.js",
   "power.js",
+  "cave.js",
+  "mainloop.js",
   "packets.js",
   "tests.js",
   "transcript.js",

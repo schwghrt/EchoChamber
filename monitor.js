@@ -17,7 +17,9 @@ import { initTranscript, transcriptOnLine, stopTranscript } from "./transcript.j
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, DEV, MSG } from "./packets.js";
+import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
+import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -40,7 +42,14 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "audio", "sleep", "power", "network", "log", "tests", "settings", "transcript"];
+const TABS = ["update", "monitor", "audio", "sleep", "power", "line", "loop", "network", "log", "tests", "settings", "transcript"];
+// The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
+const LIVE = { monitor: "m", network: "n", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
+const WIDE = ["audio", "sleep", "power", "line", "loop"];
+const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(Boolean);
+const staleMsgs = () => each("stale").filter((e) => e.id !== "a-stale"); // the Audio tab has its own
+// Where each tab says how starting it went.
+const startMsgs = () => Object.values(LIVE).map((p) => $(p + "-cmsg") || $(p + "-msg"));
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
@@ -224,10 +233,11 @@ function takePower(p) {
   if (was?.state === "asleep" && p.state !== "asleep") p.slept = now - was.since;
   power = p;
   lastAt = now;
-  $("m-stale").textContent = $("z-stale").textContent = $("w-stale").textContent = "";
+  staleMsgs().forEach((e) => (e.textContent = ""));
   drawPower();
   takeSleepPower(p);
   takePowerState(p);
+  takeCavePower(p);
 }
 function drawPower() {
   $("m-pstcard").hidden = !power;
@@ -431,7 +441,7 @@ function frame(f, hex) {
   }
   if (h.msg === MSG.CPU) {
     const c = decodeCpu(h.payload);
-    if (local && c) drawCpu(c);
+    if (local && c) drawCpu(c), takeJobsCpu(c);
     return busLine("mon", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
   if (h.msg === MSG.POWER) {
@@ -452,6 +462,13 @@ function frame(f, hex) {
   if (h.msg === MSG.POWER_TREND) {
     const r = decodePowerTrend(h.payload);
     if (local && r) takePowerTrend(r);
+    return;
+  }
+  // The cave line and the main loop, about once a second: not on the bus console.
+  const TAKE = { [MSG.LINE]: [decodeLine, takeLine], [MSG.LINE_LOG]: [decodeLineLog, takeLineLog], [MSG.JOBS]: [decodeJobs, takeJobs], [MSG.JOB_SLOW]: [decodeJobSlow, takeJobSlow] }[h.msg];
+  if (TAKE) {
+    const r = TAKE[0](h.payload);
+    if (local && r) TAKE[1](r);
     return;
   }
   if (h.msg === MSG.SLEEP_LOG) {
@@ -486,21 +503,13 @@ function take(r, local) {
 
 // ---------------------------------------------------------------- start / stop
 function showLive(on) {
-  $("m-connect").hidden = on;
-  $("m-live").hidden = !on;
-  $("n-connect").hidden = on;
-  $("a-connect").hidden = on;
-  $("a-live").hidden = !on;
-  $("z-connect").hidden = on;
-  $("z-live").hidden = !on;
-  $("w-connect").hidden = on;
-  $("w-live").hidden = !on;
-  $("n-live").hidden = !on;
-  $("m-sample").hidden = $("n-sample").hidden = $("a-sample").hidden = $("z-sample").hidden = $("w-sample").hidden = mode !== "demo";
+  each("connect").forEach((e) => (e.hidden = on));
+  each("live").forEach((e) => (e.hidden = !on));
+  each("sample").forEach((e) => (e.hidden = mode !== "demo"));
   // Sample data has no port to close: the button just ends it.
-  $("m-stop").textContent = $("n-stop").textContent = $("a-stop").textContent = $("z-stop").textContent = $("w-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
+  each("stop").forEach((e) => (e.textContent = mode === "demo" ? "Stop sample data" : "Disconnect"));
 }
-const wanted = () => ["monitor", "network", "audio", "sleep", "power"].includes(tab);
+const wanted = () => tab in LIVE;
 
 async function startLive() {
   const cur = api.current();
@@ -512,7 +521,9 @@ async function startLive() {
   drawPower();
   clearSleep();
   clearPower();
-  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg"), $("w-cmsg")]) msg(el, "Starting the live view…");
+  clearCave();
+  clearJobs();
+  for (const el of startMsgs()) msg(el, "Starting the live view…");
   try {
     await link.send("mon on\r");
     const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
@@ -520,14 +531,16 @@ async function startLive() {
     localLabel = r[2] || "";
   } catch {
     mode = null;
-    for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg"), $("w-cmsg")])
+    for (const el of startMsgs())
       msg(el, "This unit's firmware doesn't have the live view yet. Update it on the Update tab first, then come back.", "note");
     return;
   }
-  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg"), $("w-cmsg")]) msg(el, "");
+  for (const el of startMsgs()) msg(el, "");
   showLive(true);
   await sleepLive(link); // now, while it's awake: asking later could wake it
   await powerLive(link);
+  await caveLive(link);
+  await jobsLive(link);
   if (tab === "audio") loopLive(link, true);
   drawBus();
   clearInterval(keepTimer);
@@ -547,6 +560,8 @@ async function resume() {
     await link.waitFor(/MONITOR on/, 2500);
     await sleepLive(link);
     await powerLive(link);
+    await caveLive(link);
+    await jobsLive(link);
     if (tab !== "audio") return;
     loopGone();
     await loopLive(link, true, true);
@@ -811,21 +826,15 @@ export function initMonitor(hooks) {
   initLoop();
   initSleep(hooks);
   initPower(hooks);
+  initCave(hooks);
+  initJobs();
   initTranscript(hooks);
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
   $("l-save").addEventListener("click", saveLog);
   $("l-clear").addEventListener("click", clearLog);
-  $("m-demo").addEventListener("click", startDemo);
-  $("n-demo").addEventListener("click", startDemo);
-  $("a-demo").addEventListener("click", startDemo);
-  $("z-demo").addEventListener("click", startDemo);
-  $("z-stop").addEventListener("click", stopAndDisconnect);
-  $("w-demo").addEventListener("click", startDemo);
-  $("w-stop").addEventListener("click", stopAndDisconnect);
-  $("a-stop").addEventListener("click", stopAndDisconnect);
-  $("m-stop").addEventListener("click", stopAndDisconnect);
-  $("n-stop").addEventListener("click", stopAndDisconnect);
+  each("demo").forEach((e) => e.addEventListener("click", startDemo));
+  each("stop").forEach((e) => e.addEventListener("click", stopAndDisconnect));
   for (const p of ["m", "n"]) {
     const form = $(p + "-rn"), input = form.querySelector("input");
     $(p + "-rename").addEventListener("click", () => {
@@ -859,13 +868,13 @@ export function initMonitor(hooks) {
     // Asleep it reports every 3 s, and nothing for up to 5 s while getting ready.
     const late = power?.state === "asleep" || power?.state === "ready" ? 10000 : STALE_MS;
     if (mode === "live" && lastAt && Date.now() - lastAt > late)
-      $("m-stale").textContent = $("z-stale").textContent = $("w-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
+      staleMsgs().forEach((e) => (e.textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`));
     if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
     if (!$("p-network").hidden) drawRoster();
   }, 1000);
   requestAnimationFrame(animate);
   if (/[?&]demo\b/.test(location.search)) {
-    selectTab(["#network", "#audio", "#sleep", "#power"].includes(location.hash) ? location.hash.slice(1) : "monitor");
+    selectTab(location.hash.slice(1) in LIVE ? location.hash.slice(1) : "monitor");
     startDemo();
   } else if (TABS.includes(location.hash.slice(1))) selectTab(location.hash.slice(1)); // a link to a tab
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
@@ -879,13 +888,15 @@ async function selectTab(t) {
     $("t-" + x).setAttribute("aria-selected", String(x === t));
     $("p-" + x).hidden = x !== t;
   }
-  document.querySelector("main").classList.toggle("wide", t === "audio" || t === "sleep" || t === "power");
+  document.querySelector("main").classList.toggle("wide", WIDE.includes(t));
   if (!wanted()) await stopLive();
   else if (!mode && api.current()) await startLive();
   else if (mode === "live" && api.current()) loopLive(api.current().link, t === "audio");
   if (t === "settings") loadSettings();
   if (t === "sleep") drawSleep();
   if (t === "power") drawPowerTab();
+  if (t === "line") drawCave();
+  if (t === "loop") drawJobs();
 }
 function onConnected() {
   if (wanted() && !mode) startLive();
@@ -920,6 +931,8 @@ function startDemo() {
   showLive(true);
   clearSleep(true);
   clearPower(true);
+  clearCave(true);
+  clearJobs(true);
   startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
@@ -929,6 +942,8 @@ function startDemo() {
   ];
   const zz = sleepSample();
   const ww = powerSample((msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
+  const ff = (msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
+  const cc = caveSample(ff), jj = jobsSample(ff);
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
   demoTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000, cyc = s % 60;
@@ -955,6 +970,8 @@ function startDemo() {
     if (step % 4 === 0 || power?.state !== pow[0])
       onLine("BUS " + toHex(encodeFrame(MSG.POWER, encodePower({ state: pow[0], why: pow[1], nextS: pow[2], woke: s > 60 ? "button" : "", onBattery: true, standbyOn: true }), "EB-3F2A", "EchoBridgeV2", step)));
     if (step % 4 === 0) ww(phase);
+    cc(phase, s, step);
+    if (step % 4 === 0) jj(phase, s);
     if (step % 4 === 0 || phase !== zz.phase) zz.play(phase, cyc, s);
     if (phase === "asleep" && step % 12) return void step++; // it reports on each blink
     const talk = { ptt: phase === "ptt" ? 1 : 0, hs: 0, cave: phase === "cave" || (phase === "call" && cyc % 6 < 3) ? 1 : 0, radio: phase === "radio" ? 1 : 0, call: phase === "call" ? 1 : 0 };
@@ -1091,5 +1108,7 @@ function stopDemo() {
     mode = null;
     clearSleep();
     clearPower();
+    clearCave();
+    clearJobs();
   }
 }

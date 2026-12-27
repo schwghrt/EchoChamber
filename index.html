@@ -250,6 +250,49 @@ table.nums.wuse td:first-child,table.nums.wuse th:first-child{text-align:left}
 .wuse small{color:var(--mute);font-size:13px}
 .wshare{display:inline-block;width:70px;height:8px;border-radius:4px;background:var(--rock3);overflow:hidden;margin-right:10px;vertical-align:1px}.wshare i{display:block;height:100%;background:var(--teal)}
 .wnotes{margin:0;padding-left:20px;color:var(--mute);font-size:14.5px}.wnotes li{margin:4px 0}
+/* Cave line and Main loop tabs */
+#c-body>*,#j-body>*{margin-top:14px}
+#p-line .pst{margin:12px 0}
+@media(min-width:621px){#c-steps .pst{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cstate{margin:0;font-size:15px;color:var(--mute)}.cstate .chip,.cnext .chip{display:inline-block;padding:2px 9px;margin:0 4px 0 0;font-size:14px}
+#c-dsum{margin:14px 0 8px}
+#c-state .chip{font-size:17px;padding:5px 14px;margin-right:6px}
+.cnext{margin:0;font-size:15px;color:var(--mute)}.cnext b{color:var(--ink);font-weight:600;margin-right:6px}
+.cfigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px;margin-top:20px}
+.cfigs p{margin:6px 0 12px;color:var(--mute);font-size:14.5px}
+.cscale{position:relative;height:12px;border-radius:4px;background:var(--rock3)}
+.cscale i{position:absolute;inset:0 auto 0 0;background:#2f4a48;border-radius:4px 0 0 4px}
+.cscale u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink)}
+.cscale b{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--teal);border:2px solid var(--rock2);transition:left .3s}
+.cends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+.cchart{position:relative;touch-action:pan-y}
+.cchart svg{display:block;width:100%;height:auto;overflow:visible}
+.cchart svg:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
+.cchart text{font:13px Inter,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
+.ctip{position:absolute;top:0;pointer-events:none;background:var(--rock3);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13.5px;color:var(--mute);max-width:260px}
+.ctip b{display:block;font:600 16px Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.clist{list-style:none;margin:14px 0 0;padding:0;max-height:440px;overflow:auto}
+.clist li{display:grid;grid-template-columns:minmax(5em,max-content) minmax(0,1fr) auto;gap:4px 16px;padding:8px 4px 8px 0;border-top:1px solid var(--line);font-size:15px;align-items:start}
+.clist time{color:var(--mute);font-variant-numeric:tabular-nums}
+.clist small{display:block;color:var(--mute);font-size:13.5px;font-variant-numeric:tabular-nums}
+.clist li>div>span{color:var(--mute)}
+.clist .chip{margin:0;font-size:13.5px;padding:2px 9px;white-space:nowrap}
+.clist .cut{display:block;text-align:center;font-size:13.5px;color:var(--mute);background:var(--rock2)}
+.clist .empty{display:block;color:var(--mute)}
+.cparts{position:relative;height:12px;border-radius:3px;background:var(--rock3);overflow:hidden;margin:7px 0 5px}
+.cparts i{position:absolute;top:0;bottom:0;min-width:2px}
+.cpart{white-space:nowrap;margin-right:12px}.cpart i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.ctwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px;align-items:start}
+.jhead{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center;margin-bottom:10px}.jhead h3{margin:0}
+.jhead label{color:var(--mute);font-size:14px}.jhead select{font-size:14px;min-height:40px;padding:6px 10px;margin-left:6px}
+.jtab{min-width:940px}
+table.nums.jtab td,table.nums.jtab th{padding:9px 16px 9px 0;vertical-align:top;text-align:right;white-space:nowrap}
+table.nums.jtab :is(td,th):is(:nth-child(1),:nth-child(2),:nth-child(3)){text-align:left;white-space:normal}
+.jtab td:first-child{color:var(--mute)}.jtab td:nth-child(2){width:34%}.jtab td:nth-child(3){width:26%}
+.jtab b{font-weight:600}.jtab small{display:block;color:var(--mute);font-size:13.5px;line-height:1.45}.jtab code{font:12px/1.5 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute)}
+.jtab .chip{display:inline-block;white-space:nowrap;font-size:13.5px;padding:2px 9px}.jtab .chip+small{margin-top:4px}
+.jslow{color:var(--clay)}
+@media(max-width:560px){.clist li{grid-template-columns:minmax(0,1fr) auto}.clist li>div{grid-column:1/-1;grid-row:2}}
 .steps10{display:flex;gap:3px;margin:4px 0 10px}
 .steps10 i{flex:1;height:14px;border-radius:2px;background:var(--rock3)}
 .steps10 i.on{background:var(--teal)}
@@ -458,6 +501,8 @@ svg.beamdial .mic{fill:var(--ink)}
     <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
     <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
     <button role="tab" id="t-power" aria-controls="p-power" aria-selected="false">Power</button>
+    <button role="tab" id="t-line" aria-controls="p-line" aria-selected="false">Cave line</button>
+    <button role="tab" id="t-loop" aria-controls="p-loop" aria-selected="false">Main loop</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
@@ -664,6 +709,94 @@ svg.beamdial .mic{fill:var(--ink)}
           <li>"Full battery lasts" is for doing only that, all the time.</li>
         </ul>
       </section>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-line" aria-labelledby="t-line" hidden>
+    <div class="panel connectbox" id="c-connect">
+      <h2>Cave line</h2>
+      <p class="sub" style="margin:0 0 14px">Shows what the Bridge knows about its cave line: whether phones answer, what each line check measured over time, every step of ringing in and out, and the data messages between units. The Bridge keeps its last checks and rings itself, also through a restart.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
+      <div class="row"><button id="c-demo">Show sample data</button></div>
+      <div class="msg" id="c-cmsg" role="status"></div>
+    </div>
+    <div id="c-live" hidden>
+      <div class="panel mbar">
+        <span class="who">Cave line</span>
+        <span class="sample" id="c-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="c-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="c-save" class="small" title="Everything shown here, as a table">Save</button>
+        <button id="c-stop" class="small">Disconnect</button>
+      </div>
+      <div class="msg" id="c-msg" role="status"></div>
+      <div id="c-body" hidden>
+        <section class="panel card" aria-labelledby="h-cchk"><h3 id="h-cchk">Line check</h3>
+          <p class="cstate" id="c-state"></p>
+          <div id="c-steps"></div>
+          <p class="cnext" id="c-next"></p>
+          <div class="wbat"><button id="c-check">Check now</button><p>Sends one tick down the line. Phones on the line hear it, so the page never does this by itself. <span class="stale" id="c-cknote" role="status"></span></p></div>
+          <div class="cfigs">
+            <div><span class="big" id="c-echo"></span><p id="c-echon"></p><div id="c-echos"></div></div>
+            <div><span class="big" id="c-low"></span><p id="c-lown"></p><div id="c-lows"></div></div>
+          </div>
+          <p class="wfacts" id="c-can" style="margin:16px 0 0"></p>
+        </section>
+        <section class="panel card" aria-labelledby="h-chist"><h3 id="h-chist">Checks over time</h3>
+          <div id="c-chartbox"><p class="wfacts">How much of each tick came back. A wide bar is a row of routine checks that all gave about the same.</p><div id="c-chart" class="cchart"></div></div>
+          <ul class="clist" id="c-checks"></ul>
+        </section>
+        <div class="ctwo">
+          <section class="panel card" aria-labelledby="h-cring"><h3 id="h-cring">Ringing</h3>
+            <p class="cstate" id="c-rnow"></p>
+            <div id="c-rsteps"></div>
+            <p class="cnext"><b>Wake latch</b> <span id="c-latch"></span></p>
+            <ul class="clist" id="c-rings"></ul>
+          </section>
+          <section class="panel card" aria-labelledby="h-cdata"><h3 id="h-cdata">Data messages</h3>
+            <p class="cstate" id="c-dnow"></p>
+            <div class="zsum" id="c-dsum"></div>
+            <p class="cnext" id="c-due"></p>
+            <div class="wruns" id="c-way" role="group" aria-label="Which messages" style="margin:12px 0 4px"><button data-way="all" aria-pressed="true">All</button><button data-way="received" aria-pressed="false">Received</button><button data-way="sent" aria-pressed="false">Sent</button></div>
+            <ul class="clist" id="c-rows"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-loop" aria-labelledby="t-loop" hidden>
+    <div class="panel connectbox" id="j-connect">
+      <h2>Main loop</h2>
+      <p class="sub" style="margin:0 0 14px">The Bridge does 16 jobs in turn, over and over, hundreds of times a second. This shows what each one is doing and how long it takes. If one takes long, all the others wait, so buttons and lights feel late.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
+      <div class="row"><button id="j-demo">Show sample data</button></div>
+      <div class="msg" id="j-cmsg" role="status"></div>
+    </div>
+    <div id="j-live" hidden>
+      <div class="panel mbar">
+        <span class="who">Main loop</span>
+        <span class="sample" id="j-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="j-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="j-save" class="small" title="Everything shown here, as a table">Save</button>
+        <button id="j-stop" class="small">Disconnect</button>
+      </div>
+      <div class="msg" id="j-msg" role="status"></div>
+      <div id="j-body" hidden>
+        <section class="panel card" aria-labelledby="h-jnow"><h3 id="h-jnow">Right now</h3>
+          <div class="wtop" id="j-tiles"></div>
+          <p class="wfacts" id="j-core" style="margin:14px 0 0"></p>
+        </section>
+        <section class="panel card" aria-labelledby="h-jlap"><h3 id="h-jlap">Longest lap in each second</h3><p class="wfacts">A lap is all 16 jobs once, so a tall bar can be several jobs together. Point at a bar to see what it was made of.</p><div id="j-chart" class="cchart"></div><p class="wfacts" id="j-made" style="margin:12px 0 0"></p></section>
+        <section class="panel card" aria-labelledby="h-jobs"><div class="jhead"><h3 id="h-jobs">The 16 jobs</h3><label>Sort by <select id="j-sort"><option value="order">order they run</option><option value="time">time used</option><option value="worst">longest since the start</option></select></label></div>
+          <div class="wtab" style="margin-top:0"><table class="nums jtab"><thead><tr><th></th><th>Job</th><th>Doing now</th><th>Average lap</th><th>Of the time</th><th>Longest just now</th><th>Longest since the start</th></tr></thead><tbody id="j-rows"></tbody></table></div>
+        </section>
+        <section class="panel card" aria-labelledby="h-jslow"><h3 id="h-jslow">Jobs that held up the loop</h3>
+          <p class="wfacts">Every time one job took over 30 ms. Now and then is normal: a long command, writing to flash, or getting ready to sleep. The sleep itself isn't counted.</p>
+          <ul class="clist" id="j-slow"></ul>
+        </section>
+      </div>
     </div>
   </div>
 

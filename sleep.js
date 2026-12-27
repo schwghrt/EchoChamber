@@ -22,6 +22,7 @@ export const PSTATE = [
   ["asleep", "Asleep", "blinks every 3 s"],
   ["listening", "Listening", "was that a voice?"],
 ];
+export const POWER_WORDS = PSTATE.map((x) => x[1]);
 // The firmware's short reasons, in words. Anything else is shown as it is.
 const WHY = {
   poke: "a console command", PTT: "someone talking here", call: "a cell call", "audio level": "sound on the cave line or radio",
@@ -34,7 +35,7 @@ const WHY = {
   "input while arming": "a button, a ring or a phone came in between", "audio didn't stop": "the audio didn't stop",
 };
 // "input 14 on" = a line of the button chip (src/board/expander_pins.h).
-const INPUTS = { 1: "the headset's talk button", 2: "the headset plug", 3: "the headset supply", 9: "the radio plug", 10: "speaker volume down", 11: "speaker volume up", 12: "headset volume down", 13: "headset volume up", 14: "the Ring button", 15: "the Talk button", 16: "a spare button", 17: "a spare button" };
+export const INPUTS = { 1: "the headset's talk button", 2: "the headset plug", 3: "the headset supply", 9: "the radio plug", 10: "speaker volume down", 11: "speaker volume up", 12: "headset volume down", 13: "headset volume up", 14: "the Ring button", 15: "the Talk button", 16: "a spare button", 17: "a spare button" };
 export function whyText(w) {
   const m = /^input (\d+)/.exec(w || "");
   return (m && INPUTS[m[1]]) || WHY[w] || w;
