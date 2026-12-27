@@ -15,8 +15,9 @@
 import { initTests, testsOnLine } from "./tests.js";
 import { initTranscript, transcriptOnLine, stopTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
-import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml } from "./sleep.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, DEV, MSG } from "./packets.js";
+import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
+import { initPower, takePowerUse, takePowerTrend, takePowerState, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -39,7 +40,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "audio", "sleep", "network", "log", "tests", "settings", "transcript"];
+const TABS = ["update", "monitor", "audio", "sleep", "power", "network", "log", "tests", "settings", "transcript"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
@@ -223,9 +224,10 @@ function takePower(p) {
   if (was?.state === "asleep" && p.state !== "asleep") p.slept = now - was.since;
   power = p;
   lastAt = now;
-  $("m-stale").textContent = $("z-stale").textContent = "";
+  $("m-stale").textContent = $("z-stale").textContent = $("w-stale").textContent = "";
   drawPower();
   takeSleepPower(p);
+  takePowerState(p);
 }
 function drawPower() {
   $("m-pstcard").hidden = !power;
@@ -442,6 +444,16 @@ function frame(f, hex) {
     if (local && r) takeSleep(r);
     return;
   }
+  if (h.msg === MSG.POWER_USE) { // once a second: not on the bus console
+    const r = decodePowerUse(h.payload);
+    if (local && r) takePowerUse(r);
+    return;
+  }
+  if (h.msg === MSG.POWER_TREND) {
+    const r = decodePowerTrend(h.payload);
+    if (local && r) takePowerTrend(r);
+    return;
+  }
   if (h.msg === MSG.SLEEP_LOG) {
     const e = decodeSleepLog(h.payload);
     if (local && e) takeSleepLog(e);
@@ -481,12 +493,14 @@ function showLive(on) {
   $("a-live").hidden = !on;
   $("z-connect").hidden = on;
   $("z-live").hidden = !on;
+  $("w-connect").hidden = on;
+  $("w-live").hidden = !on;
   $("n-live").hidden = !on;
-  $("m-sample").hidden = $("n-sample").hidden = $("a-sample").hidden = $("z-sample").hidden = mode !== "demo";
+  $("m-sample").hidden = $("n-sample").hidden = $("a-sample").hidden = $("z-sample").hidden = $("w-sample").hidden = mode !== "demo";
   // Sample data has no port to close: the button just ends it.
-  $("m-stop").textContent = $("n-stop").textContent = $("a-stop").textContent = $("z-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
+  $("m-stop").textContent = $("n-stop").textContent = $("a-stop").textContent = $("z-stop").textContent = $("w-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
 }
-const wanted = () => ["monitor", "network", "audio", "sleep"].includes(tab);
+const wanted = () => ["monitor", "network", "audio", "sleep", "power"].includes(tab);
 
 async function startLive() {
   const cur = api.current();
@@ -497,7 +511,8 @@ async function startLive() {
   power = null;
   drawPower();
   clearSleep();
-  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg")]) msg(el, "Starting the live view…");
+  clearPower();
+  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg"), $("w-cmsg")]) msg(el, "Starting the live view…");
   try {
     await link.send("mon on\r");
     const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
@@ -505,13 +520,14 @@ async function startLive() {
     localLabel = r[2] || "";
   } catch {
     mode = null;
-    for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg")])
+    for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg"), $("w-cmsg")])
       msg(el, "This unit's firmware doesn't have the live view yet. Update it on the Update tab first, then come back.", "note");
     return;
   }
-  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg")]) msg(el, "");
+  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg"), $("w-cmsg")]) msg(el, "");
   showLive(true);
   await sleepLive(link); // now, while it's awake: asking later could wake it
+  await powerLive(link);
   if (tab === "audio") loopLive(link, true);
   drawBus();
   clearInterval(keepTimer);
@@ -530,6 +546,7 @@ async function resume() {
     await link.send("mon on\r");
     await link.waitFor(/MONITOR on/, 2500);
     await sleepLive(link);
+    await powerLive(link);
     if (tab !== "audio") return;
     loopGone();
     await loopLive(link, true, true);
@@ -728,14 +745,42 @@ async function clearLog() {
 }
 
 // Settings tab (Sam, 2026-12-20): values the user picks, saved on the unit
-// (console `user`, reply "USER sidetone=on sidetonedb=-6.0").
+// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180").
 const USER_RE = /^\s*USER (.*)$|unknown command/;
+// Quiet and sleep times, seconds (Sam, 2026-12-27: a logarithmic scale). Each
+// slider steps through round times that grow by about the same factor. The unit
+// keeps the limits too (powerstate::fit() in src/app/power_state.h).
+const QUIET_S = [15, 20, 30, 45, 60, 90, 120, 180, 240, 300];
+const SLEEP_S = [45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400, 21600, 28800];
+const SLEEP_GAP_S = 30;
+const nearest = (list, s) => list.reduce((best, x, i) => (Math.abs(Math.log(x / s)) < Math.abs(Math.log(list[best] / s)) ? i : best), 0);
+function showTimes(quiet, sleep) {
+  for (const [id, list, s] of [["s-quiet", QUIET_S, quiet], ["s-sleep", SLEEP_S, sleep]]) {
+    $(id).max = list.length - 1;
+    $(id).value = nearest(list, s);
+    $(id).setAttribute("aria-valuetext", dur(s));
+    $(id + "v").textContent = dur(s);
+  }
+  $("s-sbnote").textContent = sleep >= 28800 ? "After 8 h unused on battery the Bridge switches itself off, so at 8 h it goes from quiet straight to off." : "";
+}
+// The slider being moved keeps its place, the other one makes room.
+function moveTimes(moved) {
+  let q = QUIET_S[$("s-quiet").value], s = SLEEP_S[$("s-sleep").value];
+  if (s < q + SLEEP_GAP_S) {
+    if (moved === "s-quiet") s = SLEEP_S.find((x) => x >= q + SLEEP_GAP_S);
+    else q = QUIET_S.findLast((x) => x + SLEEP_GAP_S <= s);
+  }
+  showTimes(q, s);
+  return `standby ${q} ${s}`;
+}
 function showUser(line) {
   const kv = Object.fromEntries(line.trim().split(/\s+/).map((p) => p.split("=")));
   $("s-st-on").checked = kv.sidetone === "on";
   $("s-st-db").value = Math.round(parseFloat(kv.sidetonedb));
   $("s-st-db").disabled = kv.sidetone !== "on";
   $("s-st-dbv").textContent = `${Math.round(parseFloat(kv.sidetonedb))} dB`;
+  $("s-sb").hidden = !kv.sleep; // older firmware: fixed at 15 s and 30 s
+  if (kv.sleep) showTimes(+kv.quiet, +kv.sleep);
   $("s-form").hidden = false;
 }
 async function userCmd(cmd, note) {
@@ -765,6 +810,7 @@ export function initMonitor(hooks) {
   initTests(hooks);
   initLoop();
   initSleep(hooks);
+  initPower(hooks);
   initTranscript(hooks);
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
@@ -775,6 +821,8 @@ export function initMonitor(hooks) {
   $("a-demo").addEventListener("click", startDemo);
   $("z-demo").addEventListener("click", startDemo);
   $("z-stop").addEventListener("click", stopAndDisconnect);
+  $("w-demo").addEventListener("click", startDemo);
+  $("w-stop").addEventListener("click", stopAndDisconnect);
   $("a-stop").addEventListener("click", stopAndDisconnect);
   $("m-stop").addEventListener("click", stopAndDisconnect);
   $("n-stop").addEventListener("click", stopAndDisconnect);
@@ -792,6 +840,10 @@ export function initMonitor(hooks) {
   $("s-st-on").addEventListener("change", (e) => userCmd(`sidetone ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-st-db").addEventListener("input", (e) => ($("s-st-dbv").textContent = `${e.target.value} dB`));
   $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
+  for (const id of ["s-quiet", "s-sleep"]) {
+    $(id).addEventListener("input", () => moveTimes(id));
+    $(id).addEventListener("change", () => userCmd(moveTimes(id), "Saved on the unit."));
+  }
   $("s-reset").addEventListener("click", () => userCmd("reset", "Back to the defaults."));
   $("m-filter").addEventListener("input", drawEvents);
   $("m-clear").addEventListener("click", () => ((events.length = 0), drawEvents()));
@@ -807,13 +859,13 @@ export function initMonitor(hooks) {
     // Asleep it reports every 3 s, and nothing for up to 5 s while getting ready.
     const late = power?.state === "asleep" || power?.state === "ready" ? 10000 : STALE_MS;
     if (mode === "live" && lastAt && Date.now() - lastAt > late)
-      $("m-stale").textContent = $("z-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
+      $("m-stale").textContent = $("z-stale").textContent = $("w-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
     if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
     if (!$("p-network").hidden) drawRoster();
   }, 1000);
   requestAnimationFrame(animate);
   if (/[?&]demo\b/.test(location.search)) {
-    selectTab(["#network", "#audio", "#sleep"].includes(location.hash) ? location.hash.slice(1) : "monitor");
+    selectTab(["#network", "#audio", "#sleep", "#power"].includes(location.hash) ? location.hash.slice(1) : "monitor");
     startDemo();
   } else if (TABS.includes(location.hash.slice(1))) selectTab(location.hash.slice(1)); // a link to a tab
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
@@ -827,12 +879,13 @@ async function selectTab(t) {
     $("t-" + x).setAttribute("aria-selected", String(x === t));
     $("p-" + x).hidden = x !== t;
   }
-  document.querySelector("main").classList.toggle("wide", t === "audio" || t === "sleep");
+  document.querySelector("main").classList.toggle("wide", t === "audio" || t === "sleep" || t === "power");
   if (!wanted()) await stopLive();
   else if (!mode && api.current()) await startLive();
   else if (mode === "live" && api.current()) loopLive(api.current().link, t === "audio");
   if (t === "settings") loadSettings();
   if (t === "sleep") drawSleep();
+  if (t === "power") drawPowerTab();
 }
 function onConnected() {
   if (wanted() && !mode) startLive();
@@ -866,6 +919,7 @@ function startDemo() {
   localId = "EB-3F2A";
   showLive(true);
   clearSleep(true);
+  clearPower(true);
   startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
@@ -874,6 +928,7 @@ function startDemo() {
     { id: "EB-90D4", dev: "EchoBridgeV2", dist: 2350, pct: 91 },
   ];
   const zz = sleepSample();
+  const ww = powerSample((msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
   demoTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000, cyc = s % 60;
@@ -899,6 +954,7 @@ function startDemo() {
     }[phase];
     if (step % 4 === 0 || power?.state !== pow[0])
       onLine("BUS " + toHex(encodeFrame(MSG.POWER, encodePower({ state: pow[0], why: pow[1], nextS: pow[2], woke: s > 60 ? "button" : "", onBattery: true, standbyOn: true }), "EB-3F2A", "EchoBridgeV2", step)));
+    if (step % 4 === 0) ww(phase);
     if (step % 4 === 0 || phase !== zz.phase) zz.play(phase, cyc, s);
     if (phase === "asleep" && step % 12) return void step++; // it reports on each blink
     const talk = { ptt: phase === "ptt" ? 1 : 0, hs: 0, cave: phase === "cave" || (phase === "call" && cyc % 6 < 3) ? 1 : 0, radio: phase === "radio" ? 1 : 0, call: phase === "call" ? 1 : 0 };
@@ -1019,7 +1075,7 @@ function sleepSample() {
         nowMs, now, seen, unusedMs: phase === "idle" ? cyc * 1000 : ["idle2", "ready", "asleep"].includes(phase) ? Math.round((cyc - 21) * 1000) : 0,
         soundMs: Math.round(heard ?? (cyc - 36) * 1000), noteMs: Math.round(phase === "idle" ? cyc * 1000 : phase === "ringin" ? (cyc - 6) * 1000 : phase === "ptt" ? 0 : (cyc - 20) * 1000),
         noteWhy: phase === "idle" ? "input 14 on" : phase === "ringin" ? "ring" : "input 15 off", held: phase === "idle2" ? "-" : "not quiet",
-        quietMs: 15000, sleepMs: 30000, vadDb: -12, pulses: 3, stuck: 0,
+        quietMs: 15000, sleepMs: 30000, fast: true, vadDb: -12, pulses: 3, stuck: 0,
       }));
       if (!sent) for (const e of log) send(MSG.SLEEP_LOG, encodeSleepLog(e));
       sent = true;
@@ -1034,5 +1090,6 @@ function stopDemo() {
   if (mode === "demo") {
     mode = null;
     clearSleep();
+    clearPower();
   }
 }

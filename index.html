@@ -24,7 +24,7 @@
 html,body{margin:0;background:var(--rock);color:var(--ink)}
 body{font:16px/1.55 Inter,system-ui,sans-serif;min-height:100svh;overflow-x:clip}
 #cave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-main{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 64px max(5vw,16px,env(safe-area-inset-left))}
+main{position:relative;z-index:1;max-width:1640px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 64px max(5vw,16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 header img{height:64px;width:auto}
 .lang{font-size:13px;color:var(--mute)}
@@ -155,7 +155,9 @@ table.tasks .warnc{color:var(--red)}
 .pstw{margin:0;font-size:16px}.pstw+.pstw{color:var(--mute);font-size:14px;margin-top:2px}
 @media(max-width:620px){.pst{grid-template-columns:1fr}.pst li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 10px}}
 /* Audio loop: one panel per step, a row per piece of it */
-main.wide{max-width:1640px}
+/* Every tab starts at the same left edge, under the same header (Sam, 2026-12-27).
+   The ones that are mostly text stay narrow enough to read; .wide ones fill the page. */
+@media screen{main:not(.wide)>[role=tabpanel],main>header,#nosupport,#unitbar,main>details,main>footer{max-width:760px}}
 #a-body>*,#z-body>*{margin-top:14px}
 #a-steps{columns:3 440px;column-gap:14px;margin-bottom:0}
 .astep{padding:14px 18px 4px;break-inside:avoid;margin-bottom:14px}
@@ -224,6 +226,30 @@ main.wide{max-width:1640px}
 #z-rows .cut{display:block;text-align:center;font-size:13.5px;color:var(--mute);background:var(--rock2)}
 #z-rows .empty{display:block;color:var(--mute)}
 @media(max-width:560px){#z-rows li{grid-template-columns:minmax(0,1fr) auto}#z-rows li div{grid-column:1/-1;grid-row:2}}
+/* Power tab */
+.wtop{display:flex;flex-wrap:wrap;gap:14px 34px;align-items:flex-start}
+.wtop b{display:block;font:800 30px/1.15 Archivo,sans-serif;font-variant-numeric:tabular-nums}.wtop span{font-size:14px;color:var(--mute)}
+.wbat{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.wbat[hidden],.zkey[hidden]{display:none}
+.wbat p{flex:1 1 300px;margin:0;font-size:14.5px;color:var(--mute)}
+.wruns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.wruns button{min-height:40px;padding:7px 14px;font-size:14px;font-weight:500}
+.wruns button[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+.wfacts{margin:0 0 14px;font-size:15px;color:var(--mute)}
+#w-chart{position:relative;touch-action:pan-y}
+#w-chart svg{display:block;width:100%;height:auto;overflow:visible}
+#w-chart svg:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
+#w-chart text{font:13px Inter,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
+#w-tip{position:absolute;top:0;pointer-events:none;background:var(--rock3);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13.5px;color:var(--mute);max-width:230px}
+#w-tip b{display:block;font:600 16px Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.wtab{overflow-x:auto;margin-top:18px}
+.wtab table{min-width:660px}
+table.nums.wuse td,table.nums.wuse th{padding:8px 14px 8px 0;text-align:right;white-space:nowrap}
+table.nums.wuse td:first-child,table.nums.wuse th:first-child{text-align:left}
+.wuse tr.on td:first-child{color:var(--teal);font-weight:600}
+.wuse small{color:var(--mute);font-size:13px}
+.wshare{display:inline-block;width:70px;height:8px;border-radius:4px;background:var(--rock3);overflow:hidden;margin-right:10px;vertical-align:1px}.wshare i{display:block;height:100%;background:var(--teal)}
+.wnotes{margin:0;padding-left:20px;color:var(--mute);font-size:14.5px}.wnotes li{margin:4px 0}
 .steps10{display:flex;gap:3px;margin:4px 0 10px}
 .steps10 i{flex:1;height:14px;border-radius:2px;background:var(--rock3)}
 .steps10 i.on{background:var(--teal)}
@@ -392,7 +418,7 @@ svg.beamdial .mic{fill:var(--ink)}
 @media(prefers-reduced-motion:reduce){.bar i,.tb i,.cd i{transition:none}.verdict.running .vi,.spin{animation:none}}
 .setting{padding:14px;border-radius:10px;background:var(--rock2);border:1px solid var(--line)}.setting h3{margin:0 0 6px}.setting .sub{margin:0 0 12px}
 .sw{display:flex;gap:10px;align-items:center;font-size:16px;margin:6px 0 12px}.sw input{width:20px;height:20px;accent-color:var(--teal)}
-.range{display:grid;grid-template-columns:auto minmax(0,1fr) 64px;gap:12px;align-items:center}.range input{width:100%;accent-color:var(--teal)}.range output{text-align:right;font-variant-numeric:tabular-nums}
+.range{display:grid;grid-template-columns:auto minmax(0,1fr) 64px;gap:12px;align-items:center}.range label{min-width:5.2em}.range input{width:100%;accent-color:var(--teal)}.range output{text-align:right;font-variant-numeric:tabular-nums}
 /* Transcript tab */
 .vopts{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
 .vopts span label{margin-left:10px;white-space:nowrap}.vopts select{font:15px Inter,sans-serif;background:var(--rock3);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-left:6px}
@@ -431,6 +457,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
     <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
     <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
+    <button role="tab" id="t-power" aria-controls="p-power" aria-selected="false">Power</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
@@ -579,6 +606,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <div id="z-state"></div>
           <div class="zcount" id="z-count"><div class="zbar"><i id="z-bar"></i><b id="z-barq"></b></div><div class="zmarks" aria-hidden="true"><span id="z-q"></span><span id="z-s"></span></div><p id="z-unused"></p></div>
           <label class="zusb" id="z-usbrow"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
+          <label class="zusb" id="z-fastrow"><input type="checkbox" id="z-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
         </section>
         <div id="z-lists"></div>
         <section class="panel card" aria-labelledby="h-zlog"><h3 id="h-zlog">The last sleeps and wakes</h3>
@@ -590,6 +618,52 @@ svg.beamdial .mic{fill:var(--ink)}
           <p class="stale" id="z-pulse" style="color:var(--mute);margin:10px 0 0"></p>
         </section>
       </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-power" aria-labelledby="t-power" hidden>
+    <div class="panel connectbox" id="w-connect">
+      <h2>Power</h2>
+      <p class="sub" style="margin:0 0 14px">Shows what the Bridge draws from its battery: how much in each state, how it went over time, and how long a charge lasts. The Bridge records this itself whenever it runs on battery. Leave it unplugged for a while, then plug in to see it.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
+      <div class="row"><button id="w-demo">Show sample data</button></div>
+      <div class="msg" id="w-cmsg" role="status"></div>
+    </div>
+    <div id="w-live" hidden>
+      <div class="panel mbar">
+        <span class="who">Power use</span>
+        <span class="sample" id="w-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="w-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="w-save" class="small" title="The run shown below, as a table">Save run</button>
+        <button id="w-stop" class="small">Disconnect</button>
+      </div>
+      <div class="msg" id="w-msg" role="status"></div>
+      <section class="panel card" aria-labelledby="h-wnow"><h3 id="h-wnow">Right now</h3>
+        <div class="wtop" id="w-now"></div>
+        <div class="wbat" id="w-bat" hidden><button id="w-onbat"></button><p id="w-batp"></p></div>
+        <div class="msg" id="w-batmsg" role="status"></div>
+      </section>
+      <section class="panel card" aria-labelledby="h-wrun" style="margin-top:14px"><h3 id="h-wrun">Runs on battery</h3>
+        <p id="w-none" class="wfacts">Nothing recorded yet. Unplug the Bridge for a few minutes, or press the button above.</p>
+        <div id="w-body" hidden>
+          <div class="wruns" id="w-runs" role="group" aria-label="Which run"></div>
+          <div class="wtop" id="w-sum"></div>
+          <p class="wfacts" id="w-facts" style="margin-top:12px"></p>
+          <div id="w-chart"></div>
+          <div class="zkey" id="w-key"><span><i></i>asleep all the time</span></div>
+          <div class="wtab"><table class="nums wuse"><thead><tr><th>What it did</th><th>Average</th><th>Lowest to highest</th><th>Time</th><th>Used</th><th>Full battery lasts</th></tr></thead><tbody id="w-rows"></tbody></table></div>
+        </div>
+      </section>
+      <section class="panel card" aria-labelledby="h-wlim" style="margin-top:14px"><h3 id="h-wlim">How it measures</h3>
+        <ul class="wnotes">
+          <li>The fuel gauge measures the battery's current once a second, in steps of 1 mA. Shorter peaks are averaged out.</li>
+          <li>On USB power the battery isn't used, so there's nothing to measure.</li>
+          <li>Asleep it draws only about 10 mA, so 1 mA more or less matters. Compare runs of an hour or more.</li>
+          <li>With the cable in, this page keeps the Bridge a little busier, mostly noticeable asleep. For the real figure, unplug it.</li>
+          <li>"Full battery lasts" is for doing only that, all the time.</li>
+        </ul>
+      </section>
     </div>
   </div>
 
@@ -643,6 +717,13 @@ svg.beamdial .mic{fill:var(--ink)}
           <label class="sw"><input type="checkbox" id="s-st-on"> Sidetone on</label>
           <div class="range"><label for="s-st-db">Level</label><input type="range" id="s-st-db" min="-30" max="12" step="1"><output id="s-st-dbv" for="s-st-db"></output></div>
           <p class="small">Starts at −6 dB. Lower it if your own voice is too loud or a headset squeals.</p>
+        </section>
+        <section class="setting" id="s-sb" style="margin-top:14px" hidden>
+          <h3>Quiet and sleep</h3>
+          <p class="sub">How long the Echo Bridge waits after its last use. Quiet turns the speaker amps off and dims the lights. Sleep, on battery only, saves far more: a button, a ring or a voice wakes it.</p>
+          <div class="range"><label for="s-quiet">Quiet after</label><input type="range" id="s-quiet" min="0" step="1"><output id="s-quietv" for="s-quiet"></output></div>
+          <div class="range" style="margin-top:12px"><label for="s-sleep">Sleep after</label><input type="range" id="s-sleep" min="0" step="1"><output id="s-sleepv" for="s-sleep"></output></div>
+          <p class="small">Starts at 1 min and 3 min. Both count from the last use, and sleep always comes at least 30 s after quiet. <span id="s-sbnote"></span></p>
         </section>
         <div class="tools" style="margin-top:14px"><button id="s-reset">Back to the defaults</button></div>
       </div>

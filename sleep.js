@@ -44,9 +44,11 @@ export function span(ms) {
   const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h} h ${m} min` : m > 9 ? `${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`;
 }
+// A set time: 15 s, 1.5 min, 8 h.
+export const dur = (s) => (s < 60 ? `${s} s` : s < 3600 ? `${+(s / 60).toFixed(1)} min` : `${+(s / 3600).toFixed(1)} h`);
 // The Monitor's Power state card and this tab say the same.
 export function powerHtml(p) {
-  const why = whyText(p.why), secs = p.nextS == null ? "" : `${Math.ceil(p.nextS)} s`;
+  const why = whyText(p.why), secs = p.nextS == null ? "" : p.nextS > 6500 ? "more than 1 h 45 min" : span(Math.ceil(p.nextS) * 1000); // MSG_POWER stops at 1.8 h
   let line, more = p.woke ? `Last woken by: ${whyText(p.woke)}${p.slept ? `, after ${span(p.slept)} asleep` : ""}.` : "";
   if (p.state === "awake") line = IN_USE.includes(p.why) ? `In use: ${why}.` : `Last use: ${why}. ${secs ? `Goes quiet in ${secs}.` : ""}`;
   else if (p.state === "quiet" && p.why === "on USB") line = `Stays up because it's on USB power. It only sleeps on battery.${p.dark ? " Unused for hours, so the LEDs are off." : ""}`;
@@ -104,7 +106,7 @@ function build() {
   if (built) return;
   built = true;
   $("z-lists").innerHTML =
-    panel("use", 1, "In use", "Keeps it fully awake. Afterwards the 30 s start again.", USE.map((r, i) => row(`use-${i}`, r[0], r[1])).join("") + row("sound", "Last sound", "lastSoundMs") + row("note", "Last button or command", "used()")) +
+    panel("use", 1, "In use", "Keeps it fully awake. Afterwards the time to sleep starts again.", USE.map((r, i) => row(`use-${i}`, r[0], r[1])).join("") + row("sound", "Last sound", "lastSoundMs") + row("note", "Last button or command", "used()")) +
     panel("hold", 2, "Holds off sleep", "It doesn't sleep while any of these is on.", HOLD.map((r, i) => row(`hold-${i}`, r[0], r[1])).join("") + row("held", "Last held up by", "held()")) +
     panel("wake", 3, "Wakes it", "What it watches while it's asleep.", WAKE.map((r, i) => row(`wake-${i}`, r[0], r[1])).join(""));
 }
@@ -142,12 +144,12 @@ function drawBar() {
   $("z-bar").style.width = Math.min(100, (100 * unused) / max) + "%";
   $("z-barq").style.left = (100 * rep.quietMs) / max + "%";
   $("z-count").classList.toggle("stay", !!stay);
-  $("z-q").textContent = `Quiet at ${rep.quietMs / 1000} s`;
-  $("z-q").style.left = (100 * rep.quietMs) / max + "%";
-  $("z-s").textContent = stay ? "No sleep now" : `Sleep at ${max / 1000} s`;
+  $("z-q").textContent = `Quiet at ${dur(rep.quietMs / 1000)}`;
+  $("z-q").style.left = `clamp(3.6em, ${(100 * rep.quietMs) / max}%, 100% - 10em)`; // inside the card, clear of the other label
+  $("z-s").textContent = stay ? "No sleep now" : `Sleep at ${dur(max / 1000)}`;
   const st = power?.state;
   $("z-unused").textContent = st === "asleep" ? "Asleep." : st === "ready" ? "Unused long enough: getting ready to sleep." : st === "listening" ? "Woken by a voice: checking for 2 s." :
-    `Unused for ${span(unused)}.${!stay && wait > Math.max(0, max - unused) ? ` It just tried or just woke, so the next try is in ${Math.ceil(wait / 1000)} s.` : ""}`;
+    `Unused for ${span(unused)}.${!stay && wait > Math.max(0, max - unused) ? ` It just tried or just woke, so the next try is in ${span(wait)}.` : ""}`;
 }
 
 // ---------------------------------------------------------------- history
@@ -220,6 +222,8 @@ function draw() {
   if (power) $("z-state").innerHTML = powerHtml(power);
   $("z-usb").checked = !!power?.sleepOnUsb;
   $("z-usbrow").hidden = !power || (power.onBattery && !power.sleepOnUsb);
+  $("z-fast").checked = !!rep.fast;
+  $("z-fastrow").hidden = rep.fast == null;
   drawBar();
   drawLists();
   drawHistory();
@@ -263,7 +267,7 @@ export async function sleepLive(link) {
     $("z-msg").textContent = "The unit didn't answer. Disconnect and connect to try again.";
   }
 }
-async function letSleepOnUsb(on) {
+async function standby(what) {
   if (sample) return;
   const link = api?.current()?.link;
   if (!link) return;
@@ -274,14 +278,15 @@ async function letSleepOnUsb(on) {
       await new Promise((ok) => setTimeout(ok, power?.state === "ready" ? 5000 : 1000));
       await link.send("\r");
     }
-    await link.send(on ? "standby usb\r" : "standby usb off\r");
+    await link.send(`standby ${what}\r`);
   } catch {}
 }
 export function initSleep(hooks) {
   api = hooks;
   $("z-save").addEventListener("click", save);
   $("z-false").addEventListener("change", (e) => ((onlyFalse = e.target.checked), draw()));
-  $("z-usb").addEventListener("change", (e) => letSleepOnUsb(e.target.checked));
+  $("z-usb").addEventListener("change", (e) => standby(e.target.checked ? "usb" : "usb off"));
+  $("z-fast").addEventListener("change", (e) => standby(e.target.checked ? "fast" : "fast off"));
   setInterval(() => {
     if (!rep || $("p-sleep").hidden) return;
     drawBar();

@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14, POWER_USE: 15, POWER_TREND: 16 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f, 15: 0x94, 16: 0x4b };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log", 15: "power use", 16: "power trend" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -254,7 +254,7 @@ export function decodePower(p) {
   const next = p[2] | (p[3] << 8);
   return {
     state: POWER_STATES[p[0]] || "awake",
-    onBattery: !!(p[1] & 1), standbyOn: !!(p[1] & 2), sleepOnUsb: !!(p[1] & 4), dark: !!(p[1] & 8),
+    onBattery: !!(p[1] & 1), standbyOn: !!(p[1] & 2), sleepOnUsb: !!(p[1] & 4), dark: !!(p[1] & 8), cable: !!(p[1] & 16),
     nextS: next === 0xffff ? null : next / 10,
     why: text(4), woke: text(24),
   };
@@ -262,7 +262,7 @@ export function decodePower(p) {
 export function encodePower(r) {
   const p = new Uint8Array(44);
   const next = r.nextS == null ? 0xffff : Math.round(r.nextS * 10);
-  p.set([POWER_STATES.indexOf(r.state), (r.onBattery ? 1 : 0) | (r.standbyOn ? 2 : 0) | (r.sleepOnUsb ? 4 : 0) | (r.dark ? 8 : 0), next & 255, next >> 8]);
+  p.set([POWER_STATES.indexOf(r.state), (r.onBattery ? 1 : 0) | (r.standbyOn ? 2 : 0) | (r.sleepOnUsb ? 4 : 0) | (r.dark ? 8 : 0) | (r.cable ? 16 : 0), next & 255, next >> 8]);
   [r.why || "-", r.woke || "-"].forEach((s, k) => [...s].slice(0, 19).forEach((c, i) => (p[4 + 20 * k + i] = c.charCodeAt(0))));
   return p;
 }
@@ -291,13 +291,14 @@ export function decodeSleep(p) {
     now: { ...bits(CONDS, u32(4)), pin: bits(WAKE_PINS, p[12]) },
     seen: { ...bits(CONDS, u32(8)), pin: bits(WAKE_PINS, p[13]) },
     unusedMs: u32(14), soundMs: ago(18), noteMs: ago(22), waitMs: u32(26),
-    quietMs: u16(30) * 100, sleepMs: u16(32) * 100, vadDb: v.getInt8(34),
+    quietMs: u16(30) * 100, sleepMs: p.length < 86 ? u16(32) * 100 : u32(81), vadDb: v.getInt8(34),
     noteWhy: text20(p, 35), held: text20(p, 55),
     pulses: u32(75), stuck: u16(79),
+    fast: p.length < 86 ? null : !!(p[85] & 1), // null: firmware without settable times
   };
 }
 export function encodeSleep(r) {
-  const p = new Uint8Array(81), v = new DataView(p.buffer);
+  const p = new Uint8Array(86), v = new DataView(p.buffer);
   const mask = (names, o = {}) => names.reduce((a, k, i) => (o[k] ? a | (1 << i) : a), 0) >>> 0;
   const put = (s, o) => [...(s || "-")].slice(0, 19).forEach((c, i) => (p[o + i] = c.charCodeAt(0)));
   [r.nowMs, mask(CONDS, r.now), mask(CONDS, r.seen || r.now)].forEach((x, i) => v.setUint32(4 * i, x, true));
@@ -305,14 +306,79 @@ export function encodeSleep(r) {
   p[13] = mask(WAKE_PINS, (r.seen || r.now).pin);
   [r.unusedMs, r.soundMs ?? NEVER, r.noteMs ?? NEVER, r.waitMs || 0].forEach((x, i) => v.setUint32(14 + 4 * i, x, true));
   v.setUint16(30, r.quietMs / 100, true);
-  v.setUint16(32, r.sleepMs / 100, true);
+  v.setUint16(32, Math.min(65535, r.sleepMs / 100), true);
   v.setInt8(34, r.vadDb);
   put(r.noteWhy, 35);
   put(r.held, 55);
   v.setUint32(75, r.pulses || 0, true);
   v.setUint16(79, r.stuck || 0, true);
+  v.setUint32(81, r.sleepMs, true);
+  p[85] = r.fast ? 1 : 0;
   return p;
 }
+// MSG_POWER_USE and MSG_POWER_TREND (USB only, Echo Bridge, `mon power on`): a
+// stretch on battery. Layout: src/telemetry/packet.h, written by
+// src/power/power_log.h. Activities in the order of powerlog::Use; a newer unit
+// may add some at the end.
+export const POWER_USES = ["asleep", "quiet", "awake", "talking", "radio", "call", "ringOut", "ringIn"];
+const known16 = (x) => (x === 0xffff ? null : x);
+export function decodePowerUse(p) {
+  if (p.length < 38 || p.length < 38 + 10 * p[37]) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength), u32 = (o) => v.getUint32(o, true), u16 = (o) => v.getUint16(o, true);
+  const pct = (o) => (v.getInt8(o) < 0 ? null : v.getInt8(o)), ma = v.getInt16(6, true);
+  return {
+    n: u32(0), live: !!(p[4] & 1), cable: !!(p[4] & 2), old: !!(p[4] & 4), now: POWER_USES[p[5]] || "awake", ma: ma === -32768 ? null : ma,
+    utc: u32(8), ms: u32(12), uAh: u32(16), slotMs: u32(20),
+    startMv: known16(u16(24)), mv: known16(u16(26)), startMah: known16(u16(28)), mah: known16(u16(30)), fullMah: known16(u16(32)),
+    startPct: pct(34), pct: pct(35), points: p[36],
+    uses: POWER_USES.slice(0, p[37]).map((use, i) => {
+      const o = 38 + 10 * i, avg = known16(u16(o + 4));
+      return { use, ms: u32(o), avg: avg == null ? null : avg / 10, lo: u16(o + 6), hi: u16(o + 8) };
+    }),
+  };
+}
+export function encodePowerUse(r) {
+  const p = new Uint8Array(38 + 10 * r.uses.length), v = new DataView(p.buffer);
+  v.setUint32(0, r.n, true);
+  p.set([(r.live ? 1 : 0) | (r.cable ? 2 : 0) | (r.old ? 4 : 0), Math.max(0, POWER_USES.indexOf(r.now))], 4);
+  v.setInt16(6, r.ma ?? -32768, true);
+  [r.utc || 0, r.ms, r.uAh, r.slotMs].forEach((x, i) => v.setUint32(8 + 4 * i, x, true));
+  [r.startMv, r.mv, r.startMah, r.mah, r.fullMah].forEach((x, i) => v.setUint16(24 + 2 * i, x ?? 0xffff, true));
+  v.setInt8(34, r.startPct ?? -1);
+  v.setInt8(35, r.pct ?? -1);
+  p.set([r.points, r.uses.length], 36);
+  r.uses.forEach((u, i) => {
+    const o = 38 + 10 * i;
+    v.setUint32(o, u.ms, true);
+    [u.avg == null ? 0xffff : Math.round(u.avg * 10), u.lo, u.hi].forEach((x, k) => v.setUint16(o + 4 + 2 * k, x, true));
+  });
+  return p;
+}
+export function decodePowerTrend(p) {
+  if (p.length < 10 || p.length < 10 + 6 * p[9]) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  return {
+    n: v.getUint32(0, true), slotMs: v.getUint32(4, true), from: p[8],
+    pts: Array.from({ length: p[9] }, (_, i) => {
+      const o = 10 + 6 * i;
+      return { avg: v.getUint16(o, true) / 10, hi: v.getUint16(o + 2, true), pct: v.getInt8(o + 4) < 0 ? null : v.getInt8(o + 4), uses: p[o + 5] };
+    }),
+  };
+}
+export function encodePowerTrend(t) {
+  const p = new Uint8Array(10 + 6 * t.pts.length), v = new DataView(p.buffer);
+  v.setUint32(0, t.n, true);
+  v.setUint32(4, t.slotMs, true);
+  p.set([t.from, t.pts.length], 8);
+  t.pts.forEach((q, i) => {
+    v.setUint16(10 + 6 * i, Math.round(q.avg * 10), true);
+    v.setUint16(12 + 6 * i, q.hi, true);
+    v.setInt8(14 + 6 * i, q.pct ?? -1);
+    p[15 + 6 * i] = q.uses;
+  });
+  return p;
+}
+
 // MSG_SLEEP_LOG: one sleep, or one row of failed tries. An entry comes again
 // when it changes; same n = the same entry.
 const SLEEP_KIND = ["failed", "asleep", "woke"], SLEEP_VOICE = ["", "checking", "false", "real", "cut"];
@@ -369,6 +435,10 @@ export function describeFrame(h) {
     const w = decodePower(p);
     if (!w) return "power (too short)";
     return `${w.state}${w.why ? ` (${w.why})` : ""}${w.nextS == null ? "" : `, next in ${w.nextS.toFixed(1)} s`}`;
+  }
+  if (h.msg === MSG.POWER_USE) {
+    const r = decodePowerUse(p);
+    return r ? `run ${r.n}: ${(r.uAh / 1000).toFixed(1)} mAh in ${(r.ms / 60000).toFixed(0)} min${r.live ? `, now ${r.ma ?? "?"} mA` : ""}` : "power use (too short)";
   }
   if (h.msg === MSG.SLEEP_LOG) {
     const e = decodeSleepLog(p);

@@ -104,10 +104,11 @@ entries at the end. `?demo#audio` plays sample data, made on a PC by the real
 audio code: `sh tools/audio_compare/run.sh sample` (run it again after a change
 to the layout).
 
-MSG 13 SLEEP (81 bytes) and MSG 14 SLEEP LOG (65 bytes), Echo Bridge, USB only,
+MSG 13 SLEEP (86 bytes) and MSG 14 SLEEP LOG (65 bytes), Echo Bridge, USB only,
 for the Sleep tab (`sleep.js`). SLEEP comes on every change and once a second:
 every input that can keep the Bridge awake or wake it, one bit each, now and
-since the last report, plus the times behind the countdown. SLEEP LOG is one sleep: when, how long, what woke it, and for a voice wake
+since the last report, plus the times behind the countdown and the set times
+(`user standby`, or `standby fast` for tests). SLEEP LOG is one sleep: when, how long, what woke it, and for a voice wake
 whether anything was there; failed tries are entries too. The Bridge keeps the
 last 50 (`src/app/sleep_log.h`), also on battery with no cable in. They're in
 RAM, and go to flash when USB power comes (opening the port can restart the
@@ -118,6 +119,18 @@ wake a sleeping Bridge. The bits are `powerstate::Cond` (`src/app/power_state.h`
 and `WAKE_PINS` (`src/app/app.cpp`): add new ones at the end, there, in
 `packets.js` and in the lists of `sleep.js`. `tools/sleep_test` checks the bits
 against the rules the Bridge really uses. `?demo#sleep` plays sample data.
+
+MSG 15 POWER USE (118 bytes) and MSG 16 POWER TREND (up to 154 bytes), Echo
+Bridge, USB only, for the Power tab (`power.js`). POWER USE is one run on battery:
+start, length, charge used, and per activity the time, average, lowest and highest
+second. POWER TREND is its current over time, up to 120 points; when they're full, two
+become one and each covers twice the time. The page sends `mon power on` once,
+right after `mon on`: the Bridge then sends the last 3 runs and keeps the one
+going on up to date, once a second (every 12 s asleep). The Bridge records them itself
+(`src/power/power_log.h`, tested by `tools/power_test`). The button sends
+`onbattery on`: the charger ignores USB, so the draw shows with the cable in.
+The activities are `powerlog::Use`: add new ones at the end, there and in
+`packets.js`, and name them in `power.js`. `?demo#power` plays sample data.
 
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has
