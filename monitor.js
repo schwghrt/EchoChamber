@@ -821,7 +821,7 @@ export function initMonitor(hooks) {
   if (/[?&]demo\b/.test(location.search)) {
     selectTab(["#network", "#audio"].includes(location.hash) ? location.hash.slice(1) : "monitor");
     startDemo();
-  }
+  } else if (TABS.includes(location.hash.slice(1))) selectTab(location.hash.slice(1)); // a link to a tab
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
   return { onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
 }
