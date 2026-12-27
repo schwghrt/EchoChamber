@@ -13,7 +13,6 @@ const $ = (id) => document.getElementById(id);
 const DEVICES = {
   EchoBridgeV2: { name: "Echo Bridge V2", flashKb: 4096 },
   EchoPhoneV2: { name: "Echo Phone V2", flashKb: 16384 },
-  devkit: { name: "Devkit (Bridge firmware)", flashKb: 16384 },
 };
 // CP2102N (Echo Bridge computer port) and the ESP32-S3's own USB (Echo Phone).
 const FILTERS = [
@@ -100,6 +99,8 @@ class Link {
     this.backlog = []; // lines nobody was waiting for yet (two can arrive in one read)
     this.alive = false;
     this.onLine = null; // every line, for the live monitor
+    this.onLost = null; // the port went away by itself
+    this.closing = false;
   }
   async open() {
     await this.port.open({ baudRate: 115200, bufferSize: 65536 });
@@ -118,20 +119,26 @@ class Link {
   }
   async readLoop() {
     const dec = new TextDecoder();
-    try {
-      this.reader = this.port.readable.getReader();
-      for (;;) {
-        const { value, done } = await this.reader.read();
-        if (done) break;
-        this.feed(dec.decode(value, { stream: true }));
+    // A garbled byte or a full buffer ends the stream, but the port gives a
+    // new one: go on with that. Without one, the port itself is gone.
+    while (!this.closing && this.port.readable) {
+      try {
+        this.reader = this.port.readable.getReader();
+        for (;;) {
+          const { value, done } = await this.reader.read();
+          if (done) break;
+          this.feed(dec.decode(value, { stream: true }));
+        }
+      } catch (e) {
+        log("(serial: " + e.message + ")");
+        await sleep(20);
+      } finally {
+        try { this.reader.releaseLock(); } catch {}
       }
-    } catch (e) {
-      log("(serial: " + e.message + ")");
-    } finally {
-      try { this.reader.releaseLock(); } catch {}
-      this.alive = false;
-      for (const w of this.waiters.splice(0)) w.reject(new Error("lost"));
     }
+    this.alive = false;
+    for (const w of this.waiters.splice(0)) w.reject(new Error("lost"));
+    if (!this.closing) this.onLost?.();
   }
   feed(t) {
     this.buf += t;
@@ -139,7 +146,11 @@ class Link {
     while ((i = this.buf.indexOf("\n")) >= 0) {
       const line = this.buf.slice(0, i).replace(/\r/g, "");
       this.buf = this.buf.slice(i + 1);
-      this.onLine?.(line);
+      try {
+        this.onLine?.(line);
+      } catch (e) {
+        log("(page error: " + e.message + ")"); // one bad line mustn't stop the rest
+      }
       // Live monitor status lines (4 a second) stay out of the log.
       if (/BUS [0-9A-F]{18,}/i.test(line) || /^VOX [A-Za-z0-9+/=]{16,}/.test(line)) continue;
       if (line.trim()) log("‹ " + line);
@@ -187,6 +198,7 @@ class Link {
     await this.writer.write(u8);
   }
   async close() {
+    this.closing = true;
     try { await this.reader?.cancel(); } catch {}
     try { this.writer?.releaseLock(); } catch {}
     try { await this.loop; } catch {}
@@ -233,7 +245,9 @@ let link = null, info = null, image = null, imageInfo = null, prompts = null, bu
 let mon = null; // live monitor (monitor.js)
 function useLink(l) {
   link = l;
-  if (l) l.onLine = (line) => mon?.onLine(line);
+  if (!l) return;
+  l.onLine = (line) => mon?.onLine(line);
+  l.onLost = () => link === l && dropped();
 }
 
 async function loadManifest() {
@@ -302,12 +316,13 @@ function drawUnitBar() {
   $("u-disconnect").disabled = busy;
 }
 
-async function connect() {
+async function connect(known) {
   if (busy) return;
+  lostPort = null;
   msg1("");
-  let port;
+  let port = known;
   try {
-    port = await navigator.serial.requestPort({ filters: FILTERS });
+    port ||= await navigator.serial.requestPort({ filters: FILTERS });
   } catch {
     return; // closed the picker
   }
@@ -362,6 +377,17 @@ async function disconnect() {
   drawUnitBar();
   msg($("s2msg"), "");
   setStep(1, 0);
+}
+
+// The USB connection went away by itself: say so, and go on when it's back.
+let lostPort = null;
+async function dropped() {
+  if (busy || !link) return;
+  const port = connected ? link.port : null;
+  await disconnect();
+  if (!port) return;
+  lostPort = port;
+  msg1(`The USB connection to the unit dropped at ${new Date().toTimeString().slice(0, 8)}. It connects again by itself when the unit is back.`, "bad");
 }
 
 // ---------------------------------------------------------------- step 2
@@ -622,7 +648,7 @@ if (!("serial" in navigator)) {
   $("nosupport").hidden = false;
   for (const b of ["u-connect", "rconnect"]) $(b).disabled = true;
 }
-$("u-connect").addEventListener("click", connect);
+$("u-connect").addEventListener("click", () => connect());
 // Through the monitor so a live view is stopped first.
 $("u-disconnect").addEventListener("click", async () => {
   await mon?.disconnectAll();
@@ -632,10 +658,15 @@ $("install").addEventListener("click", install);
 $("rconnect").addEventListener("click", rconnect);
 $("rinstall").addEventListener("click", rinstall);
 navigator.serial?.addEventListener("disconnect", (e) => {
-  if (!busy && link && e.target === link.port) disconnect();
+  if (link && e.target === link.port) dropped();
+});
+navigator.serial?.addEventListener("connect", async (e) => {
+  if (!lostPort || e.target !== lostPort) return;
+  await sleep(500); // Windows needs a moment before it opens
+  if (lostPort) connect(lostPort);
 });
 mon = initMonitor({
-  connect,
+  connect: () => connect(),
   disconnect,
   current: () => (connected && link?.alive && info ? { link, info } : null),
 });

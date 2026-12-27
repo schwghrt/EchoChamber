@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d };
-export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2", 3: "devkit" };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68 };
+export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -101,7 +101,7 @@ export function decodeStatus(p, head) {
 export function encodeStatus(r, seq = 0) {
   const p = new Uint8Array(40);
   const v = new DataView(p.buffer);
-  const devCode = { EchoBridgeV2: 1, EchoPhoneV2: 2, devkit: 3 }[r.dev] || 1;
+  const devCode = { EchoBridgeV2: 1, EchoPhoneV2: 2 }[r.dev] || 1;
   const src = parseInt((r.id || "").split("-")[1] || "0", 16);
   v.setUint32(0, r.utc || 0, true);
   v.setUint32(4, Math.floor((r.t || 0) / 1000), true);
@@ -135,7 +135,7 @@ export function encodeStatus(r, seq = 0) {
 
 // Any message: header + payload + CRC (demo data and tests).
 export function encodeFrame(msg, payload, id = "EB-0000", dev = "EchoBridgeV2", seq = 0) {
-  const devCode = { EchoBridgeV2: 1, EchoPhoneV2: 2, devkit: 3 }[dev] || 1;
+  const devCode = { EchoBridgeV2: 1, EchoPhoneV2: 2 }[dev] || 1;
   const src = parseInt((id || "").split("-")[1] || "0", 16);
   const n = payload.length;
   const f = new Uint8Array(HEADER + n + 2);
@@ -242,6 +242,31 @@ export function encodeCpu(c) {
   return p;
 }
 
+// MSG_POWER (USB only, Echo Bridge): the power state, why, and what's next.
+export const POWER_STATES = ["awake", "quiet", "ready", "asleep", "listening"];
+export function decodePower(p) {
+  if (p.length < 44) return null;
+  const text = (o) => {
+    let s = "";
+    for (let i = o; i < o + 20 && p[i]; i++) s += String.fromCharCode(p[i]);
+    return s === "-" ? "" : s;
+  };
+  const next = p[2] | (p[3] << 8);
+  return {
+    state: POWER_STATES[p[0]] || "awake",
+    onBattery: !!(p[1] & 1), standbyOn: !!(p[1] & 2), sleepOnUsb: !!(p[1] & 4), dark: !!(p[1] & 8),
+    nextS: next === 0xffff ? null : next / 10,
+    why: text(4), woke: text(24),
+  };
+}
+export function encodePower(r) {
+  const p = new Uint8Array(44);
+  const next = r.nextS == null ? 0xffff : Math.round(r.nextS * 10);
+  p.set([POWER_STATES.indexOf(r.state), (r.onBattery ? 1 : 0) | (r.standbyOn ? 2 : 0) | (r.sleepOnUsb ? 4 : 0) | (r.dark ? 8 : 0), next & 255, next >> 8]);
+  [r.why || "-", r.woke || "-"].forEach((s, k) => [...s].slice(0, 19).forEach((c, i) => (p[4 + 20 * k + i] = c.charCodeAt(0))));
+  return p;
+}
+
 export function describeFrame(h) {
   const p = h.payload;
   if (h.msg === MSG.TEXT) return `"${String.fromCharCode(...p)}"`;
@@ -265,6 +290,11 @@ export function describeFrame(h) {
     if (!c) return "cpu (too short)";
     const f = (v) => (v == null ? "?" : v.toFixed(0) + " %");
     return `core 0 ${f(c.cores[0])}, core 1 ${f(c.cores[1])}, audio ${f(c.audioAvg)} (worst ${f(c.audioWorst)})` + (c.tasks.length ? "; " + c.tasks.slice(0, 5).map((t) => `${t.name} ${t.load.toFixed(1)}`).join(", ") : "");
+  }
+  if (h.msg === MSG.POWER) {
+    const w = decodePower(p);
+    if (!w) return "power (too short)";
+    return `${w.state}${w.why ? ` (${w.why})` : ""}${w.nextS == null ? "" : `, next in ${w.nextS.toFixed(1)} s`}`;
   }
   if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
   return `${p.length} bytes`;
@@ -301,4 +331,90 @@ export function fromBase64(b) {
   } catch {
     return null;
   }
+}
+
+// MSG_LOOP: what every step of the audio loop is doing (Audio tab, USB only).
+// Same lists, same order as src/audio/loop_report.h; written by
+// loopReportPayload(). A newer unit may send more at the end of each list.
+const LOOP_FLAGS = [
+  "readFailed", "dataOut", "garbage", "micARead", "micBRead", "tapRead", "radioBassCut",
+  "inUse", "settling", "lineCheck", "neighbourNoise", "caveVoice", "roomListening", "roomSame", "roomShift", "ringOut", "ringIn",
+  "headsetIn", "radioIn", "ptt", "call", "headsetMicOpen", "builtInOpen", "testTone", "lineOnCore0", "loopback",
+  "squealWatch", "beamOn", "beamSteering",
+  "lineOn", "lineEcho", "lineLearning", "lineTalker", "lineProbing",
+  "headsetOn", "headsetEcho", "headsetLearning", "headsetTalker", "headsetProbing",
+  "speakerOn", "speakerEcho", "speakerLearning", "speakerTalker",
+  "core0Late", "caveMuted",
+  "selfTest", "levellersOn", "caveHold", "caveGateOn", "caveGateOpen", "echoDecides", "echoFloorOn", "noPhones",
+  "micOpen", "speakerMuted", "prompt", "promptLocal",
+  "radioReceiving", "radioSending", "radioKeyed", "radioBreak", "radioTones",
+  "howlOn", "caveNotch", "micNotch", "caveSendLevel", "radioSendLevel", "voiceBand", "speakerBassCut", "headsetBassCut",
+  "limitCave", "limitRadio", "limitHeadset", "limitSpeaker", "limitPhone",
+  "voiceTap",
+  "sidetone", "phoneTone", "testNoise", "overLimit", "cancellersHold",
+  "headsetRead", "radioRead",
+];
+const LOOP_LEVELS = [
+  "caveRaw", "caveIn", "caveClean", "caveMix", "headsetRaw", "headsetClean", "micA", "micB", "speakerTap", "beam", "builtInClean",
+  "micMix", "radioRaw", "radioCut", "radioMix", "phoneIn", "promptMix", "caveSum", "radioSum",
+  "caveOut", "radioOut", "headsetOut", "speakerOut", "phoneOut", "activity", "gateThreshold", "echoFloor",
+  "caveNoise", "activityThreshold", "radioThreshold",
+];
+const LOOP_GAINS = [
+  "caveGate", "keyedLevel", "speaker", "speakerMute", "headset", "sidetone",
+  "limitCave", "limitRadio", "limitHeadset", "limitSpeaker", "limitPhone", "roomDuck",
+  "caveLevel", "headsetMicLevel", "builtInLevel", "radioLevel", "caveSendLevel", "radioSendLevel",
+];
+export const LOOP_PARTS = [
+  "peaks", "resampleIn", "dataIn", "ready", "squeal", "beam", "lineCanceller", "headsetCanceller", "speakerAndWait",
+  "mixSetup", "mixLoop", "outputs", "resampleOut",
+];
+const LOOP_COUNTS = [
+  "readErrors", "rxRestarts", "clockRebuilds", "garbage", "overLimit", "core0Late", "radioTimeouts", "sidetoneSqueals",
+  "lineRestores", "headsetRestores", "speakerRestarts", "beamSwitches", "dataFrames", "dataBad",
+];
+
+// -> { block, blocks, now(flag), seen(flag), level, gain, line, headset, speaker, ... }
+// Levels in dBFS, -Infinity = silence, null = not measured (that step didn't
+// run). Gains in dB, null = not in use.
+export function decodeLoop(p) {
+  if (p.length < 100) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  let o = 0;
+  const u8 = () => v.getUint8(o++), i8 = () => v.getInt8(o++), u16 = () => ((o += 2), v.getUint16(o - 2, true));
+  const levelDb = () => ((b) => (b === 255 ? null : b === 254 ? -Infinity : -b / 2))(u8());
+  const gainDb = () => ((b) => (b === -128 ? null : b / 2))(i8());
+  const bits = (at) => {
+    const r = {};
+    LOOP_FLAGS.forEach((k, i) => (r[k] = !!((p[at + (i >> 3)] >> (i & 7)) & 1)));
+    return r;
+  };
+  const list = (names, read) => {
+    const r = {}, n = u8();
+    for (let i = 0; i < n; i++) {
+      const x = read();
+      if (names[i]) r[names[i]] = x;
+    }
+    return r;
+  };
+  const r = { block: v.getUint32(0, true), blocks: p[4], now: bits(5), seen: bits(17) };
+  o = 29;
+  r.level = list(LOOP_LEVELS, levelDb);
+  r.gain = list(LOOP_GAINS, gainDb);
+  const canceller = () => ({ removed: gainDb(), echo: gainDb(), delayMs: u8(), load: u8() / 2 });
+  r.line = canceller();
+  r.headset = canceller();
+  r.speaker = canceller();
+  r.echoLeft = gainDb();
+  r.beam = { angle: i8(), spread: u8() / 10, match: gainDb() };
+  r.room = { score: u8() / 10, need: u8() / 10, leadMs: i8() };
+  r.notchHz = { cave: u16(), mic: u16() };
+  r.toneShare = gainDb();
+  r.time = { longest: u16(), mhz: u16(), avg: u8() / 2, worst: u8() };
+  for (const k of ["read", "busWrite", "speakerWrite"]) r.time[k] = { avg: u16(), max: u16() };
+  r.time.parts = list(LOOP_PARTS, u16);
+  r.count = {};
+  for (const k of LOOP_COUNTS) r.count[k] = u16();
+  r.dataBand = levelDb();
+  return r;
 }

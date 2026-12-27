@@ -71,8 +71,8 @@ one line, `BUS ` + the frame in hex, among the normal log lines:
 | 0 | STX 0xEC |
 | 1 | LEN, payload length |
 | 2 | SEQ, sender's frame counter |
-| 3-4 | SRC, sender unit ID (last two MAC bytes; shown as EB-/EP-/DK-xxxx) |
-| 5 | DEV: 1 Echo Bridge, 2 Echo Phone, 3 devkit |
+| 3-4 | SRC, sender unit ID (last two MAC bytes; shown as EB-/EP-xxxx) |
+| 5 | DEV: 1 Echo Bridge, 2 Echo Phone (3 was the devkit) |
 | 6 | MSG, message id |
 | 7.. | payload |
 | end | CRC-16/MCRF4XX over LEN..payload plus the message's CRC_EXTRA byte |
@@ -83,6 +83,26 @@ line and ring, who's talking, what's plugged in, volumes, levels in and out
 this device has. Byte layout: `src/telemetry/packet.h` (firmware) and
 `packets.js` (page); keep them in step. Messages may grow at the end; a
 layout change otherwise needs a new CRC_EXTRA.
+
+MSG 11 POWER (44 bytes, Echo Bridge, USB only: on every change and once a
+second): the power state (awake, quiet, getting ready, asleep, listening), what
+keeps it there, the time to the next state and what last woke it. The states
+and their rules: `src/app/power_state.h`. With the USB cable in, a Bridge stays
+awake or quiet; `standby usb` lets it sleep on USB so the rest can be seen. The
+page sends no `mon on` while the unit sleeps, because typing wakes it.
+
+MSG 12 LOOP (177 bytes, Echo Bridge, USB only, 10 a second while the Audio tab
+is open): what each step of the audio loop did in the last 100 ms (ten 10 ms
+blocks). Every flag comes twice, as it is now and whether it was on in any of
+the ten blocks, so a flicker of one block still shows. Also levels, gains, the
+echo cancellers, the mic beam and the time each step takes. No sound is sent.
+It takes about a third of the serial link, so it needs its own switch: the page
+sends `mon audio on` after `mon on`, and `mon audio off` when you leave the tab;
+it also stops with `mon`. Collected in `src/audio/loop_report.*`, shown by
+`audio-loop.js`. The lists there and in `packets.js` must stay in step; add new
+entries at the end. `?demo#audio` plays sample data, made on a PC by the real
+audio code: `sh tools/audio_compare/run.sh sample` (run it again after a change
+to the layout).
 
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has

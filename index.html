@@ -90,8 +90,8 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
   @page{margin:12mm}
 }
 /* Tabs */
-.tabs{display:flex;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
-.tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
+.tabs{display:flex;overflow-x:auto;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
 /* Monitor */
 .bar i.busy{width:30%!important;animation:slide 1.2s ease-in-out infinite alternate}
@@ -148,6 +148,49 @@ table.nums td:last-child{text-align:right}
 .cbar{height:8px;border-radius:4px;background:var(--rock3);overflow:hidden;margin-top:4px}.cbar i{display:block;height:100%;background:var(--teal)}.cbar.hot i{background:var(--clay)}.cbar.idle i{background:var(--mute);opacity:.5}
 table.tasks td small{display:block;color:var(--mute);font-size:12.5px}table.tasks td:nth-child(3){min-width:110px}table.tasks .cbar{margin-top:3px}
 table.tasks .warnc{color:var(--red)}
+.pst{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;list-style:none;margin:0 0 12px;padding:0}
+.pst li{border:1px solid var(--line);border-radius:8px;background:var(--rock2);padding:9px 10px;color:var(--mute);font-size:13px;line-height:1.35}
+.pst li b{display:block;font:800 16px Archivo,sans-serif}
+.pst li.on{background:var(--teal);border-color:var(--teal);color:var(--tealink)}
+.pstw{margin:0;font-size:16px}.pstw+.pstw{color:var(--mute);font-size:14px;margin-top:2px}
+@media(max-width:620px){.pst{grid-template-columns:1fr}.pst li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 10px}}
+/* Audio loop: one panel per step, a row per piece of it */
+main.wide{max-width:1640px}
+#a-body>*{margin-top:14px}
+#a-steps{columns:3 440px;column-gap:14px;margin-bottom:0}
+.astep{padding:14px 18px 4px;break-inside:avoid;margin-bottom:14px}
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:10px}
+.ahead .num{border-color:var(--teal);color:var(--teal)}
+.ahead h3{font:800 22px/1.1 Archivo,sans-serif;margin:0}
+.ahead p{margin:0;color:var(--mute);font-size:15px;flex:1 1 240px}
+.atime{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.arow{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr);gap:5px 16px;padding:7px 0;border-top:1px solid var(--line);align-items:start}
+.an b{display:block;font-weight:600;font-size:15px;line-height:1.35}
+.an code{font:12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);overflow-wrap:anywhere}
+.arow .chip{display:inline-block;font-size:13.5px;padding:2px 9px;margin:0}
+.as:empty,.am:empty{display:none}
+.as small{display:block;color:var(--mute);font-size:13.5px;line-height:1.45;margin-top:4px;font-variant-numeric:tabular-nums}
+.am{grid-column:2;display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.9em;gap:5px 10px;align-items:center;font-size:13.5px}
+.am .lab{color:var(--mute)}.am .val{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.am .meter i{transition:width .1s linear}
+.am .meter b{background:var(--clay);opacity:1}
+.chip.off{border-style:dashed}
+.askip{color:var(--clay);margin:0 0 10px}
+.astep.skip .arows{opacity:.3}
+.abar{position:relative;display:flex;height:22px;border-radius:5px;background:var(--rock3);margin:4px 0 10px}
+.abar i:first-child{border-radius:5px 0 0 5px}
+.abar i{border-right:2px solid var(--rock2)}
+.abar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.b0{background:#4f7fa3}.b1{background:#9aa39f}.b2{background:#6cc3b5}.b3{background:#d79a5b}.b4{background:#a98bc4}
+.akey{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;font-variant-numeric:tabular-nums}
+.akey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}.akey .free{background:var(--rock3);border:1px solid var(--line)}
+.abud p{margin:8px 0 0;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.achg{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:14px;line-height:1.7}
+.achg time{color:var(--mute);font-variant-numeric:tabular-nums;margin-right:10px}.achg b{font-weight:600;color:var(--mute)}.achg b.on{color:var(--teal)}
+.alegend .chip{margin:0;padding:2px 9px}
+.alegend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px;color:var(--mute)}
+@media(max-width:560px){.arow{grid-template-columns:minmax(0,1fr)}.am{grid-column:1}.an b{display:inline}.an code{margin-left:8px}}
+@media(prefers-reduced-motion:reduce){.am .meter i{transition:none}}
 .steps10{display:flex;gap:3px;margin:4px 0 10px}
 .steps10 i{flex:1;height:14px;border-radius:2px;background:var(--rock3)}
 .steps10 i.on{background:var(--teal)}
@@ -353,6 +396,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <nav class="tabs" role="tablist" aria-label="Echo Chamber">
     <button role="tab" id="t-update" aria-controls="p-update" aria-selected="true">Update</button>
     <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
+    <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
@@ -436,6 +480,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="grid">
         <section class="panel card" aria-labelledby="h-pow"><h3 id="h-pow">Power</h3><div id="m-power"></div></section>
         <section class="panel card" aria-labelledby="h-now"><h3 id="h-now">Right now</h3><div id="m-now"></div></section>
+        <section class="panel card" aria-labelledby="h-pst" id="m-pstcard" hidden style="grid-column:1/-1"><h3 id="h-pst">Power state</h3><div id="m-pst"></div></section>
         <section class="panel card" aria-labelledby="h-lv" style="grid-column:1/-1"><h3 id="h-lv">Audio levels (dBFS)</h3><div class="meters" id="m-levels"></div></section>
         <section class="panel card" aria-labelledby="h-dsp"><h3 id="h-dsp">Gain riders and echo cancellers</h3><div id="m-dsp"></div></section>
         <section class="panel card" aria-labelledby="h-vol"><h3 id="h-vol">Volume and plugged in</h3><div id="m-vol"></div></section>
@@ -444,6 +489,35 @@ svg.beamdial .mic{fill:var(--ink)}
         <section class="panel card" aria-labelledby="h-ev" style="grid-column:1/-1"><h3 id="h-ev">Event log</h3>
           <div class="tools"><input type="search" id="m-filter" placeholder="Filter, e.g. ring or power" aria-label="Filter events"><button id="m-clear">Clear</button><button id="m-save">Save</button></div>
           <pre class="evlog" id="m-events" aria-live="off"></pre></section>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-audio" aria-labelledby="t-audio" hidden>
+    <div class="panel connectbox" id="a-connect">
+      <h2>Audio loop</h2>
+      <p class="sub" style="margin:0 0 14px">Every 10 ms the Bridge goes through six steps: read, look, get ready, clean, mix and send. This shows what each of them is doing, 10 times a second. Watching doesn't change the sound.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
+      <div class="row"><button id="a-demo">Show sample data</button></div>
+      <div class="msg" id="a-cmsg" role="status"></div>
+    </div>
+    <div id="a-live" hidden>
+      <div class="panel mbar">
+        <span class="who" id="a-who"></span>
+        <span class="sample" id="a-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="a-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="a-hold" class="small" aria-pressed="false">Hold</button>
+        <button id="a-save" class="small" title="Every value of the last minute, as a table">Save last minute</button>
+        <button id="a-stop" class="small">Disconnect</button>
+      </div>
+      <div class="msg" id="a-msg" role="status"></div>
+      <div id="a-body" hidden>
+        <section class="panel card abud" aria-labelledby="h-abud"><h3 id="h-abud">Where the 10 ms go</h3>
+          <div class="abar" id="a-budget"></div><div class="akey" id="a-bkey"></div><p id="a-btxt"></p></section>
+        <div id="a-steps"></div>
+        <section class="panel card" aria-labelledby="h-achg"><h3 id="h-achg">What just changed</h3><ul class="achg" id="a-changes"></ul></section>
+        <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>Levels are the loudest sample, in dBFS (0 is full scale). The line across a bar is the level it has to beat.</span></p>
       </div>
     </div>
   </div>

@@ -64,6 +64,7 @@ const GROUPS = {
   limiter: ["Output limiter", "Never past its ceiling; lets go afterwards."],
   leveller: ["Leveller (ALC)", "Brings quiet speech to −20 dBFS, ignores a click, turns loud speech down, leaves line hiss alone."],
   "cave gate": ["Cave line gate", "Keeps an idle line's hiss off the speaker and headset; opens on speech, even quiet speech."],
+  "echo floor": ["Cave line echo floor", "Our own echo from the cave line can't turn the cave leveller up; a talker over it still does."],
   "voice band filter": ["Voice band filter", "The 300–3400 Hz send filter on the cave line and radio."],
   "same room": ["Same room (squeal guard)", "The PA trick's shift moves voice up cleanly; the detector finds a made-up talker near us under our own loud speaker, and isn't fooled by the speaker alone."],
   modem: ["Line modem", "A data frame through 30 dB of line loss and noise."],

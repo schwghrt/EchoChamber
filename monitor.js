@@ -14,11 +14,12 @@
 
 import { initTests, testsOnLine } from "./tests.js";
 import { initTranscript, transcriptOnLine, stopTranscript } from "./transcript.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, encodeFrame, DEV, MSG } from "./packets.js";
+import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const DEV_NAME = { EchoBridgeV2: "Echo Bridge V2", EchoPhoneV2: "Echo Phone V2", devkit: "Devkit" };
+const DEV_NAME = { EchoBridgeV2: "Echo Bridge V2", EchoPhoneV2: "Echo Phone V2" };
 const KEEPALIVE_MS = 60000; // the unit stops after 180 s without one
 const STALE_MS = 2000;
 const MAX_LINES = 2000;
@@ -37,11 +38,12 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "network", "log", "tests", "settings", "transcript"];
+const TABS = ["update", "monitor", "audio", "network", "log", "tests", "settings", "transcript"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
+let power = null; // this unit's last MSG_POWER, plus since / slept (ms); null = none (Echo Phone, older firmware)
 let keepTimer = null, staleTimer = null, demoTimer = null;
 const units = new Map(); // id -> { rec, at, local, dist }
 // Units heard on the cave line (BATTERY / AUDIO / HELLO broadcasts, Sam
@@ -143,7 +145,7 @@ function chip(text, cls = "") {
 function render(r) {
   const dev = DEV_NAME[r.dev] || r.dev;
   const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
-  $("n-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+  $("n-who").innerHTML = $("a-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
 
   // Power
   const b = r.bat || {};
@@ -155,7 +157,7 @@ function render(r) {
   p += `<dl class="state"><dt>Supply</dt><dd>${esc(CHG[b.chg] || b.chg || "—")}</dd>`;
   if (b.in && b.mv) p += `<dt>Voltage</dt><dd>${(b.mv / 1000).toFixed(2)} V</dd>`;
   if (b.ma != null) p += `<dt>Draw</dt><dd>${Math.abs(b.ma)} mA ${b.ma < 0 ? "from the battery" : "into the battery"}</dd>`;
-  p += `<dt>State</dt><dd>${esc(PWR[r.pwr] || r.pwr || "—")}</dd>`;
+  if (!power) p += `<dt>State</dt><dd>${esc(PWR[r.pwr] || r.pwr || "—")}</dd>`; // else it has its own card
   if (r.cpu != null) p += `<dt>Audio CPU</dt><dd>${r.cpu} %</dd>`;
   $("m-power").innerHTML = p + "</dl>";
 
@@ -209,6 +211,49 @@ function render(r) {
       <circle cx="60" cy="60" r="5" fill="#e8e2d6"/><text x="60" y="9" text-anchor="middle" font-size="9" fill="#9aa39f">logo</text></svg>
       <dl class="state"><dt>Pointing</dt><dd>${bm.az}°</dd><dt>Spread</dt><dd>${bm.spread.toFixed(1)} dB</dd><dt>Switches</dt><dd>${bm.sw}</dd><dt>Beam</dt><dd>${bm.on ? "on" : "off (mic A only)"}</dd></dl></div>`;
   }
+}
+
+// Power state card (Sam, 2026-12-26): which of the Bridge's five power states
+// it's in, what keeps it there and what comes next (src/app/power_state.h).
+const PSTATE = [
+  ["awake", "Awake", "full speed"],
+  ["quiet", "Quiet", "amps off, dim"],
+  ["ready", "Getting ready", "about 2 s"],
+  ["asleep", "Asleep", "blinks every 3 s"],
+  ["listening", "Listening", "was that a voice?"],
+];
+// The firmware's short reasons, in words. Anything else is shown as it is.
+const PWHY = {
+  poke: "a console command", PTT: "someone talking here", call: "a cell call", "audio level": "sound on the cave line or radio",
+  "ring alert": "ringing", "phone plugged in": "a cell phone is plugged in", ringing: "it's ringing", talking: "someone is talking here",
+  prompt: "a voice prompt", "line check": "it's checking the cave line", "sending data": "it's sending data", "radio keyed": "the radio is sending",
+  "standby off": "standby is switched off", console: "typing on the console", activity: "someone using it",
+};
+const IN_USE = ["PTT", "call", "ring alert", "ringing out", "loopback"];
+function takePower(p) {
+  const now = Date.now(), was = power;
+  p.since = was && was.state === p.state ? was.since : now;
+  p.slept = was?.slept || 0;
+  if (was?.state === "asleep" && p.state !== "asleep") p.slept = now - was.since;
+  power = p;
+  lastAt = now;
+  $("m-stale").textContent = "";
+  drawPower();
+}
+function drawPower() {
+  $("m-pstcard").hidden = !power;
+  if (!power) return;
+  const p = power, why = PWHY[p.why] || p.why, secs = p.nextS == null ? "" : `${Math.ceil(p.nextS)} s`;
+  let line = "", more = p.woke ? `Last woken by: ${PWHY[p.woke] || p.woke}${p.slept ? `, after ${uptime(p.slept)} asleep` : ""}.` : "";
+  if (p.state === "awake") line = IN_USE.includes(p.why) ? `In use: ${why}.` : `Last use: ${why}. ${secs ? `Goes quiet in ${secs}.` : ""}`;
+  else if (p.state === "quiet" && p.why === "on USB") line = `Stays up because it's on USB power. It only sleeps on battery.${p.dark ? " Unused for hours, so the LEDs are off." : ""}`;
+  else if (p.state === "quiet") line = p.why ? `Can't sleep yet: ${why}.` : `Goes to sleep in ${secs || "a moment"}.`;
+  else if (p.state === "ready") line = "Switching on the voice detectors and stopping the audio.";
+  else if (p.state === "asleep") line = `Asleep for ${uptime(Date.now() - p.since)}. A button, a ring, a voice or a cell phone wakes it.`;
+  else line = "A sound woke it. If nothing more comes within 2 s, it goes back to sleep.";
+  $("m-pst").innerHTML =
+    `<ol class="pst">${PSTATE.map(([k, name, sub]) => `<li class="${k === p.state ? "on" : ""}"${k === p.state ? ' aria-current="step"' : ""}><b>${name}</b>${sub}</li>`).join("")}</ol>` +
+    `<p class="pstw">${esc(line)}</p>${more ? `<p class="pstw">${esc(more)}</p>` : ""}`;
 }
 
 // Processor card (Sam, 2026-12-20): both cores, the audio task's share of
@@ -398,9 +443,22 @@ function frame(f, hex) {
   }
   if (!mode) return;
   const local = h.id === localId || (mode === "demo" && h.id === "EB-3F2A");
+  if (h.msg === MSG.LOOP) { // 10 a second: not on the bus console
+    const r = decodeLoop(h.payload);
+    if (local && r) {
+      lastAt = Date.now();
+      takeLoop(mode === "demo" ? sampleTimes(r) : r);
+    }
+    return;
+  }
   if (h.msg === MSG.CPU) {
     const c = decodeCpu(h.payload);
     if (local && c) drawCpu(c);
+    return busLine("mon", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
+  }
+  if (h.msg === MSG.POWER) {
+    const p = decodePower(h.payload);
+    if (local && p) takePower(p);
     return busLine("mon", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
   if (h.msg === MSG.STATUS) {
@@ -433,12 +491,14 @@ function showLive(on) {
   $("m-connect").hidden = on;
   $("m-live").hidden = !on;
   $("n-connect").hidden = on;
+  $("a-connect").hidden = on;
+  $("a-live").hidden = !on;
   $("n-live").hidden = !on;
-  $("m-sample").hidden = $("n-sample").hidden = mode !== "demo";
+  $("m-sample").hidden = $("n-sample").hidden = $("a-sample").hidden = mode !== "demo";
   // Sample data has no port to close: the button just ends it.
-  $("m-stop").textContent = $("n-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
+  $("m-stop").textContent = $("n-stop").textContent = $("a-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
 }
-const wanted = () => tab === "monitor" || tab === "network";
+const wanted = () => tab === "monitor" || tab === "network" || tab === "audio";
 
 async function startLive() {
   const cur = api.current();
@@ -446,7 +506,9 @@ async function startLive() {
   stopDemo();
   const { link } = cur;
   mode = "live";
-  for (const el of [$("m-msg"), $("n-msg")]) msg(el, "Starting the live view…");
+  power = null;
+  drawPower();
+  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg")]) msg(el, "Starting the live view…");
   try {
     await link.send("mon on\r");
     const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
@@ -454,21 +516,40 @@ async function startLive() {
     localLabel = r[2] || "";
   } catch {
     mode = null;
-    for (const el of [$("m-msg"), $("n-msg")])
+    for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg")])
       msg(el, "This unit's firmware doesn't have the live view yet. Update it on the Update tab first, then come back.", "note");
     return;
   }
-  for (const el of [$("m-msg"), $("n-msg")]) msg(el, "");
+  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg")]) msg(el, "");
   showLive(true);
+  if (tab === "audio") loopLive(link, true);
   drawBus();
   clearInterval(keepTimer);
-  keepTimer = setInterval(() => api.current()?.link.send("mon on\r").catch(() => {}), KEEPALIVE_MS);
+  // Not while it sleeps or is about to: anything typed wakes it. It keeps streaming by itself then.
+  keepTimer = setInterval(() => {
+    if (power?.state !== "asleep" && power?.state !== "ready") api.current()?.link.send("mon on\r").catch(() => {});
+  }, KEEPALIVE_MS);
+}
+// A unit that restarted has forgotten that we're watching.
+let resumedAt = 0;
+async function resume() {
+  const link = api.current()?.link;
+  if (!link || Date.now() - resumedAt < 5000) return;
+  resumedAt = Date.now();
+  try {
+    await link.send("mon on\r");
+    await link.waitFor(/MONITOR on/, 2500);
+    if (tab !== "audio") return;
+    loopGone();
+    await loopLive(link, true, true);
+  } catch {}
 }
 async function stopLive() {
   clearInterval(keepTimer);
   keepTimer = null;
   if (mode === "live") {
     mode = null;
+    loopGone(); // `mon off` stops it too
     try { await api.current()?.link.send("mon off\r"); } catch {}
   }
 }
@@ -550,7 +631,7 @@ async function sendFrame(e) {
 const CODE_NAMES = {
   0x0001: "Start", 0x0002: "Log cleared",
   0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back", 0x0013: "No voice prompts", 0x0014: "Voice prompts written",
-  0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB", 0x0103: "Battery cut (power lost)",
+  0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB", 0x0103: "Battery cut (power lost)", 0x0104: "Standby got stuck", 0x0105: "Not going to sleep",
   0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble", 0x0203: "Audio clock wrong", 0x0204: "Codec clock changed",
   0x0300: "PTT stuck", 0x0301: "Radio send limit",
   0x0400: "Factory step", 0x0401: "Factory test passed", 0x0402: "Factory test FAILED", 0x0403: "Factory flash test",
@@ -605,6 +686,8 @@ function details(e) {
     case 0x0010: return `${(p[0] / 1024).toFixed(0)} KB`;
     case 0x0100: return ["", "power button", "idle on battery", "battery critical", "USB unplugged while off"][p[0]] || "";
     case 0x0101: return `${p[0]} %, ${(p[1] / 1000).toFixed(2)} V`;
+    case 0x0105: return `unused for ${p[0]} min`;
+    case 0x0104: return `slept ${p[1]} s first, ${p[0]} time${p[0] === 1 ? "" : "s"} since the start`;
     case 0x0200: return `codec ${String.fromCharCode(p[0])}, ${p[1] ? "fine after" : "still bad"}`;
     case 0x0201: return `codec ${String.fromCharCode(p[0])}`;
     case 0x0202: return `${p[0] < 0 ? `${-p[0]} extra blocks (window spanned a restart)` : `${p[0]} blocks missed`}, ${p[1]} read errors, ${p[2]} late, ${p[3]} overloaded, worst load ${p[4]} %`;
@@ -689,6 +772,7 @@ const loadSettings = () => userCmd("", "");
 export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
+  initLoop();
   initTranscript(hooks);
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
@@ -696,6 +780,8 @@ export function initMonitor(hooks) {
   $("l-clear").addEventListener("click", clearLog);
   $("m-demo").addEventListener("click", startDemo);
   $("n-demo").addEventListener("click", startDemo);
+  $("a-demo").addEventListener("click", startDemo);
+  $("a-stop").addEventListener("click", stopAndDisconnect);
   $("m-stop").addEventListener("click", stopAndDisconnect);
   $("n-stop").addEventListener("click", stopAndDisconnect);
   for (const p of ["m", "n"]) {
@@ -724,13 +810,16 @@ export function initMonitor(hooks) {
   $("n-save").addEventListener("click", () => save(`echo-bus-${stamp()}.txt`, bus.map((b) => `${b.at.toISOString()}  ${b.id}  ${b.type}  ${b.body}`).join("\n") + "\n"));
   clearInterval(staleTimer);
   staleTimer = setInterval(() => {
-    if (mode === "live" && lastAt && Date.now() - lastAt > STALE_MS)
+    // Asleep it reports every 3 s, and nothing for up to 5 s while getting ready.
+    const late = power?.state === "asleep" || power?.state === "ready" ? 10000 : STALE_MS;
+    if (mode === "live" && lastAt && Date.now() - lastAt > late)
       $("m-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
+    if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
     if (!$("p-network").hidden) drawRoster();
   }, 1000);
   requestAnimationFrame(animate);
   if (/[?&]demo\b/.test(location.search)) {
-    selectTab(location.hash === "#network" ? "network" : "monitor");
+    selectTab(["#network", "#audio"].includes(location.hash) ? location.hash.slice(1) : "monitor");
     startDemo();
   }
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
@@ -744,8 +833,10 @@ async function selectTab(t) {
     $("t-" + x).setAttribute("aria-selected", String(x === t));
     $("p-" + x).hidden = x !== t;
   }
+  document.querySelector("main").classList.toggle("wide", t === "audio");
   if (!wanted()) await stopLive();
   else if (!mode && api.current()) await startLive();
+  else if (mode === "live" && api.current()) loopLive(api.current().link, t === "audio");
   if (t === "settings") loadSettings();
 }
 function onConnected() {
@@ -754,6 +845,7 @@ function onConnected() {
 }
 function onDisconnected() {
   clearInterval(keepTimer);
+  loopGone();
   stopTranscript(true);
   if (tab === "settings") loadSettings();
   if (mode === "live") {
@@ -770,6 +862,7 @@ function startDemo() {
   stopLive();
   stopDemo();
   mode = "demo";
+  power = null;
   units.clear();
   heard.clear();
   events.length = 0;
@@ -777,6 +870,7 @@ function startDemo() {
   meterKeys = "";
   localId = "EB-3F2A";
   showLive(true);
+  startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
     { id: "EP-51C0", dev: "EchoPhoneV2", dist: 420, pct: 64 },
@@ -786,7 +880,7 @@ function startDemo() {
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
   demoTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000, cyc = s % 60;
-    const phase = cyc < 6 ? "idle" : cyc < 12 ? "ringin" : cyc < 20 ? "ptt" : cyc < 28 ? "cave" : cyc < 36 ? "radio" : cyc < 50 ? "call" : "idle2";
+    const phase = cyc < 6 ? "idle" : cyc < 12 ? "ringin" : cyc < 20 ? "ptt" : cyc < 28 ? "cave" : cyc < 36 ? "radio" : cyc < 46 ? "call" : cyc < 51 ? "idle2" : cyc < 53 ? "ready" : "asleep";
     if (phase !== lastPhase) {
       const ev = {
         idle: ["[power] awake (button)"],
@@ -795,16 +889,25 @@ function startDemo() {
         cave: ["[app] PTT release (internal mic)", "[radio] unkeyed", "[cave] phones on the line (voice, echo -31.8 dB)"],
         radio: ["[radio] receiving"],
         call: ["[app] phone plugged in", "[cell] call up: bridging phone <-> cave line"],
-        idle2: ["[cell] call ended", "[power] quiet: amps off, LEDs dim, CPU 80 MHz"],
+        idle2: ["[cell] call ended", "[app] phone unplugged", "[power] quiet: amps off, LEDs dim, CPU 160 MHz"],
+        ready: ["[power] standby: light sleep"],
+        asleep: [],
       }[phase];
       for (const e of ev) addEvent(e);
       lastPhase = phase;
     }
+    const pow = {
+      idle: ["awake", "button", 15 - cyc], ringin: ["awake", "ring alert"], ptt: ["awake", "PTT"], cave: ["awake", "audio level", 15],
+      radio: ["awake", "audio level", 15], call: ["awake", "call"], idle2: ["quiet", "", 51 - cyc], ready: ["ready", ""], asleep: ["asleep", ""],
+    }[phase];
+    if (step % 4 === 0 || power?.state !== pow[0])
+      onLine("BUS " + toHex(encodeFrame(MSG.POWER, encodePower({ state: pow[0], why: pow[1], nextS: pow[2], woke: s > 60 ? "button" : "", onBattery: true, standbyOn: true }), "EB-3F2A", "EchoBridgeV2", step)));
+    if (phase === "asleep" && step % 12) return void step++; // it reports on each blink
     const talk = { ptt: phase === "ptt" ? 1 : 0, hs: 0, cave: phase === "cave" || (phase === "call" && cyc % 6 < 3) ? 1 : 0, radio: phase === "radio" ? 1 : 0, call: phase === "call" ? 1 : 0 };
     const r = {
       id: "EB-3F2A", dev: "EchoBridgeV2", t: Math.round(s * 1000) + 3600000, utc: Math.floor(Date.now() / 1000),
-      bat: { in: 1, pct: 78, mv: 3921, ma: phase.startsWith("idle") ? -96 : -212, chg: "battery" },
-      pwr: phase === "idle2" ? "quiet" : "active", line: "phones", ring: phase === "ringin" ? "in" : "",
+      bat: { in: 1, pct: 78, mv: 3921, ma: phase === "asleep" ? -11 : phase.startsWith("idle") ? -96 : -212, chg: "battery" },
+      pwr: ["idle2", "ready", "asleep"].includes(phase) ? "quiet" : "active", line: "phones", ring: phase === "ringin" ? "in" : "",
       talk,
       in: {
         cave: talk.cave ? noise(-24, 6) : phase === "ringin" ? -8 : noise(-62),
@@ -823,7 +926,7 @@ function startDemo() {
       alc: { cave: 6.5 + Math.sin(s / 3), hsmic: 0, mic: talk.ptt ? 3.2 : 8.0, radio: 9.5 },
       erle: { spk: 21.4 + Math.sin(s) * 1.5, line: 18.2, hs: null },
       vol: [5, 5],
-      plug: { hs: 0, radio: 1, keyed: talk.ptt || talk.cave ? 1 : 0, phone: phase === "call" || phase === "idle2" ? 1 : 0, usb: phase === "call" ? 1 : 0 },
+      plug: { hs: 0, radio: 1, keyed: talk.ptt || talk.cave ? 1 : 0, phone: phase === "call" ? 1 : 0, usb: phase === "call" ? 1 : 0 },
       cpu: talk.call ? 41 : 27,
     };
     // Same path as a real unit: encode to an Echo Bus frame, then decode.
@@ -883,5 +986,6 @@ function startDemo() {
 function stopDemo() {
   clearInterval(demoTimer);
   demoTimer = null;
+  stopLoopDemo();
   if (mode === "demo") mode = null;
 }

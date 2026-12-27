@@ -23,6 +23,8 @@ const SHELL = [
   "index.html",
   "flasher.js",
   "monitor.js",
+  "audio-loop.js",
+  "audio-sample.txt",
   "packets.js",
   "tests.js",
   "transcript.js",
