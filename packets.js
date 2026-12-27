@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68 };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -267,6 +267,80 @@ export function encodePower(r) {
   return p;
 }
 
+// MSG_SLEEP (USB only, Echo Bridge, `mon sleep on`): everything that can keep it
+// awake or wake it. Bits in the order of powerstate::Cond (src/app/power_state.h)
+// and of WAKE_PINS (src/app/app.cpp). A newer unit may add bits at the end.
+const CONDS = [
+  "talking", "call", "loopback", "ringAlert", "ringingOut", "ringingIn", "ringSending", "phoneIn", "promptWaiting",
+  "promptPlaying", "lineCheck", "sendingData", "radioKeyed", "standbyOff", "onUsb", "typed", "stuck",
+];
+const WAKE_PINS = ["radioVoice", "caveVoice", "button", "ring", "phone", "charger"];
+const text20 = (p, o) => {
+  let s = "";
+  for (let i = o; i < o + 20 && p[i]; i++) s += String.fromCharCode(p[i]);
+  return s === "-" ? "" : s;
+};
+const NEVER = 0xffffffff;
+export function decodeSleep(p) {
+  if (p.length < 81) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength), u32 = (o) => v.getUint32(o, true), u16 = (o) => v.getUint16(o, true);
+  const bits = (names, x) => Object.fromEntries(names.map((k, i) => [k, !!((x >>> i) & 1)]));
+  const ago = (o) => (u32(o) === NEVER ? null : u32(o));
+  return {
+    nowMs: u32(0),
+    now: { ...bits(CONDS, u32(4)), pin: bits(WAKE_PINS, p[12]) },
+    seen: { ...bits(CONDS, u32(8)), pin: bits(WAKE_PINS, p[13]) },
+    unusedMs: u32(14), soundMs: ago(18), noteMs: ago(22), waitMs: u32(26),
+    quietMs: u16(30) * 100, sleepMs: u16(32) * 100, vadDb: v.getInt8(34),
+    noteWhy: text20(p, 35), held: text20(p, 55),
+    pulses: u32(75), stuck: u16(79),
+  };
+}
+export function encodeSleep(r) {
+  const p = new Uint8Array(81), v = new DataView(p.buffer);
+  const mask = (names, o = {}) => names.reduce((a, k, i) => (o[k] ? a | (1 << i) : a), 0) >>> 0;
+  const put = (s, o) => [...(s || "-")].slice(0, 19).forEach((c, i) => (p[o + i] = c.charCodeAt(0)));
+  [r.nowMs, mask(CONDS, r.now), mask(CONDS, r.seen || r.now)].forEach((x, i) => v.setUint32(4 * i, x, true));
+  p[12] = mask(WAKE_PINS, r.now.pin);
+  p[13] = mask(WAKE_PINS, (r.seen || r.now).pin);
+  [r.unusedMs, r.soundMs ?? NEVER, r.noteMs ?? NEVER, r.waitMs || 0].forEach((x, i) => v.setUint32(14 + 4 * i, x, true));
+  v.setUint16(30, r.quietMs / 100, true);
+  v.setUint16(32, r.sleepMs / 100, true);
+  v.setInt8(34, r.vadDb);
+  put(r.noteWhy, 35);
+  put(r.held, 55);
+  v.setUint32(75, r.pulses || 0, true);
+  v.setUint16(79, r.stuck || 0, true);
+  return p;
+}
+// MSG_SLEEP_LOG: one sleep, or one row of failed tries. An entry comes again
+// when it changes; same n = the same entry.
+const SLEEP_KIND = ["failed", "asleep", "woke"], SLEEP_VOICE = ["", "checking", "false", "real", "cut"];
+export function decodeSleepLog(p) {
+  if (p.length < 65) return null;
+  const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+  return {
+    n: v.getUint32(0, true), atMs: v.getUint32(4, true), ms: v.getUint32(8, true), times: v.getUint16(12, true),
+    kind: SLEEP_KIND[p[14]] || "woke", voice: SLEEP_VOICE[p[15]] || "", pct: p[16], starts: p[17],
+    before: lvl(v.getInt8(18)), after: lvl(v.getInt8(19)), why: text20(p, 20), then: text20(p, 40),
+    old: !!p[60], utc: v.getUint32(61, true),
+  };
+}
+export function encodeSleepLog(e) {
+  const p = new Uint8Array(65), v = new DataView(p.buffer);
+  v.setUint32(0, e.n, true);
+  v.setUint32(4, e.atMs, true);
+  v.setUint32(8, e.ms || 0, true);
+  v.setUint16(12, e.times || 1, true);
+  p.set([SLEEP_KIND.indexOf(e.kind), SLEEP_VOICE.indexOf(e.voice || ""), e.pct || 0, e.starts || 0], 14);
+  v.setInt8(18, e.before ?? NA8);
+  v.setInt8(19, e.after ?? NA8);
+  [e.why, e.then].forEach((s, k) => [...(s || "")].slice(0, 19).forEach((c, i) => (p[20 + 20 * k + i] = c.charCodeAt(0))));
+  p[60] = e.old ? 1 : 0;
+  v.setUint32(61, e.utc || 0, true);
+  return p;
+}
+
 export function describeFrame(h) {
   const p = h.payload;
   if (h.msg === MSG.TEXT) return `"${String.fromCharCode(...p)}"`;
@@ -295,6 +369,11 @@ export function describeFrame(h) {
     const w = decodePower(p);
     if (!w) return "power (too short)";
     return `${w.state}${w.why ? ` (${w.why})` : ""}${w.nextS == null ? "" : `, next in ${w.nextS.toFixed(1)} s`}`;
+  }
+  if (h.msg === MSG.SLEEP_LOG) {
+    const e = decodeSleepLog(p);
+    if (!e) return "sleep log (too short)";
+    return e.kind === "asleep" ? `sleep ${e.n}: asleep` : `sleep ${e.n}: ${e.kind === "failed" ? `${e.times} failed ${e.times === 1 ? "try" : "tries"}` : `woke after ${(e.ms / 1000).toFixed(0)} s`}, ${e.why}${e.voice ? `, voice ${e.voice}` : ""}`;
   }
   if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
   return `${p.length} bytes`;

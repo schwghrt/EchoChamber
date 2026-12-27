@@ -15,7 +15,8 @@
 import { initTests, testsOnLine } from "./tests.js";
 import { initTranscript, transcriptOnLine, stopTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, DEV, MSG } from "./packets.js";
+import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml } from "./sleep.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -38,7 +39,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "audio", "network", "log", "tests", "settings", "transcript"];
+const TABS = ["update", "monitor", "audio", "sleep", "network", "log", "tests", "settings", "transcript"];
 let tab = "update";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
@@ -145,7 +146,7 @@ function chip(text, cls = "") {
 function render(r) {
   const dev = DEV_NAME[r.dev] || r.dev;
   const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
-  $("n-who").innerHTML = $("a-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+  $("n-who").innerHTML = $("z-who").innerHTML = $("a-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
 
   // Power
   const b = r.bat || {};
@@ -214,22 +215,7 @@ function render(r) {
 }
 
 // Power state card (Sam, 2026-12-26): which of the Bridge's five power states
-// it's in, what keeps it there and what comes next (src/app/power_state.h).
-const PSTATE = [
-  ["awake", "Awake", "full speed"],
-  ["quiet", "Quiet", "amps off, dim"],
-  ["ready", "Getting ready", "about 2 s"],
-  ["asleep", "Asleep", "blinks every 3 s"],
-  ["listening", "Listening", "was that a voice?"],
-];
-// The firmware's short reasons, in words. Anything else is shown as it is.
-const PWHY = {
-  poke: "a console command", PTT: "someone talking here", call: "a cell call", "audio level": "sound on the cave line or radio",
-  "ring alert": "ringing", "phone plugged in": "a cell phone is plugged in", ringing: "it's ringing", talking: "someone is talking here",
-  prompt: "a voice prompt", "line check": "it's checking the cave line", "sending data": "it's sending data", "radio keyed": "the radio is sending",
-  "standby off": "standby is switched off", console: "typing on the console", activity: "someone using it",
-};
-const IN_USE = ["PTT", "call", "ring alert", "ringing out", "loopback"];
+// it's in, what keeps it there and what comes next. The words are in sleep.js.
 function takePower(p) {
   const now = Date.now(), was = power;
   p.since = was && was.state === p.state ? was.since : now;
@@ -237,23 +223,13 @@ function takePower(p) {
   if (was?.state === "asleep" && p.state !== "asleep") p.slept = now - was.since;
   power = p;
   lastAt = now;
-  $("m-stale").textContent = "";
+  $("m-stale").textContent = $("z-stale").textContent = "";
   drawPower();
+  takeSleepPower(p);
 }
 function drawPower() {
   $("m-pstcard").hidden = !power;
-  if (!power) return;
-  const p = power, why = PWHY[p.why] || p.why, secs = p.nextS == null ? "" : `${Math.ceil(p.nextS)} s`;
-  let line = "", more = p.woke ? `Last woken by: ${PWHY[p.woke] || p.woke}${p.slept ? `, after ${uptime(p.slept)} asleep` : ""}.` : "";
-  if (p.state === "awake") line = IN_USE.includes(p.why) ? `In use: ${why}.` : `Last use: ${why}. ${secs ? `Goes quiet in ${secs}.` : ""}`;
-  else if (p.state === "quiet" && p.why === "on USB") line = `Stays up because it's on USB power. It only sleeps on battery.${p.dark ? " Unused for hours, so the LEDs are off." : ""}`;
-  else if (p.state === "quiet") line = p.why ? `Can't sleep yet: ${why}.` : `Goes to sleep in ${secs || "a moment"}.`;
-  else if (p.state === "ready") line = "Switching on the voice detectors and stopping the audio.";
-  else if (p.state === "asleep") line = `Asleep for ${uptime(Date.now() - p.since)}. A button, a ring, a voice or a cell phone wakes it.`;
-  else line = "A sound woke it. If nothing more comes within 2 s, it goes back to sleep.";
-  $("m-pst").innerHTML =
-    `<ol class="pst">${PSTATE.map(([k, name, sub]) => `<li class="${k === p.state ? "on" : ""}"${k === p.state ? ' aria-current="step"' : ""}><b>${name}</b>${sub}</li>`).join("")}</ol>` +
-    `<p class="pstw">${esc(line)}</p>${more ? `<p class="pstw">${esc(more)}</p>` : ""}`;
+  if (power) $("m-pst").innerHTML = powerHtml(power);
 }
 
 // Processor card (Sam, 2026-12-20): both cores, the audio task's share of
@@ -400,8 +376,8 @@ function drawRoster() {
         const r = u.rec;
         const stale = Date.now() - u.at > 45000; // STATUS comes every ~30 s (jittered); late at 45 s (Sam)
         return `<div class="unit"><span class="dot" style="${u.local ? "background:var(--teal)" : ""}${stale ? ";border-color:var(--clay)" : ""}"></span>
-        <div><b>${esc((u.local ? localLabel : heard.get(r.id)?.hello?.label) || r.id || r.from)}</b> <small>${(u.local ? localLabel : heard.get(r.id)?.hello?.label) ? esc(r.id) + " · " : ""}${esc(DEV_NAME[r.dev] || r.dev || "")}${u.local ? " · on this cable" : ""}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
-        <div class="r">${r.bat?.pct != null ? r.bat.pct + " %" : "—"} · ${esc(state(r))}<br>${u.dist != null ? u.dist + " m along the line" : "distance —"}</div></div>`;
+        <div><b>${esc((u.local ? localLabel : heard.get(r.id)?.hello?.label) || r.id || r.from)}</b>${u.local ? ` <span class="chip on here">This device</span>` : ""} <small>${(u.local ? localLabel : heard.get(r.id)?.hello?.label) ? esc(r.id) + " · " : ""}${esc(DEV_NAME[r.dev] || r.dev || "")}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
+        <div class="r">${r.bat?.pct != null ? r.bat.pct + " %" : "—"} · ${esc(state(r))}${u.local ? "" : `<br>${u.dist != null ? u.dist + " m along the line" : "distance —"}`}</div></div>`;
       })
       .join("") + `<div class="empty">Distances come from the Echo Monitor's ranging once it exists.</div>`;
 }
@@ -461,6 +437,16 @@ function frame(f, hex) {
     if (local && p) takePower(p);
     return busLine("mon", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
+  if (h.msg === MSG.SLEEP) { // with every POWER: not on the bus console
+    const r = decodeSleep(h.payload);
+    if (local && r) takeSleep(r);
+    return;
+  }
+  if (h.msg === MSG.SLEEP_LOG) {
+    const e = decodeSleepLog(h.payload);
+    if (local && e) takeSleepLog(e);
+    return busLine("mon", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
+  }
   if (h.msg === MSG.STATUS) {
     const r = decodeStatus(h.payload, h);
     if (!r) return busLine("bad", h.id, h.type, "status too short" + raw);
@@ -493,12 +479,14 @@ function showLive(on) {
   $("n-connect").hidden = on;
   $("a-connect").hidden = on;
   $("a-live").hidden = !on;
+  $("z-connect").hidden = on;
+  $("z-live").hidden = !on;
   $("n-live").hidden = !on;
-  $("m-sample").hidden = $("n-sample").hidden = $("a-sample").hidden = mode !== "demo";
+  $("m-sample").hidden = $("n-sample").hidden = $("a-sample").hidden = $("z-sample").hidden = mode !== "demo";
   // Sample data has no port to close: the button just ends it.
-  $("m-stop").textContent = $("n-stop").textContent = $("a-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
+  $("m-stop").textContent = $("n-stop").textContent = $("a-stop").textContent = $("z-stop").textContent = mode === "demo" ? "Stop sample data" : "Disconnect";
 }
-const wanted = () => tab === "monitor" || tab === "network" || tab === "audio";
+const wanted = () => ["monitor", "network", "audio", "sleep"].includes(tab);
 
 async function startLive() {
   const cur = api.current();
@@ -508,7 +496,8 @@ async function startLive() {
   mode = "live";
   power = null;
   drawPower();
-  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg")]) msg(el, "Starting the live view…");
+  clearSleep();
+  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg")]) msg(el, "Starting the live view…");
   try {
     await link.send("mon on\r");
     const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
@@ -516,12 +505,13 @@ async function startLive() {
     localLabel = r[2] || "";
   } catch {
     mode = null;
-    for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg")])
+    for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg")])
       msg(el, "This unit's firmware doesn't have the live view yet. Update it on the Update tab first, then come back.", "note");
     return;
   }
-  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg")]) msg(el, "");
+  for (const el of [$("m-msg"), $("n-msg"), $("a-cmsg"), $("z-cmsg")]) msg(el, "");
   showLive(true);
+  await sleepLive(link); // now, while it's awake: asking later could wake it
   if (tab === "audio") loopLive(link, true);
   drawBus();
   clearInterval(keepTimer);
@@ -539,6 +529,7 @@ async function resume() {
   try {
     await link.send("mon on\r");
     await link.waitFor(/MONITOR on/, 2500);
+    await sleepLive(link);
     if (tab !== "audio") return;
     loopGone();
     await loopLive(link, true, true);
@@ -773,6 +764,7 @@ export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
   initLoop();
+  initSleep(hooks);
   initTranscript(hooks);
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
@@ -781,6 +773,8 @@ export function initMonitor(hooks) {
   $("m-demo").addEventListener("click", startDemo);
   $("n-demo").addEventListener("click", startDemo);
   $("a-demo").addEventListener("click", startDemo);
+  $("z-demo").addEventListener("click", startDemo);
+  $("z-stop").addEventListener("click", stopAndDisconnect);
   $("a-stop").addEventListener("click", stopAndDisconnect);
   $("m-stop").addEventListener("click", stopAndDisconnect);
   $("n-stop").addEventListener("click", stopAndDisconnect);
@@ -813,13 +807,13 @@ export function initMonitor(hooks) {
     // Asleep it reports every 3 s, and nothing for up to 5 s while getting ready.
     const late = power?.state === "asleep" || power?.state === "ready" ? 10000 : STALE_MS;
     if (mode === "live" && lastAt && Date.now() - lastAt > late)
-      $("m-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
+      $("m-stale").textContent = $("z-stale").textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`;
     if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
     if (!$("p-network").hidden) drawRoster();
   }, 1000);
   requestAnimationFrame(animate);
   if (/[?&]demo\b/.test(location.search)) {
-    selectTab(["#network", "#audio"].includes(location.hash) ? location.hash.slice(1) : "monitor");
+    selectTab(["#network", "#audio", "#sleep"].includes(location.hash) ? location.hash.slice(1) : "monitor");
     startDemo();
   } else if (TABS.includes(location.hash.slice(1))) selectTab(location.hash.slice(1)); // a link to a tab
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
@@ -833,11 +827,12 @@ async function selectTab(t) {
     $("t-" + x).setAttribute("aria-selected", String(x === t));
     $("p-" + x).hidden = x !== t;
   }
-  document.querySelector("main").classList.toggle("wide", t === "audio");
+  document.querySelector("main").classList.toggle("wide", t === "audio" || t === "sleep");
   if (!wanted()) await stopLive();
   else if (!mode && api.current()) await startLive();
   else if (mode === "live" && api.current()) loopLive(api.current().link, t === "audio");
   if (t === "settings") loadSettings();
+  if (t === "sleep") drawSleep();
 }
 function onConnected() {
   if (wanted() && !mode) startLive();
@@ -870,6 +865,7 @@ function startDemo() {
   meterKeys = "";
   localId = "EB-3F2A";
   showLive(true);
+  clearSleep(true);
   startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
@@ -877,6 +873,7 @@ function startDemo() {
     { id: "EP-7A12", dev: "EchoPhoneV2", dist: 1180, pct: 38 },
     { id: "EB-90D4", dev: "EchoBridgeV2", dist: 2350, pct: 91 },
   ];
+  const zz = sleepSample();
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
   demoTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000, cyc = s % 60;
@@ -902,6 +899,7 @@ function startDemo() {
     }[phase];
     if (step % 4 === 0 || power?.state !== pow[0])
       onLine("BUS " + toHex(encodeFrame(MSG.POWER, encodePower({ state: pow[0], why: pow[1], nextS: pow[2], woke: s > 60 ? "button" : "", onBattery: true, standbyOn: true }), "EB-3F2A", "EchoBridgeV2", step)));
+    if (step % 4 === 0 || phase !== zz.phase) zz.play(phase, cyc, s);
     if (phase === "asleep" && step % 12) return void step++; // it reports on each blink
     const talk = { ptt: phase === "ptt" ? 1 : 0, hs: 0, cave: phase === "cave" || (phase === "call" && cyc % 6 < 3) ? 1 : 0, radio: phase === "radio" ? 1 : 0, call: phase === "call" ? 1 : 0 };
     const r = {
@@ -983,9 +981,58 @@ function startDemo() {
     step++;
   }, 250);
 }
+// The Sleep tab's part of it: a made-up night of 3 hours on a line with a hum
+// that keeps waking it, then the same minute over and over.
+function sleepSample() {
+  const T0 = 3 * 3600000, send = (msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
+  const night = [
+    [4, 41.5, "ring"], [48, 22, "cave voice", "false"], [70.3, 3.2, "cave voice", "false"], [73.8, 0.6, "cave voice", "false"], [74.7, 1.9, "cave voice", "false"],
+    [78, 0, "cave voice (VAD)", "", 6], [82, 26, "cave voice", "real", "audio level"], [111, 9, "button"], [122, 14, "radio voice", "real", "audio level"], [140, 0, "phone", "", 1], [143, 31, "button"],
+  ];
+  const log = night.map(([at, min, why, voice, x], i) => ({
+    n: i + 1, atMs: at * 60000 + 7000 * i, ms: min ? Math.round(min * 60000) : x > 1 ? (x - 1) * 32000 : 0, times: min ? 1 : x, kind: min ? "woke" : "failed", voice,
+    then: min ? x : "", why, pct: 98, starts: why === "phone" ? 0 : why.includes("VAD") ? 2 : 1, before: why === "phone" ? null : why.includes("VAD") ? -47 : -68, after: why === "phone" ? null : why.includes("VAD") ? -46 : -70,
+  }));
+  // The first few are from before a restart, back from the unit's flash.
+  for (const e of log.slice(0, 3)) Object.assign(e, { old: true, utc: Math.floor((Date.now() - T0 + e.atMs) / 1000) - 1800 });
+  let sent = false;
+  const z = {
+    phase: "",
+    play(phase, cyc, s) {
+      const nowMs = T0 + Math.round(s * 1000), last = log.at(-1);
+      if (phase !== z.phase && last.kind === "asleep") {
+        Object.assign(last, { kind: "woke", ms: nowMs - last.atMs, why: "button", pct: 96 });
+        if (sent) send(MSG.SLEEP_LOG, encodeSleepLog(last));
+      } else if (phase === "asleep" && last.kind !== "asleep") {
+        log.push({ n: last.n + 1, atMs: nowMs, kind: "asleep", starts: 1, before: -69, after: -71 });
+        if (sent) send(MSG.SLEEP_LOG, encodeSleepLog(log.at(-1)));
+      }
+      z.phase = phase;
+      const now = { pin: {} };
+      if (phase === "ringin") now.ringAlert = now.ringingIn = now.pin.ring = true;
+      if (phase === "ptt") now.talking = now.radioKeyed = true;
+      if (phase === "cave") now.radioKeyed = true;
+      if (phase === "call") now.call = now.phoneIn = now.pin.phone = true;
+      const seen = { ...now, lineCheck: phase === "idle2" && cyc < 47.3 };
+      const heard = phase === "cave" || phase === "radio" ? 0 : phase === "call" ? null : cyc >= 46 ? (cyc - 46) * 1000 : (cyc + 14) * 1000;
+      send(MSG.SLEEP, encodeSleep({
+        nowMs, now, seen, unusedMs: phase === "idle" ? cyc * 1000 : ["idle2", "ready", "asleep"].includes(phase) ? Math.round((cyc - 21) * 1000) : 0,
+        soundMs: Math.round(heard ?? (cyc - 36) * 1000), noteMs: Math.round(phase === "idle" ? cyc * 1000 : phase === "ringin" ? (cyc - 6) * 1000 : phase === "ptt" ? 0 : (cyc - 20) * 1000),
+        noteWhy: phase === "idle" ? "input 14 on" : phase === "ringin" ? "ring" : "input 15 off", held: phase === "idle2" ? "-" : "not quiet",
+        quietMs: 15000, sleepMs: 30000, vadDb: -12, pulses: 3, stuck: 0,
+      }));
+      if (!sent) for (const e of log) send(MSG.SLEEP_LOG, encodeSleepLog(e));
+      sent = true;
+    },
+  };
+  return z;
+}
 function stopDemo() {
   clearInterval(demoTimer);
   demoTimer = null;
   stopLoopDemo();
-  if (mode === "demo") mode = null;
+  if (mode === "demo") {
+    mode = null;
+    clearSleep();
+  }
 }

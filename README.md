@@ -104,6 +104,21 @@ entries at the end. `?demo#audio` plays sample data, made on a PC by the real
 audio code: `sh tools/audio_compare/run.sh sample` (run it again after a change
 to the layout).
 
+MSG 13 SLEEP (81 bytes) and MSG 14 SLEEP LOG (65 bytes), Echo Bridge, USB only,
+for the Sleep tab (`sleep.js`). SLEEP comes on every change and once a second:
+every input that can keep the Bridge awake or wake it, one bit each, now and
+since the last report, plus the times behind the countdown. SLEEP LOG is one sleep: when, how long, what woke it, and for a voice wake
+whether anything was there; failed tries are entries too. The Bridge keeps the
+last 50 (`src/app/sleep_log.h`), also on battery with no cable in. They're in
+RAM, and go to flash when USB power comes (opening the port can restart the
+Bridge) and before ship mode; a crash or an empty cell loses what's newer. The
+page sends `mon sleep on`
+once, right after `mon on`, whichever tab is open, because typing later could
+wake a sleeping Bridge. The bits are `powerstate::Cond` (`src/app/power_state.h`)
+and `WAKE_PINS` (`src/app/app.cpp`): add new ones at the end, there, in
+`packets.js` and in the lists of `sleep.js`. `tools/sleep_test` checks the bits
+against the rules the Bridge really uses. `?demo#sleep` plays sample data.
+
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has
 received and checked up the USB link unchanged. The other way, `BUS <hex>`

@@ -156,7 +156,7 @@ table.tasks .warnc{color:var(--red)}
 @media(max-width:620px){.pst{grid-template-columns:1fr}.pst li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 10px}}
 /* Audio loop: one panel per step, a row per piece of it */
 main.wide{max-width:1640px}
-#a-body>*{margin-top:14px}
+#a-body>*,#z-body>*{margin-top:14px}
 #a-steps{columns:3 440px;column-gap:14px;margin-bottom:0}
 .astep{padding:14px 18px 4px;break-inside:avoid;margin-bottom:14px}
 .ahead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:10px}
@@ -191,6 +191,39 @@ main.wide{max-width:1640px}
 .alegend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px;color:var(--mute)}
 @media(max-width:560px){.arow{grid-template-columns:minmax(0,1fr)}.am{grid-column:1}.an b{display:inline}.an code{margin-left:8px}}
 @media(prefers-reduced-motion:reduce){.am .meter i{transition:none}}
+.unit b{margin-right:6px}.unit .here{display:inline-block;font-size:13px;padding:1px 9px;vertical-align:2px}
+/* Sleep tab */
+#z-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;align-items:start}
+#z-lists .astep{margin:0}
+.zcount{margin-top:16px}
+.zbar{position:relative;height:18px;border-radius:5px;background:var(--rock3);overflow:hidden}
+.zbar i{position:absolute;inset:0 auto 0 0;background:var(--teal);transition:width .5s linear}
+.zbar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.stay .zbar i{background:var(--mute);opacity:.5}
+.zmarks{position:relative;height:22px;font-size:13.5px;color:var(--mute);margin-top:4px}
+.zmarks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.zmarks span:last-child{right:0;transform:none}
+#z-unused{margin:4px 0 0;font-size:15px;font-variant-numeric:tabular-nums}
+.zusb{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.zusb[hidden]{display:none}
+.zusb input,.zonly input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--teal);flex:none}
+.zusb small{display:block;color:var(--mute);font-size:13.5px}
+.zsum{display:flex;flex-wrap:wrap;gap:6px 26px;color:var(--mute);font-size:15px}
+.zsum b{font:800 26px/1.1 Archivo,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:4px}.zsum .hot b{color:var(--clay)}
+.zstrip{position:relative;height:30px;border-radius:5px;background:var(--rock3);overflow:hidden;margin-top:14px}
+.zstrip i{position:absolute;top:0;bottom:0;background:#3f7f93}
+.zstrip b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}.zstrip b.no{background:var(--clay);width:3px}
+.zends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:4px}
+.zkey{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13.5px;color:var(--mute);margin-top:6px}
+.zkey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:#3f7f93}.zkey .up{background:var(--rock3);border:1px solid var(--line)}.zkey .w{width:3px;border-radius:0;background:var(--ink)}.zkey .f{width:3px;border-radius:0;background:var(--clay)}
+.zonly{display:flex;gap:10px;font-size:15px;margin:14px 0 6px;cursor:pointer}
+#z-rows{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
+#z-rows li{display:grid;grid-template-columns:minmax(5em,max-content) minmax(0,1fr) auto;gap:4px 16px;padding:8px 4px 8px 0;border-top:1px solid var(--line);font-size:15px;align-items:start}
+#z-rows time{color:var(--mute);font-variant-numeric:tabular-nums}
+#z-rows small{display:block;color:var(--mute);font-size:13.5px}
+#z-rows .chip{margin:0;font-size:13.5px;padding:2px 9px;white-space:nowrap}
+#z-rows .cut{display:block;text-align:center;font-size:13.5px;color:var(--mute);background:var(--rock2)}
+#z-rows .empty{display:block;color:var(--mute)}
+@media(max-width:560px){#z-rows li{grid-template-columns:minmax(0,1fr) auto}#z-rows li div{grid-column:1/-1;grid-row:2}}
 .steps10{display:flex;gap:3px;margin:4px 0 10px}
 .steps10 i{flex:1;height:14px;border-radius:2px;background:var(--rock3)}
 .steps10 i.on{background:var(--teal)}
@@ -397,6 +430,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <button role="tab" id="t-update" aria-controls="p-update" aria-selected="true">Update</button>
     <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
     <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
+    <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
@@ -518,6 +552,43 @@ svg.beamdial .mic{fill:var(--ink)}
         <div id="a-steps"></div>
         <section class="panel card" aria-labelledby="h-achg"><h3 id="h-achg">What just changed</h3><ul class="achg" id="a-changes"></ul></section>
         <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>Levels are the loudest sample, in dBFS (0 is full scale). The line across a bar is the level it has to beat.</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-sleep" aria-labelledby="t-sleep" hidden>
+    <div class="panel connectbox" id="z-connect">
+      <h2>Sleep and wake</h2>
+      <p class="sub" style="margin:0 0 14px">Shows everything that can keep the Bridge awake or wake it, the countdown to sleep, and its last 50 sleeps with what ended each one. The Bridge keeps that history itself, so you can plug in after a night on battery and see what it did.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
+      <div class="row"><button id="z-demo">Show sample data</button></div>
+      <div class="msg" id="z-cmsg" role="status"></div>
+    </div>
+    <div id="z-live" hidden>
+      <div class="panel mbar">
+        <span class="who" id="z-who"></span>
+        <span class="sample" id="z-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="z-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="z-save" class="small" title="Every sleep and wake, as a table">Save history</button>
+        <button id="z-stop" class="small">Disconnect</button>
+      </div>
+      <div class="msg" id="z-msg" role="status"></div>
+      <div id="z-body" hidden>
+        <section class="panel card" aria-labelledby="h-znow"><h3 id="h-znow">Right now</h3>
+          <div id="z-state"></div>
+          <div class="zcount" id="z-count"><div class="zbar"><i id="z-bar"></i><b id="z-barq"></b></div><div class="zmarks" aria-hidden="true"><span id="z-q"></span><span id="z-s"></span></div><p id="z-unused"></p></div>
+          <label class="zusb" id="z-usbrow"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
+        </section>
+        <div id="z-lists"></div>
+        <section class="panel card" aria-labelledby="h-zlog"><h3 id="h-zlog">The last sleeps and wakes</h3>
+          <div class="zsum" id="z-sum"></div>
+          <div id="z-stripbox" hidden><div class="zstrip" id="z-strip" role="img" aria-label="When it was asleep. The list below has the same."></div><div class="zends"><span id="z-from"></span><span id="z-to"></span></div>
+            <div class="zkey"><span><i></i>asleep</span><span><i class="up"></i>up</span><span><i class="w"></i>woke</span><span><i class="f"></i>false wake, failed try or fault</span></div></div>
+          <label class="zonly"><input type="checkbox" id="z-false"><span>Only false wakes, failed tries and faults</span></label>
+          <ul id="z-rows"></ul>
+          <p class="stale" id="z-pulse" style="color:var(--mute);margin:10px 0 0"></p>
+        </section>
       </div>
     </div>
   </div>
