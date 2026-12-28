@@ -35,7 +35,8 @@ const newest = () => runs.get(Math.max(...runs.keys()));
 const shown = () => runs.get(picked) || newest();
 const began = (r) => (r.utc ? new Date(r.utc * 1000) : r.live ? new Date(r.at - r.ms) : null);
 const when = (d) => d.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const title = (r) => (began(r) ? when(began(r)) : `Run ${r.n}`);
+// Without a date: the unit's clock wasn't set yet. It's lost at every restart, and set at each connect.
+const title = (r) => (began(r) ? when(began(r)) : `Run ${r.n}, date unknown`);
 
 // ---------------------------------------------------------------- drawing
 function tiles(box, list) {
@@ -68,15 +69,22 @@ function drawRuns() {
   $("w-none").hidden = runs.size > 0;
   $("w-body").hidden = !runs.size;
   if (!runs.size) return;
-  const r = shown(), list = [...runs.values()].sort((a, b) => b.n - a.n), key = list.map((x) => `${x.n}${x.live}${title(x)}`).join() + r.n;
+  // Live comes first and is always there, gray while nothing is recorded: else a
+  // finished run on USB looks like a graph that got stuck (Sam, 2026-12-28).
+  const r = shown(), live = newest().live, usb = !live && power?.onBattery === false;
+  const list = [...runs.values()].filter((x) => !x.live).sort((a, b) => b.n - a.n), key = [live, usb, r.n, ...list.map(title)].join();
+  $("w-usb").hidden = !usb;
   if ($("w-runs").dataset.key !== key) {
     $("w-runs").dataset.key = key;
-    $("w-runs").replaceChildren(...list.map((x) => {
-      const b = el("button", x.live ? "Going on now" : title(x));
-      b.setAttribute("aria-pressed", String(x === r));
-      b.addEventListener("click", () => ((picked = x.live ? null : x.n), (hover = null), draw()));
+    const button = (text, on, pick, cls) => {
+      const b = el("button", text, cls);
+      b.setAttribute("aria-pressed", String(on));
+      b.addEventListener("click", () => ((picked = pick), (hover = null), draw()));
       return b;
-    }));
+    };
+    const first = button("Live", !!r.live, null, `wlive${live ? " on" : usb ? " usb" : ""}`);
+    first.disabled = !live;
+    $("w-runs").replaceChildren(first, ...list.map((x) => button(title(x), x === r, x.n)));
   }
   const avg = average(r), full = r.fullMah || FULL_MAH;
   tiles($("w-sum"), [[ma(avg), "average"], [mah(r.uAh / 1000), "used"], [span(r.ms), "on battery"], [r.ms >= 60000 ? lasts(full, avg) : "–", "full battery lasts, used like this"]]);

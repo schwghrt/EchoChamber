@@ -43,7 +43,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "audio", "sleep", "power", "line", "loop", "network", "log", "terminal", "tests", "settings", "transcript"];
+const TABS = ["update", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "network", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
 const WIDE = ["audio", "sleep", "power", "line", "loop", "terminal"];
@@ -309,7 +309,7 @@ function drawBus() {
         .slice(-500)
         .map((b) => `<span class="t">${clock(b.at)}</span>  <span class="k">${esc(b.id.padEnd(8))}</span> ${esc(b.type.padEnd(7))} ${esc(b.body)}`)
         .join("\n")
-    : `<span class="t">No messages from the cave network yet${mode === "live" ? ": the network isn't built. Tick “Status lines” to see this unit's own status records here" : ""}.</span>`;
+    : `<span class="t">No messages from other units yet${mode === "live" ? ". Tick “This device's status” to see what the unit on the cable reports" : ""}.</span>`;
   if (stick) el.scrollTop = el.scrollHeight;
 }
 // Compact one-line form of a record for the console.
@@ -405,6 +405,7 @@ function setLocalName(name) {
   api.named(name);
   if (rec && mode) render(rec);
   drawCards();
+  if (tab === "settings") drawName();
 }
 
 // ---------------------------------------------------------------- incoming lines
@@ -520,8 +521,7 @@ function showLive(on) {
   each("connect").forEach((e) => (e.hidden = on));
   each("live").forEach((e) => (e.hidden = !on));
   each("sample").forEach((e) => (e.hidden = mode !== "demo"));
-  // Sample data has no port to close: the button just ends it.
-  each("stop").forEach((e) => (e.textContent = mode === "demo" ? "Stop sample data" : "Disconnect"));
+  each("stop").forEach((e) => (e.hidden = mode !== "demo")); // a unit has Disconnect at the top
 }
 const wanted = () => tab in LIVE;
 
@@ -600,31 +600,29 @@ async function stopAll() {
 }
 
 // Unit name (Sam, 2026-12-18): saved on the unit itself (console `name`),
-// shown here in place of the ID and sent to the other units in its HELLO.
-async function saveLabel(form, text) {
-  const out = form.querySelector(".msg");
-  const clean = text.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 20);
-  if (mode === "demo") {
-    localLabel = clean;
-    form.hidden = true;
-    if (rec) render(rec);
-    drawCards();
-    return;
-  }
+// set on the Settings tab, shown here in place of the ID and sent to the other units in its HELLO.
+async function saveLabel(e) {
+  e.preventDefault();
+  const out = $("s-name").querySelector(".msg"), clean = $("s-name").querySelector("input").value.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 20);
   const cur = api.current();
-  if (!cur) return msg(out, "Not connected.", "bad");
+  if (!cur) return;
   try {
     await cur.link.send(clean ? `name set ${clean}\r` : "name clear\r");
     const r = await cur.link.waitFor(/^\s*NAME ?(.*?)\s*$|unknown command/, 3000);
-    if (!r[0].startsWith("NAME")) return msg(out, "This unit's firmware can't store a name yet: update it on the Update tab first.", "note");
-    form.hidden = true; // onLine() took the name from the answer
+    if (!/^\s*NAME/.test(r[0])) return msg(out, "This unit's firmware can't store a name yet: update it on the Update tab first.", "note");
+    msg(out, "Saved on the unit.", "ok"); // onLine() took the name from the answer
   } catch {
     msg(out, "The unit didn't answer. Try again.", "bad");
   }
 }
+function drawName() {
+  const input = $("s-name").querySelector("input");
+  $("s-name").hidden = !api.current();
+  if (document.activeElement !== input) input.value = localLabel;
+}
 
-// Disconnect from the Monitor or Network tab: stop the live view, then close
-// the port the same way the Update tab's Disconnect does.
+// Disconnect at the top, or the end of the sample data: stop the live view, then
+// close the port.
 async function stopAndDisconnect() {
   const live = mode === "live";
   await stopAll();
@@ -828,7 +826,11 @@ async function userCmd(cmd, note) {
     msg($("s-msg"), "The unit didn't answer. Try again.", "bad");
   }
 }
-const loadSettings = () => userCmd("", "");
+function loadSettings() {
+  msg($("s-name").querySelector(".msg"), "");
+  drawName();
+  return userCmd("", "");
+}
 
 // Called by flasher.js.
 export function initMonitor(hooks) {
@@ -847,17 +849,7 @@ export function initMonitor(hooks) {
   $("l-clear").addEventListener("click", clearLog);
   each("demo").forEach((e) => e.addEventListener("click", startDemo));
   each("stop").forEach((e) => e.addEventListener("click", stopAndDisconnect));
-  for (const p of ["m", "n"]) {
-    const form = $(p + "-rn"), input = form.querySelector("input");
-    $(p + "-rename").addEventListener("click", () => {
-      form.hidden = !form.hidden;
-      input.value = localLabel;
-      msg(form.querySelector(".msg"), "");
-      if (!form.hidden) input.focus();
-    });
-    form.querySelector(".cancel").addEventListener("click", () => (form.hidden = true));
-    form.addEventListener("submit", (e) => (e.preventDefault(), saveLabel(form, input.value)));
-  }
+  $("s-name").addEventListener("submit", saveLabel);
   $("s-st-on").addEventListener("change", (e) => userCmd(`sidetone ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-st-db").addEventListener("input", (e) => ($("s-st-dbv").textContent = `${e.target.value} dB`));
   $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
