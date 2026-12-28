@@ -270,6 +270,8 @@ table.nums.wuse td:first-child,table.nums.wuse th:first-child{text-align:left}
 .cchart svg{display:block;width:100%;height:auto;overflow:visible}
 .cchart svg:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
 .cchart text{font:13px Inter,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
+.cchart .ct{font-weight:600;fill:var(--ink)}
+.ckey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;font-size:14px;color:var(--mute)}.ckey span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--teal)}.ckey .ko::before{background:var(--clay)}.ckey .ks::before{background:var(--red)}
 .ctip{position:absolute;top:0;pointer-events:none;background:var(--rock3);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13.5px;color:var(--mute);max-width:260px}
 .ctip b{display:block;font:600 16px Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .clist{list-style:none;margin:14px 0 0;padding:0;max-height:440px;overflow:auto}
@@ -745,7 +747,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <p class="wfacts" id="c-can" style="margin:16px 0 0"></p>
         </section>
         <section class="panel card" aria-labelledby="h-chist"><h3 id="h-chist">Checks over time</h3>
-          <div id="c-chartbox"><p class="wfacts">How much of each tick came back. A wide bar is a row of routine checks that all gave about the same.</p><div class="wruns" id="c-hours" role="group" aria-label="How far back" style="margin:12px 0 4px"><button data-h="1" aria-pressed="true">Last hour</button><button data-h="8" aria-pressed="false">Last 8 hours</button><button data-h="0" aria-pressed="false">All</button></div><p class="wfacts" id="c-chartnote"></p><div id="c-chart" class="cchart"></div></div>
+          <div id="c-chartbox"><p class="wfacts">How much came back of what the Bridge sent. The tick finds phones: they soak it up. Only when none answer, a 150 Hz tone tells a short from an open line. A wide bar is a row of routine checks that all gave about the same.</p><p class="ckey"><span class="kp">Phones</span><span class="ko">No phones</span><span class="ks">Shorted</span></p><div class="wruns" id="c-hours" role="group" aria-label="How far back" style="margin:12px 0 4px"><button data-h="1" aria-pressed="true">Last hour</button><button data-h="8" aria-pressed="false">Last 8 hours</button><button data-h="0" aria-pressed="false">All</button></div><p class="wfacts" id="c-chartnote"></p><div id="c-chart" class="cchart"></div></div>
           <ul class="clist" id="c-checks"></ul>
         </section>
         <div class="ctwo">

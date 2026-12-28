@@ -92,7 +92,10 @@ function drawFigures() {
 }
 
 // ---------------------------------------------------------------- the chart
-const H = 240, L = 58, R = 12, B = 30, T = 12;
+// Two graphs over the same time: the tick, and under it the 150 Hz tone that tells
+// a short from an open line (Sam, 2026-12-28: "I want to see both").
+const L = 58, R = 12, TITLE = 26, PLOT = 170, GAP = 22, AXIS = 30, H = 2 * (TITLE + PLOT) + GAP + AXIS;
+const DOT = { phones: "#6cc3b5", open: "#d79a5b", shorted: "#ff7a6b" };
 let geo = null;
 const timed = () => points.filter((p) => p.at != null).sort((a, b) => a.at - b.at);
 // The last hour unless asked for more: the Bridge also sends the checks it had saved,
@@ -107,43 +110,56 @@ function drawChart() {
   if (!list.length) return void (geo = null);
   const W = Math.max(300, box.clientWidth || 700);
   const from = Math.min(Math.max(list[0].at, begin), now - 60000), x = (t) => L + ((W - L - R) * (t - from)) / (now - from);
-  const all = [...list.flatMap((p) => [p.lo, p.hi]), rep.threshold], lo = Math.floor((Math.min(...all) - 2) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2) / 5) * 5;
-  const y = (v) => T + ((H - T - B) * (hi - v)) / (hi - lo), ty = y(rep.threshold);
   const S = [];
-  for (let v = lo; v <= hi; v += 5) S.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3136"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v < 0 ? "−" + -v : v}${v + 5 > hi ? " dB" : ""}</text>`);
-  S.push(`<line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="#e8e2d6" stroke-dasharray="5 4"/><text x="${W - R}" y="${ty - 6}" text-anchor="end">no phones</text><text x="${W - R}" y="${ty + 16}" text-anchor="end">phones</text>`);
+  // One graph: its values, and the limit with what's on either side of it.
+  const plot = (top, title, limit, above, below, values) => {
+    const all = [...values, limit], lo = Math.floor((Math.min(...all) - 2) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2) / 5) * 5;
+    const T = top + TITLE, y = (v) => T + (PLOT * (hi - v)) / (hi - lo), ty = y(limit), step = hi - lo > 30 ? 10 : 5;
+    S.push(`<text x="0" y="${top + 12}" class="ct">${title}</text>`);
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) S.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3136"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v < 0 ? "−" + -v : v}${v + step > hi ? " dB" : ""}</text>`);
+    S.push(`<line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="#e8e2d6" stroke-dasharray="5 4"/><text x="${W - R}" y="${ty - 6}" text-anchor="end">${above}</text><text x="${W - R}" y="${ty + 16}" text-anchor="end">${below}</text>`);
+    return y;
+  };
+  const dot = (p, v, y, from, to) => {
+    const a = Math.max(L, x(p.at)), b = x(p.to), c = DOT[p.result] || "#9aa39f";
+    if (b - a > 1 || to > from) S.push(`<rect x="${a.toFixed(1)}" y="${(y(to) - 2).toFixed(1)}" width="${Math.max(2, b - a).toFixed(1)}" height="${(y(from) - y(to) + 4).toFixed(1)}" rx="2" fill="${c}" opacity=".45"/>`);
+    S.push(`<circle cx="${b.toFixed(1)}" cy="${y(v).toFixed(1)}" r="4" fill="${c}" stroke="#14181b" stroke-width="1.5"/>`);
+  };
+  const toned = list.filter((p) => p.low != null), second = TITLE + PLOT + GAP;
+  const y = plot(0, "Tick", rep.threshold, "no phones", "phones", list.flatMap((p) => [p.lo, p.hi]));
+  for (const p of list) dot(p, p.echo, y, p.lo, p.hi);
+  const yLow = plot(second, "150 Hz tone, when no phones answer", rep.shortBelow, "open", "shorted", toned.length ? toned.map((p) => p.low) : [-20, -45]);
+  for (const p of toned) dot(p, p.low, yLow, p.low, p.low); // a row only keeps its last tone
+  if (!toned.length) S.push(`<text x="${L + 10}" y="${second + TITLE + 20}">No tone here: phones answered every tick.</text>`);
   const total = now - from, unit = [15, 30, 60, 120, 300, 900, 1800, 3600, 7200, 14400, 28800, 86400].map((s) => s * 1000).find((u) => total / u <= Math.max(2, W / 120)) || 86400000;
   for (let k = 0; k * unit <= total; k++) {
     const px = x(now - k * unit), t = k * unit;
     if (px > L + 20) S.push(`<text x="${px}" y="${H - 8}" text-anchor="${k ? "middle" : "end"}">${!k ? "now" : `−${t < 60000 ? t / 1000 + " s" : t < 7200000 ? t / 60000 + " min" : Number((t / 3600000).toFixed(1)) + " h"}`}</text>`);
   }
-  for (const p of list) {
-    const a = Math.max(L, x(p.at)), b = x(p.to);
-    if (b - a > 1 || p.hi > p.lo) S.push(`<rect x="${a.toFixed(1)}" y="${(y(p.hi) - 2).toFixed(1)}" width="${Math.max(2, b - a).toFixed(1)}" height="${(y(p.lo) - y(p.hi) + 4).toFixed(1)}" rx="2" fill="#6cc3b5" opacity=".45"/>`);
-    S.push(`<circle cx="${b.toFixed(1)}" cy="${y(p.echo).toFixed(1)}" r="4" fill="#6cc3b5" stroke="#14181b" stroke-width="1.5"/>`);
-  }
-  S.push(`<circle id="c-ring" r="8" fill="none" stroke="#e8e2d6" stroke-width="2" visibility="hidden"/>`);
+  for (const id of ["c-ring", "c-ring2"]) S.push(`<circle id="${id}" r="8" fill="none" stroke="#e8e2d6" stroke-width="2" visibility="hidden"/>`);
   let svg = box.querySelector("svg");
   if (!svg) {
     box.innerHTML = `<svg tabindex="0" role="img"></svg><div id="c-tip" class="ctip" hidden></div>`;
     svg = box.querySelector("svg");
   }
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("aria-label", `How much of each tick came back, over ${span(total)}. The list below has the figures. Arrow keys step through it.`);
+  svg.setAttribute("aria-label", `How much of each tick and of each 150 Hz tone came back, over ${span(total)}. The list below has the figures. Arrow keys step through it.`);
   svg.innerHTML = S.join("");
-  geo = { list, W, x, y };
+  geo = { list, W, x, y, yLow };
   drawTip();
 }
 function drawTip() {
-  const tip = $("c-tip"), ring = $("c-ring");
+  const tip = $("c-tip"), ring = $("c-ring"), ring2 = $("c-ring2");
   if (!tip || !ring) return;
   const p = geo && hover != null ? geo.list[Math.min(hover, geo.list.length - 1)] : null;
   tip.hidden = !p;
   ring.setAttribute("visibility", p ? "visible" : "hidden");
+  ring2.setAttribute("visibility", p?.low != null ? "visible" : "hidden");
   if (!p) return;
   const px = geo.x(p.to), w = $("c-chart").clientWidth, left = (px * w) / geo.W;
   ring.setAttribute("cx", px), ring.setAttribute("cy", geo.y(p.echo));
-  tip.innerHTML = `<b>${db(p.echo)}</b><div>${RESULT[p.result][0]}${p.low == null ? "" : `, 150 Hz ${db(p.low)}`}</div><div>${esc(WHY[p.why] || "")}</div><div>${time(p.to)}${p.times > 1 ? `, the last of ${p.times}` : ""}</div>`;
+  if (p.low != null) ring2.setAttribute("cx", px), ring2.setAttribute("cy", geo.yLow(p.low));
+  tip.innerHTML = `<b>${RESULT[p.result][0]}</b><div>Tick ${db(p.echo)}</div>${p.low == null ? "" : `<div>150 Hz tone ${db(p.low)}</div>`}<div>${esc(WHY[p.why] || "")}</div><div>${time(p.to)}${p.times > 1 ? `, the last of ${p.times}` : ""}</div>`;
   tip.style.left = left > w / 2 ? "auto" : `${left + 14}px`;
   tip.style.right = left > w / 2 ? `${w - left + 14}px` : "auto";
 }
@@ -339,7 +355,8 @@ export function initCave(hooks) {
   const at = (e) => {
     if (!geo) return;
     const r = box.getBoundingClientRect(), f = r.width / geo.W, px = (e.clientX - r.left) / f, py = (e.clientY - r.top) / f;
-    const far = (p) => Math.hypot(geo.x(p.to) - px, (geo.y(p.echo) - py) / 3);
+    const off = (p, y) => Math.hypot(geo.x(p.to) - px, (y - py) / 3);
+    const far = (p) => Math.min(off(p, geo.y(p.echo)), p.low == null ? Infinity : off(p, geo.yLow(p.low)));
     hover = geo.list.reduce((best, p, i) => (far(p) < far(geo.list[best]) ? i : best), 0);
     drawTip();
   };
