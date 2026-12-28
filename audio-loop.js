@@ -306,6 +306,10 @@ export function clearLoop() {
   $("a-stale").textContent = "";
 }
 
+// How that went, on both tabs that show the reports (audio-paths.js is the other).
+function say(text, look = "") {
+  for (const id of ["a-msg", "f-msg"]) $(id).textContent = text, look && ($(id).className = "msg " + look);
+}
 // Asks the unit for the reports, or to stop. The live view (`mon on`) must be running.
 export async function loopLive(link, want, again = false) {
   if (want === live) return;
@@ -313,18 +317,16 @@ export async function loopLive(link, want, again = false) {
   try {
     if (!want) return void (await link.send("mon audio off\r"));
     if (!again) clearLoop();
-    $("a-msg").textContent = "";
+    say("");
     await link.send("mon audio on\r");
     const m = await link.waitFor(/MONITOR audio.*|usage: mon.*/, 2500);
     if (/audio on/.test(m[0])) return;
     live = false;
-    $("a-msg").className = "msg note";
-    $("a-msg").textContent = /doesn't have/.test(m[0]) ? "The Echo Phone doesn't report its audio steps yet. This works on an Echo Bridge." : "This unit's firmware doesn't report its audio steps yet. It needs a version newer than 2.0.0-alpha.1. The sample data shows what it looks like.";
+    say(/doesn't have/.test(m[0]) ? "The Echo Phone doesn't report its audio steps yet. This works on an Echo Bridge." : "This unit's firmware doesn't report its audio steps yet. It needs a version newer than 2.0.0-alpha.1. The sample data shows what it looks like.", "note");
   } catch {
     live = false;
     if (!want) return;
-    $("a-msg").className = "msg bad";
-    $("a-msg").textContent = "The unit didn't answer. Switch to another tab and back to try again.";
+    say("The unit didn't answer. Switch to another tab and back to try again.", "bad");
   }
 }
 export function loopGone() {

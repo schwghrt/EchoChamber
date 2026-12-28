@@ -15,6 +15,7 @@
 import { initTests, testsOnLine } from "./tests.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
+import { initPaths, takePaths, clearPaths } from "./audio-paths.js";
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
@@ -44,15 +45,16 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["home", "update", "network", "map", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "log", "terminal"];
+const TABS = ["home", "update", "network", "map", "settings", "transcript", "tests", "monitor", "audio", "paths", "sleep", "power", "line", "loop", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
-const LIVE = { monitor: "m", network: "n", map: "g", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
-const WIDE = ["map", "audio", "sleep", "power", "line", "loop", "terminal"];
+const LIVE = { monitor: "m", network: "n", map: "g", audio: "a", paths: "f", sleep: "z", power: "w", line: "c", loop: "j" };
+const WIDE = ["map", "audio", "paths", "sleep", "power", "line", "loop", "terminal"];
 const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(Boolean);
-const staleMsgs = () => each("stale").filter((e) => e.id !== "a-stale"); // the Audio tab has its own
+const staleMsgs = () => each("stale").filter((e) => !["a-stale", "f-stale"].includes(e.id)); // the audio tabs have their own
 // Where each tab says how starting it went.
 const startMsgs = () => Object.values(LIVE).map((p) => $(p + "-cmsg") || $(p + "-msg"));
 let tab = "home";
+const onAudio = () => tab === "audio" || tab === "paths"; // both draw the audio reports
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
@@ -158,7 +160,7 @@ function chip(text, cls = "") {
 function render(r) {
   const dev = DEV_NAME[r.dev] || r.dev;
   const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
-  $("n-who").innerHTML = $("z-who").innerHTML = $("a-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+  $("n-who").innerHTML = $("z-who").innerHTML = $("a-who").innerHTML = $("f-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
 
   // Power
   const b = r.bat || {};
@@ -560,6 +562,7 @@ function frame(f, hex) {
     if (local && r) {
       lastAt = Date.now();
       takeLoop(mode === "demo" ? sampleTimes(r) : r);
+      takePaths(r);
     }
     return;
   }
@@ -637,14 +640,14 @@ const wanted = () => tab in LIVE;
 // Asleep or about to be. Anything sent then wakes it for minutes, and the first characters are
 // lost: "mon off" arrived as "off" (Sam, 2026-12-28). So the page waits until something else wakes it.
 const dozing = (p = power) => ["asleep", "ready", "listening"].includes(p?.state);
-// The live view stops on tabs without one, and the audio reports are for the Audio tab alone.
+// The live view stops on tabs without one, and the audio reports are for the two audio tabs alone.
 async function followTab() {
   if (dozing()) {
-    if (tab === "audio") msg($("a-msg"), "The Bridge is asleep, so there's no audio to show. This starts when it wakes.", "note");
+    if (onAudio()) for (const id of ["a-msg", "f-msg"]) msg($(id), "The Bridge is asleep, so there's no audio to show. This starts when it wakes.", "note");
     return;
   }
   if (!wanted()) await stopLive();
-  else await loopLive(api.current()?.link, tab === "audio");
+  else await loopLive(api.current()?.link, onAudio());
 }
 
 async function startLive() {
@@ -659,6 +662,7 @@ async function startLive() {
   clearPower();
   clearCave();
   clearJobs();
+  clearPaths();
   for (const el of startMsgs()) msg(el, "Starting the live view…");
   try {
     const ask = async () => (await link.send("mon on\r"), await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500));
@@ -677,7 +681,7 @@ async function startLive() {
   await powerLive(link);
   await caveLive(link);
   await jobsLive(link);
-  if (tab === "audio") loopLive(link, true);
+  if (onAudio()) loopLive(link, true);
   pingStop();
   if (pingsOnOpen(tab)) ping();
   drawBus();
@@ -700,7 +704,7 @@ async function resume() {
     await powerLive(link);
     await caveLive(link);
     await jobsLive(link);
-    if (tab !== "audio") return;
+    if (!onAudio()) return;
     loopGone();
     await loopLive(link, true, true);
   } catch {}
@@ -963,6 +967,7 @@ export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
   initLoop();
+  initPaths();
   initSleep(hooks);
   initPower(hooks);
   initCave(hooks);
@@ -1079,6 +1084,7 @@ function startDemo() {
   clearPower(true);
   clearCave(true);
   clearJobs(true);
+  clearPaths();
   startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
@@ -1263,5 +1269,6 @@ function stopDemo() {
     clearPower();
     clearCave();
     clearJobs();
+    clearPaths();
   }
 }

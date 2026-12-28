@@ -24,6 +24,7 @@ const SHELL = [
   "flasher.js",
   "monitor.js",
   "audio-loop.js",
+  "audio-paths.js",
   "audio-sample.txt",
   "sleep.js",
   "power.js",

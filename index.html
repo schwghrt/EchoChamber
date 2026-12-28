@@ -209,6 +209,48 @@ table.tasks .warnc{color:var(--red)}
 @media(max-width:560px){.arow{grid-template-columns:minmax(0,1fr)}.am{grid-column:1}.an b{display:inline}.an code{margin-left:8px}}
 @media(prefers-reduced-motion:reduce){.am .meter i{transition:none}}
 .ucard .here{font-size:13px;padding:1px 9px}
+/* Audio paths tab (audio-paths.js): one color per voice, checked for color blindness next to each other */
+[data-v]{--v:var(--teal)}[data-v=cave]{--v:#199e70}[data-v=headset]{--v:#c98500}[data-v=mics]{--v:#d55181}[data-v=radio]{--v:#3987e5}[data-v=phone]{--v:#d95926}[data-v=own]{--v:#9085e9}
+#f-body>*{margin-top:14px}
+.fpanel{padding:14px 18px 16px}
+#f-now{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 28px;font-size:17px;min-height:27px}
+#f-now i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--v);margin-right:8px}
+#f-map{overflow-x:auto;margin-top:8px}
+#f-map svg{display:block;width:100%;min-width:1080px;height:auto;font-family:Inter,system-ui,sans-serif}
+#f-map path{fill:none}
+#f-map text{fill:var(--ink);font-size:14px}
+#f-map .hd{fill:var(--mute);font-size:15px;font-weight:600}
+#f-map .body{fill:none;stroke:var(--line);stroke-width:2}
+.fw path{stroke:var(--v,var(--ink))}
+.fw .base{stroke-width:1.5}.fw .flow{display:none}
+.fw.shut .base{stroke:var(--line);stroke-dasharray:3 5}
+.fw.open .base{stroke-width:2;opacity:.75}
+.fw.live .base{opacity:.35}
+.fw.live .flow{display:inline;stroke-linecap:round;stroke-dasharray:14 14;animation:fflow .7s linear infinite}
+@keyframes fflow{to{stroke-dashoffset:-28}}
+.fecho{stroke:var(--line);stroke-width:1.5;stroke-dasharray:2 5}
+.fecho.on{stroke:var(--ink);opacity:.8;stroke-dasharray:4 6;animation:fecho .7s linear infinite}
+@keyframes fecho{to{stroke-dashoffset:-20}}
+.flane.away{opacity:.4}
+.fport .bg,.fbox>rect{fill:var(--rock2);stroke:var(--line);stroke-width:1.5}
+.fport .tag{fill:var(--v,var(--mute))}
+#f-map .fport .nm{font-size:16px;font-weight:600}#f-map .fport .st{fill:var(--mute);font-size:13px}
+.fport.live .bg{stroke:var(--v,var(--ink));stroke-width:2}
+#f-map .trk{fill:var(--rock3)}.fport .bar{fill:var(--v,var(--ink))}
+.fbox{cursor:pointer;outline:none}
+#f-map .fbox text{text-anchor:middle}#f-map .fbox .nm{font-weight:600}#f-map .fbox .st{font-size:13px;fill:var(--mute)}
+.fbox.on>rect{stroke:var(--teal)}#f-map .fbox.on .st{fill:var(--ink)}
+.fbox.warn>rect{stroke:var(--clay)}#f-map .fbox.warn .st{fill:var(--clay)}
+.fbox.bad>rect{stroke:var(--red)}#f-map .fbox.bad .st{fill:var(--red)}
+.fbox.off>rect{stroke-dasharray:4 4}
+.fbox:hover>rect{fill:var(--rock3)}.fbox:focus-visible>rect,.fbox.picked>rect{stroke:var(--ink);stroke-width:3}
+.fbox .up{fill:var(--teal)}.fbox .dn{fill:var(--clay)}.fbox .mid{stroke:var(--mute);stroke-width:1.5}
+.fbox .lo{stroke:var(--mute);stroke-width:1.5;opacity:.6}.fbox .hi{stroke:var(--teal);stroke-width:3;stroke-linecap:round}.fbox .no{stroke:var(--mute);stroke-width:4;stroke-linecap:round}
+.fbox.warn .hi{stroke:var(--clay)}
+.still .flow,.still .fecho{animation-play-state:paused!important}.still svg{opacity:.6}
+#f-info{display:grid;gap:2px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--mute);min-height:88px;align-content:start}
+#f-info b,#f-info .nw{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.fw.live .flow,.fecho.on{animation:none}}
 /* Sleep tab */
 #z-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;align-items:start}
 #z-lists .astep{margin:0}
@@ -571,6 +613,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <span aria-hidden="true">Debug</span>
       <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
       <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
+      <button role="tab" id="t-paths" aria-controls="p-paths" aria-selected="false">Audio paths</button>
       <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
       <button role="tab" id="t-power" aria-controls="p-power" aria-selected="false">Power</button>
       <button role="tab" id="t-line" aria-controls="p-line" aria-selected="false">Cave line</button>
@@ -731,6 +774,35 @@ svg.beamdial .mic{fill:var(--ink)}
         <div id="a-steps"></div>
         <section class="panel card" aria-labelledby="h-achg"><h3 id="h-achg">What just changed</h3><ul class="achg" id="a-changes"></ul></section>
         <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>Levels are the loudest sample, in dBFS (0 is full scale). The line across a bar is the level it has to beat.</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-paths" aria-labelledby="t-paths" hidden>
+    <div class="panel connectbox" id="f-connect">
+      <h2>Audio paths</h2>
+      <p class="sub" style="margin:0 0 14px">A live drawing of the Bridge: every sound that comes in, what cleans it up and levels it, and who gets to hear it. Press Talk and watch your mic open.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
+      <div class="row"><button id="f-demo">Show sample data</button></div>
+      <div class="msg" id="f-cmsg" role="status"></div>
+    </div>
+    <div id="f-live" hidden>
+      <div class="panel mbar">
+        <span class="who" id="f-who"></span>
+        <span class="sample" id="f-sample" hidden>SAMPLE DATA</span>
+        <span class="stale" id="f-stale" role="status"></span>
+        <span style="flex:1"></span>
+        <button id="f-hold" class="small" aria-pressed="false">Hold</button>
+        <button id="f-stop" class="small" hidden>Stop sample data</button>
+      </div>
+      <div class="msg" id="f-msg" role="status"></div>
+      <div id="f-body" hidden>
+        <section class="panel fpanel" aria-label="Audio paths">
+          <ul id="f-now"></ul>
+          <div id="f-map"></div>
+          <div id="f-info"></div>
+        </section>
+        <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>The bar in a box: to the right makes it louder, to the left makes it quieter. The Audio tab has every number.</span></p>
       </div>
     </div>
   </div>

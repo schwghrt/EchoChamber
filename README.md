@@ -94,15 +94,16 @@ and their rules: `src/app/power_state.h`. With the USB cable in, a Bridge stays
 awake or quiet; `standby usb` lets it sleep on USB so the rest can be seen. The
 page sends no `mon on` while the unit sleeps, because typing wakes it.
 
-MSG 12 LOOP (177 bytes, Echo Bridge, USB only, 10 a second while the Audio tab
-is open): what each step of the audio loop did in the last 100 ms (ten 10 ms
+MSG 12 LOOP (177 bytes, Echo Bridge, USB only, 10 a second while the Audio or
+Audio paths tab is open): what each step of the audio loop did in the last 100 ms (ten 10 ms
 blocks). Every flag comes twice, as it is now and whether it was on in any of
 the ten blocks, so a flicker of one block still shows. Also levels, gains, the
 echo cancellers, the mic beam and the time each step takes. No sound is sent.
 It takes about a third of the serial link, so it needs its own switch: the page
 sends `mon audio on` after `mon on`, and `mon audio off` when you leave the tab;
 it also stops with `mon`. Collected in `src/audio/loop_report.*`, shown by
-`audio-loop.js`. The lists there and in `packets.js` must stay in step; add new
+`audio-loop.js` (every value) and `audio-paths.js` (the live drawing; its rows
+and boxes follow `mixSamples()`, so a new step in a path goes there too). The lists there and in `packets.js` must stay in step; add new
 entries at the end. `?demo#audio` plays sample data, made on a PC by the real
 audio code: `sh tools/audio_compare/run.sh sample` (run it again after a change
 to the layout).
