@@ -85,17 +85,22 @@ self.addEventListener("fetch", (ev) => {
   }
 });
 
-// Same-origin page files: network first, saved copy offline.
+// Same-origin page files: network first, saved copy offline. "no-cache" asks the
+// site whether each file changed: GitHub Pages lets a browser keep them 10 minutes,
+// which mixed a new page with old scripts after an update (Sam, 2026-12-28). What the
+// page gets says the same, or a tab that stays open keeps its own copy.
 async function page(req, url) {
   const c = await caches.open(PAGE);
   const key = url.pathname.endsWith("/") ? new URL("index.html", url).href : url.href.split("?")[0];
   try {
-    const r = await withTimeout(fetch(req), 4000);
+    const r = await withTimeout(fetch(req.url, { cache: "no-cache" }), 4000);
     if (r.ok) {
       c.put(key, r.clone());
       if (url.pathname.endsWith("/manifest.json")) saveFirmware(r.clone());
     }
-    return r;
+    const headers = new Headers(r.headers);
+    headers.set("cache-control", "no-cache");
+    return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
   } catch (e) {
     const hit = await c.match(key);
     if (hit) return hit;

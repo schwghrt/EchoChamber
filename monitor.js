@@ -57,7 +57,7 @@ let localLabel = ""; // this unit's custom name (`name`), "" = none
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
 let power = null; // this unit's last MSG_POWER, plus since / slept (ms); null = none (Echo Phone, older firmware)
 let keepTimer = null, staleTimer = null, demoTimer = null;
-const units = new Map(); // id -> { rec, at, local, dist }
+const units = new Map(); // id -> { rec, at, dist }: the last STATUS
 // Units heard on the cave line (BATTERY / AUDIO / HELLO broadcasts, Sam
 // 2026-12-18: a graphical card per unit): id -> { dev, at, bat, audio, hello, db, n }
 const heard = new Map();
@@ -330,7 +330,7 @@ function heardFrame(h) {
   u.n++;
   if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
   else if (h.msg === MSG.AUDIO) u.audio = decodeAudio(h.payload) || u.audio;
-  else if (h.msg === MSG.HELLO) u.hello = decodeHello(h.payload) || u.hello;
+  else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
   else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
   heard.set(h.id, u);
   drawCards();
@@ -339,60 +339,72 @@ function heardAgo(ms) {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
 }
+// Every unit on the line, one card each, the one on the cable first (Sam,
+// 2026-12-28: this and the "On the line" list were the same thing twice).
 function drawCards() {
-  const el = $("n-cards");
-  if (!el || !heard.size) return;
-  const now = Date.now();
-  el.innerHTML = [...heard.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([id, u]) => {
-      const stale = now - u.at > 150000; // battery comes every ~60 s
-      const a = u.audio, st = u.st;
-      // BATTERY has the most detail; until one arrives, use STATUS's battery.
-      const b = u.bat || (st && { pct: st.bat.pct ?? undefined, mv: st.bat.mv, ma: st.bat.ma ?? undefined, present: !!st.bat.in, charging: st.bat.chg === "charging", usb: st.bat.chg !== "battery", full: st.bat.chg === "full" });
-      const lb = u.hello?.label;
-      let h = `<div class="ucard${stale ? " stale" : ""}"><header><b>${esc(lb || id)}</b><small>${lb ? esc(id) + " · " : ""}${esc(DEV_NAME[u.dev] || u.dev || "")}<br>heard ${heardAgo(now - u.at)}</small></header>`;
-      if (b) {
-        const cls = b.critical ? " crit" : b.low ? " low" : "";
-        const bits = [b.present ? "" : "NO CELL", b.charging ? "charging" : "", b.usb ? "USB" : "", b.full ? "full" : "", b.fault ? "FAULT" : ""].filter(Boolean).join(" · ");
-        h += `<div class="row"><span class="lab">Battery</span><div class="gauge${cls}" role="img" aria-label="${b.pct ?? "unknown"} percent"><i style="width:${b.pct ?? 0}%"></i></div><span class="v">${b.pct ?? "—"} %</span></div>`;
-        h += `<div class="foot">${b.mv ? (b.mv / 1000).toFixed(2) + " V" : ""}${b.ma !== undefined ? " · " + b.ma + " mA" : ""}${b.tempC !== undefined ? " · " + b.tempC + " °C" : ""}${bits ? " · " + bits : ""}</div>`;
-      }
-      if (u.db !== undefined)
-        h += `<div class="row"><span class="lab">Signal</span><div class="lv" role="img" aria-label="${u.db} dBFS"><i style="width:${Math.max(0, Math.min(100, ((u.db + 100) / 80) * 100))}%"></i></div><span class="v">${u.db.toFixed(0)} dB</span></div>`;
-      if (a) {
-        h += `<div class="pm"><span></span><span class="h">In</span><span class="h">Out</span>`;
-        for (const p of a.ports)
-          h += `<span class="lab">${esc(PORT_NAME[p.name] || p.name)}</span><div class="lv${p.receiving ? " act" : ""}" title="${p.in ?? "–"} dBFS"><i style="width:${pctOf(p.in)}%"></i></div><div class="lv${p.sending ? " act" : ""}" title="${p.out ?? "–"} dBFS"><i style="width:${pctOf(p.out)}%"></i></div>`;
-        h += `</div><div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
-      }
-      if (st) {
-        const talk = [st.talk.ptt ? "PTT" : "", st.talk.radio ? "radio in" : "", st.talk.call ? "cell call" : "", st.talk.cave ? "cave voice" : ""].filter(Boolean).join(", ");
-        const bits = [st.pwr, st.line ? "line " + st.line : "", st.ring ? "ringing " + st.ring : "", talk ? "talking: " + talk : "", st.cpu ? "CPU " + st.cpu + " %" : "", "up " + heardAgo(st.t).replace(" ago", "")].filter(Boolean);
-        h += `<div class="foot">${esc(bits.join(" · "))}</div>`;
-      }
-      if (u.hello) h += `<div class="foot">Firmware ${esc(u.hello.fw)} · bus v${u.hello.busVer}</div>`;
-      return h + `<div class="foot">${u.n} message${u.n === 1 ? "" : "s"}</div></div>`;
-    })
-    .join("");
+  if ($("p-network").hidden) return;
+  const now = Date.now(), here = localId && units.get(localId);
+  const ids = [...new Set([...(here ? [localId] : []), ...units.keys(), ...heard.keys()])].filter((id) => id === localId ? here : heard.has(id));
+  const far = (id) => units.get(id)?.dist ?? 1e9;
+  ids.sort((a, b) => (b === localId) - (a === localId) || far(a) - far(b) || a.localeCompare(b));
+  $("n-cards").innerHTML = ids.map((id) => card(id, now)).join("") || `<div class="empty">Waiting for the unit…</div>`;
+  $("n-none").hidden = ids.some((id) => id !== localId);
 }
-setInterval(() => heard.size && !$("p-network").hidden && drawCards(), 5000);
+function card(id, now) {
+  const local = id === localId, at = units.get(id), name = nameOf(id);
+  const u = local ? { dev: at.rec.dev, at: at.at, st: at.rec } : heard.get(id);
+  // STATUS comes every ~30 s: late at 45 s (Sam). Older firmware only sends BATTERY, every ~60 s.
+  const stale = !local && now - u.at > (u.st ? 45000 : 150000);
+  const a = u.audio, st = u.st;
+  // BATTERY has the most detail; until one arrives, use STATUS's battery.
+  const b = u.bat || (st && { pct: st.bat.pct ?? undefined, mv: st.bat.mv, ma: st.bat.ma ?? undefined, present: !!st.bat.in, charging: st.bat.chg === "charging", usb: st.bat.chg !== "battery", full: st.bat.chg === "full" });
+  let h = `<div class="ucard${stale ? " stale" : ""}"><header><b>${esc(name || id)}</b>${local ? `<span class="chip on here">This device</span>` : ""}<small>${name ? esc(id) + " · " : ""}${esc(DEV_NAME[u.dev] || u.dev || "")} · ${local ? "on the USB cable" : `heard ${heardAgo(now - u.at)}`}</small></header>`;
+  if (b) {
+    const cls = b.critical ? " crit" : b.low ? " low" : "";
+    const bits = [b.present ? "" : "NO CELL", b.charging ? "charging" : "", b.usb ? "USB" : "", b.full ? "full" : "", b.fault ? "FAULT" : ""].filter(Boolean).join(" · ");
+    h += `<div class="row"><span class="lab">Battery</span><div class="gauge${cls}" role="img" aria-label="${b.pct ?? "unknown"} percent"><i style="width:${b.pct ?? 0}%"></i></div><span class="v">${b.pct ?? "—"} %</span></div>`;
+    h += `<div class="foot">${b.mv ? (b.mv / 1000).toFixed(2) + " V" : ""}${b.ma !== undefined ? " · " + b.ma + " mA" : ""}${b.tempC !== undefined ? " · " + b.tempC + " °C" : ""}${bits ? " · " + bits : ""}</div>`;
+  }
+  if (u.db !== undefined)
+    h += `<div class="row"><span class="lab">Signal</span><div class="lv" role="img" aria-label="${u.db} dBFS"><i style="width:${Math.max(0, Math.min(100, ((u.db + 100) / 80) * 100))}%"></i></div><span class="v">${u.db.toFixed(0)} dB</span></div>`;
+  if (a) {
+    h += `<div class="pm"><span></span><span class="h">In</span><span class="h">Out</span>`;
+    for (const p of a.ports)
+      h += `<span class="lab">${esc(PORT_NAME[p.name] || p.name)}</span><div class="lv${p.receiving ? " act" : ""}" title="${p.in ?? "–"} dBFS"><i style="width:${pctOf(p.in)}%"></i></div><div class="lv${p.sending ? " act" : ""}" title="${p.out ?? "–"} dBFS"><i style="width:${pctOf(p.out)}%"></i></div>`;
+    h += `</div><div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
+  }
+  if (st) {
+    const talk = [st.talk?.ptt ? "PTT" : "", st.talk?.radio ? "radio in" : "", st.talk?.call ? "cell call" : "", st.talk?.cave ? "cave voice" : ""].filter(Boolean).join(", ");
+    const bits = [st.pwr, st.line ? "line " + st.line : "", st.ring ? "ringing " + st.ring : "", talk ? "talking: " + talk : "", st.cpu ? "CPU " + st.cpu + " %" : "", "up " + heardAgo(st.t).replace(" ago", "")].filter(Boolean);
+    h += `<div class="foot">${esc(bits.join(" · "))}</div>`;
+  }
+  if (at?.dist != null) h += `<div class="foot">${at.dist} m along the line</div>`;
+  if (u.hello) h += `<div class="foot">Firmware ${esc(u.hello.fw)} · bus v${u.hello.busVer}</div>`;
+  if (local) h += api.current()?.info.version ? `<div class="foot">Firmware ${esc(api.current().info.version)}</div>` : "";
+  else h += `<div class="foot">${u.n} message${u.n === 1 ? "" : "s"}</div>`;
+  return h + `</div>`;
+}
 
-// ---------------------------------------------------------------- roster
-function drawRoster() {
-  const list = [...units.values()].sort((a, b) => (a.local ? -1 : b.local ? 1 : (a.dist ?? 1e9) - (b.dist ?? 1e9)));
-  if (!list.length) return ($("n-roster").innerHTML = `<div class="empty">Waiting for the unit…</div>`);
-  const state = (r) => (r.ring === "out" ? "ringing out" : r.ring === "in" ? "ringing" : r.talk?.ptt ? "talking" : r.talk?.cave ? "listening" : r.pwr === "quiet" ? "quiet" : "idle");
-  $("n-roster").innerHTML =
-    list
-      .map((u) => {
-        const r = u.rec;
-        const stale = Date.now() - u.at > 45000; // STATUS comes every ~30 s (jittered); late at 45 s (Sam)
-        return `<div class="unit"><span class="dot" style="${u.local ? "background:var(--teal)" : ""}${stale ? ";border-color:var(--clay)" : ""}"></span>
-        <div><b>${esc((u.local ? localLabel : heard.get(r.id)?.hello?.label) || r.id || r.from)}</b>${u.local ? ` <span class="chip on here">This device</span>` : ""} <small>${(u.local ? localLabel : heard.get(r.id)?.hello?.label) ? esc(r.id) + " · " : ""}${esc(DEV_NAME[r.dev] || r.dev || "")}${stale ? " · not heard for " + Math.round((Date.now() - u.at) / 1000) + " s" : ""}</small></div>
-        <div class="r">${r.bat?.pct != null ? r.bat.pct + " %" : "—"} · ${esc(state(r))}${u.local ? "" : `<br>${u.dist != null ? u.dist + " m along the line" : "distance —"}`}</div></div>`;
-      })
-      .join("") + `<div class="empty">Distances come from the Echo Monitor's ranging once it exists.</div>`;
+// ---------------------------------------------------------------- names
+// A unit only says its name every 10 minutes, so this browser remembers the
+// names it has heard, by unit ID.
+const NAMES = "ec-unit-names";
+let names = {};
+try { names = JSON.parse(localStorage.getItem(NAMES)) || {}; } catch {}
+function learnName(id, name) {
+  if (mode === "demo" || !id || (names[id] || "") === name) return;
+  if (name) names[id] = name;
+  else delete names[id];
+  try { localStorage.setItem(NAMES, JSON.stringify(names)); } catch {}
+}
+const nameOf = (id) => (id === localId ? localLabel : heard.get(id)?.hello ? heard.get(id).hello.label : mode === "demo" ? "" : names[id]) || "";
+// The unit on the cable: at connect, and whenever it's changed here or on the console.
+function setLocalName(name) {
+  localLabel = name;
+  learnName(localId, name);
+  api.named(name);
+  if (rec && mode) render(rec);
+  drawCards();
 }
 
 // ---------------------------------------------------------------- incoming lines
@@ -401,6 +413,8 @@ function onLine(line) {
   testsOnLine(line);
   transcriptOnLine(line);
   if (/^VOX [A-Za-z0-9+/=]{16,}/.test(line)) return; // transcript audio, not an event
+  const nm = line.match(/^\s*NAME(?: (.*?))?\s*$/); // the answer to `name`, typed here or by the page
+  if (nm && mode !== "demo") setLocalName(nm[1] || "");
   if (!mode && !logReading) return;
   let m;
   if (logReading && (m = line.match(/LOG START (\d+)/))) {
@@ -481,10 +495,9 @@ function frame(f, hex) {
   if (h.msg === MSG.STATUS) {
     const r = decodeStatus(h.payload, h);
     if (!r) return busLine("bad", h.id, h.type, "status too short" + raw);
-    if (local) take(r, true);
+    if (local) take(r);
     else {
-      units.set(h.id, { rec: r, at: Date.now(), local: false, dist: units.get(h.id)?.dist ?? null });
-      drawRoster();
+      units.set(h.id, { rec: r, at: Date.now(), dist: units.get(h.id)?.dist ?? null });
       heardFrame(h);
     }
     busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
@@ -493,14 +506,13 @@ function frame(f, hex) {
     busLine("bus", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
 }
-function take(r, local) {
+function take(r) {
   rec = r;
   lastAt = Date.now();
-  units.set(r.id, { rec: r, at: lastAt, local, dist: null });
+  units.set(r.id, { rec: r, at: lastAt, dist: null });
   $("m-stale").textContent = "";
   feedMeters(r);
-  render(r);
-  drawRoster();
+  render(r); // its card on the Network tab follows once a second
 }
 
 // ---------------------------------------------------------------- start / stop
@@ -530,7 +542,7 @@ async function startLive() {
     await link.send("mon on\r");
     const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
     localId = r[1];
-    localLabel = r[2] || "";
+    setLocalName(r[2] || "");
   } catch {
     mode = null;
     for (const el of startMsgs())
@@ -596,7 +608,7 @@ async function saveLabel(form, text) {
     localLabel = clean;
     form.hidden = true;
     if (rec) render(rec);
-    drawRoster();
+    drawCards();
     return;
   }
   const cur = api.current();
@@ -605,10 +617,7 @@ async function saveLabel(form, text) {
     await cur.link.send(clean ? `name set ${clean}\r` : "name clear\r");
     const r = await cur.link.waitFor(/^\s*NAME ?(.*?)\s*$|unknown command/, 3000);
     if (!r[0].startsWith("NAME")) return msg(out, "This unit's firmware can't store a name yet: update it on the Update tab first.", "note");
-    localLabel = r[1] || "";
-    form.hidden = true;
-    if (rec) render(rec);
-    drawRoster();
+    form.hidden = true; // onLine() took the name from the answer
   } catch {
     msg(out, "The unit didn't answer. Try again.", "bad");
   }
@@ -873,7 +882,7 @@ export function initMonitor(hooks) {
     if (mode === "live" && lastAt && Date.now() - lastAt > late)
       staleMsgs().forEach((e) => (e.textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`));
     if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
-    if (!$("p-network").hidden) drawRoster();
+    drawCards();
   }, 1000);
   requestAnimationFrame(animate);
   if (/[?&]demo\b/.test(location.search)) {
@@ -900,6 +909,7 @@ async function selectTab(t) {
   if (t === "power") drawPowerTab();
   if (t === "line") drawCave();
   if (t === "loop") drawJobs();
+  if (t === "network") drawCards();
   if (t === "terminal") drawTerminal(), $("k-in").focus();
 }
 function onConnected() {
@@ -942,7 +952,7 @@ function startDemo() {
   startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
-    { id: "EP-51C0", dev: "EchoPhoneV2", dist: 420, pct: 64 },
+    { id: "EP-51C0", dev: "EchoPhoneV2", dist: 420, pct: 64, name: "Main shaft" },
     { id: "EP-7A12", dev: "EchoPhoneV2", dist: 1180, pct: 38 },
     { id: "EB-90D4", dev: "EchoBridgeV2", dist: 2350, pct: 91 },
   ];
@@ -1034,6 +1044,7 @@ function startDemo() {
       };
       onLine("BUS " + toHex(encodeStatus(b, step / 8)));
       const u = units.get(o.id);
+      if (o.name) heard.get(o.id).hello = { fw: "2.0.0", busVer: 1, label: o.name };
       if (u) u.dist = o.dist; // made up: the Echo Monitor's ranging doesn't exist yet
       // What the cave line really carries today: BATTERY and AUDIO broadcasts.
       const bp = new Uint8Array(13), bv = new DataView(bp.buffer);

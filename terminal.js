@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const KEEP = 5000; // lines
 // What the page itself says to the unit, and the answers: only shown when typed here.
 const FRAMES = /BUS [0-9A-F]{18,}\s*$|^VOX [A-Za-z0-9+/=]{16,}/i;
-const OWN = /^\s*(mon( .*)?|MONITOR .*|fwinfo|FWINFO .*|time set \d+|TIME .*)\s*$/;
+const OWN = /^\s*(mon( .*)?|MONITOR .*|fwinfo|FWINFO .*|name( .*)?|NAME( .*)?|time set \d+|TIME .*)\s*$/;
 const OWN_MS = 3000;
 // These are followed by the file itself, which can't be typed.
 const FILES = /^(fwupdate|fwprompts)\b/;

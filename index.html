@@ -194,7 +194,7 @@ table.tasks .warnc{color:var(--red)}
 .alegend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px;color:var(--mute)}
 @media(max-width:560px){.arow{grid-template-columns:minmax(0,1fr)}.am{grid-column:1}.an b{display:inline}.an code{margin-left:8px}}
 @media(prefers-reduced-motion:reduce){.am .meter i{transition:none}}
-.unit b{margin-right:6px}.unit .here{display:inline-block;font-size:13px;padding:1px 9px;vertical-align:2px}
+.ucard .here{font-size:13px;padding:1px 9px}
 /* Sleep tab */
 #z-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;align-items:start}
 #z-lists .astep{margin:0}
@@ -308,11 +308,11 @@ table.nums.jtab :is(td,th):is(:nth-child(1),:nth-child(2),:nth-child(3)){text-al
 .tools input[type=search]{font:14px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;flex:1 1 160px}
 .tools label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
 .ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
-.ucard{background:var(--rock2);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.ucard{background:var(--rock2);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;align-content:start}
 .ucard.stale{border-color:var(--clay)}
-.ucard header{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ucard header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .ucard header b{font:800 18px Archivo,sans-serif}
-.ucard header small{color:var(--mute);font-size:13px;text-align:right}
+.ucard header small{color:var(--mute);font-size:13px;flex-basis:100%}
 .ucard .row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
 .ucard .row .lab{color:var(--mute)}
 .ucard .row .v{text-align:right;font-variant-numeric:tabular-nums}
@@ -326,13 +326,6 @@ table.nums.jtab :is(td,th):is(:nth-child(1),:nth-child(2),:nth-child(3)){text-al
 .ucard .lv i{display:block;height:100%;background:#3f8f84}
 .ucard .lv.act i{background:var(--teal)}
 .ucard .foot{color:var(--mute);font-size:13px}
-.roster{display:grid;gap:0}
-.unit{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.unit:last-child{border-bottom:0}
-.unit .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--teal);margin:auto}
-.unit b{font:800 17px Archivo,sans-serif}
-.unit small{color:var(--mute);display:block;font-size:13px}
-.unit .r{text-align:right;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
 .connectbox{padding:18px 22px}
 table.logt{font-size:14px;min-width:640px}
@@ -821,8 +814,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <form class="rename" id="n-rn" hidden><input type="text" maxlength="20" placeholder="Name, e.g. Main shaft" aria-label="Unit name" autocomplete="off" spellcheck="false"><button type="submit">Save</button><button type="button" class="cancel">Cancel</button><span class="msg" role="status"></span></form>
       </div>
       <div class="grid">
-        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line</h3><div class="ucards" id="n-cards"><div class="empty">No other unit heard yet. Each awake unit sends its status every 30 s and its battery every minute, and its audio levels while someone talks into it.</div></div></section>
-        <section class="panel card" aria-labelledby="h-roster" style="grid-column:1/-1"><h3 id="h-roster">On the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="roster" id="n-roster"></div></section>
+        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="ucards" id="n-cards"></div><p class="empty" id="n-none" style="margin:0">No other unit heard yet. Each awake unit sends its status every 30 s and its battery every minute, and its audio levels while someone talks into it.</p><p class="empty" style="margin:0">Distances come from the Echo Monitor's ranging once it exists.</p></section>
         <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Echo Bus console</h3>
           <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label><input type="checkbox" id="n-status"> Status lines</label><label title="Debug: each frame's bytes as received, in hex"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>
           <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre>

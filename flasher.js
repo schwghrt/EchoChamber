@@ -239,9 +239,20 @@ async function setClock(l) {
   } catch {}
 }
 
+// The name someone gave the unit, "" = none or firmware from before names.
+async function askName(l) {
+  try {
+    await l.send("name\r");
+    return (await l.waitFor(/^\s*NAME(?: (.*?))?\s*$|unknown command/, 1500))[1] || "";
+  } catch {
+    return "";
+  }
+}
+
 // ---------------------------------------------------------------- state
 let manifest = null, manifestUrl = new URL("manifest.json", location.href);
 let link = null, info = null, image = null, imageInfo = null, prompts = null, busy = false, connected = false;
+let unitName = ""; // of the connected unit
 let mon = null; // live monitor (monitor.js)
 function useLink(l) {
   link = l;
@@ -309,7 +320,7 @@ function drawUnitBar() {
   const d = on ? DEVICES[info.device] || { name: info.device } : null;
   $("unitbar").classList.toggle("on", on);
   $("u-txt").innerHTML = on
-    ? `<b>${esc(d.name)}</b><small>Firmware ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
+    ? `<b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><small>Firmware ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
     : `<b>No unit connected</b><small>Plug it in, turn it on, then press Connect.</small>`;
   $("u-connect").hidden = on;
   $("u-disconnect").hidden = !on;
@@ -329,6 +340,7 @@ async function connect() {
   $("u-connect").disabled = true;
   try {
     if (link) await link.close();
+    unitName = "";
     useLink(new Link(port));
     msg1("Talking to the unit…");
     await link.open();
@@ -344,6 +356,7 @@ async function connect() {
       return;
     }
     await setClock(link);
+    unitName = await askName(link);
     showDevice();
     if (info.next === "none") {
       msg1("This unit still has the old flash layout with only one firmware slot. Do one Recovery install (below); after that, updates work from here.", "note");
@@ -660,6 +673,7 @@ mon = initMonitor({
   connect: () => connect(),
   disconnect,
   busy: () => busy,
+  named: (name) => ((unitName = name), drawUnitBar()),
   current: () => (connected && link?.alive && info ? { link, info } : null),
 });
 loadManifest();
