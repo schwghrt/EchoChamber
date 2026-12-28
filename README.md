@@ -167,6 +167,13 @@ The event log is the unit's normal log lines (`[app] ...`, `[power] ...`).
 so the page sets the time on every connect (`time set <unix seconds>`). It
 survives sleep and restarts (including updates), not ship mode or a flat cell.
 
+## Terminal
+
+The unit's console on the page (`terminal.js`), as in `pio device monitor`. It
+keeps the last 5000 lines from any tab, and leaves out the frames and what the page
+itself asks (`mon`, `fwinfo`, `time set`) unless you typed it. `fwupdate` and
+`fwprompts` are refused: a file has to follow them.
+
 ## Unit log
 
 Each unit keeps a log in its own flash partition (`elog`, 128 KB, about 2000

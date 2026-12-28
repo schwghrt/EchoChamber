@@ -91,6 +91,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 }
 /* Tabs */
 .tabs{display:flex;overflow-x:auto;gap:4px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+@media (min-width:601px){.tabs{flex-wrap:wrap}}
 .tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
 /* Monitor */
@@ -505,6 +506,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <button role="tab" id="t-loop" aria-controls="p-loop" aria-selected="false">Main loop</button>
     <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
+    <button role="tab" id="t-terminal" aria-controls="p-terminal" aria-selected="false">Terminal</button>
     <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
     <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
     <button role="tab" id="t-transcript" aria-controls="p-transcript" aria-selected="false">Transcript</button>
@@ -835,6 +837,17 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="msg" id="l-msg" role="status"></div>
       <div id="l-prog" hidden><div class="bar" aria-hidden="true"><i id="l-bar"></i></div><div class="prog"><span id="l-progtxt"></span><span></span></div></div>
       <div style="overflow-x:auto;margin-top:10px"><table class="nums logt" id="l-table"></table></div>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-terminal" aria-labelledby="t-terminal" hidden>
+    <div class="panel connectbox">
+      <h2>Terminal</h2>
+      <p class="sub" style="margin:0 0 14px">Type commands to the unit and read what it answers. <b>help</b> lists them all, <b>status</b> is a good start. The up arrow brings back earlier commands. Typing wakes a unit that's asleep.</p>
+      <pre class="evlog" id="k-out" style="height:min(48vh,560px)" tabindex="0" aria-label="What the unit prints"></pre>
+      <form class="tools" id="k-form" style="margin:10px 0 0"><input type="search" id="k-in" placeholder="Command, e.g. status" aria-label="Command" spellcheck="false" autocomplete="off" autocapitalize="off" style="font-family:'IBM Plex Mono',ui-monospace,monospace" disabled><button type="submit" class="go" id="k-send" disabled>Send</button></form>
+      <div class="tools" style="margin:10px 0 0"><button id="k-copy" disabled>Copy all</button><button id="k-save" disabled>Save</button><button id="k-clear" disabled>Clear</button></div>
+      <div class="msg" id="k-msg" role="status"></div>
     </div>
   </div>
 

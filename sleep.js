@@ -94,12 +94,14 @@ const WAKE = [
   ["A button", "button", (x) => x.pin.button, ["button"]],
   ["A ring", "ring", (x) => x.pin.ring, ["ring"]],
   ["Cell phone plugged in", "phone", (x) => x.pin.phone, ["phone"]],
-  ["Charger", "charger", (x) => x.pin.charger, ["charger"], () => (power && !power.onBattery ? "Not watched on USB power." : "")],
+  // Its pin pulses for all sorts of reasons on USB (Sam's Bridge: every second), when it isn't watched.
+  ["Charger", "charger", (x) => x.pin.charger && !onCable(), ["charger"], () => (onCable() ? "Not watched on USB power." : "")],
   ["USB power", "USB power", (x) => x.onUsb, ["USB power"]],
   ["Typing on this cable", "console", (x) => x.typed, ["console"]],
   ["A prompt or other use", "prompt, activity", (x) => x.promptWaiting || x.talking || x.call || x.ringAlert || x.ringingOut || x.loopback, ["prompt", "activity", "standby off"]],
   ["Safety net", "stuck", (x) => x.stuck, ["stuck"], () => "Awake for 10 s while it should be asleep: a fault."],
 ];
+const onCable = () => !!power && (!power.onBattery || power.cable);
 const row = (key, name, fn) => `<div class="arow" id="z-${key}"><div class="an"><b>${esc(name)}</b><code>${esc(fn)}</code></div><div class="as"></div></div>`;
 const panel = (id, num, name, says, rows) => `<section class="panel astep" aria-labelledby="zh-${id}"><div class="ahead"><span class="num">${num}</span><h3 id="zh-${id}">${name}</h3><p>${says}</p></div><div class="arows">${rows}</div></section>`;
 let built = false;

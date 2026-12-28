@@ -18,6 +18,7 @@ import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sa
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
+import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
 import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, DEV, MSG } from "./packets.js";
 
@@ -42,10 +43,10 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "monitor", "audio", "sleep", "power", "line", "loop", "network", "log", "tests", "settings", "transcript"];
+const TABS = ["update", "monitor", "audio", "sleep", "power", "line", "loop", "network", "log", "terminal", "tests", "settings", "transcript"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
-const WIDE = ["audio", "sleep", "power", "line", "loop"];
+const WIDE = ["audio", "sleep", "power", "line", "loop", "terminal"];
 const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(Boolean);
 const staleMsgs = () => each("stale").filter((e) => e.id !== "a-stale"); // the Audio tab has its own
 // Where each tab says how starting it went.
@@ -396,6 +397,7 @@ function drawRoster() {
 
 // ---------------------------------------------------------------- incoming lines
 function onLine(line) {
+  terminalOnLine(line);
   testsOnLine(line);
   transcriptOnLine(line);
   if (/^VOX [A-Za-z0-9+/=]{16,}/.test(line)) return; // transcript audio, not an event
@@ -829,6 +831,7 @@ export function initMonitor(hooks) {
   initCave(hooks);
   initJobs();
   initTranscript(hooks);
+  initTerminal(hooks, (text) => save(`echo-terminal-${stamp()}.txt`, text));
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
   $("l-save").addEventListener("click", saveLog);
@@ -897,12 +900,15 @@ async function selectTab(t) {
   if (t === "power") drawPowerTab();
   if (t === "line") drawCave();
   if (t === "loop") drawJobs();
+  if (t === "terminal") drawTerminal(), $("k-in").focus();
 }
 function onConnected() {
+  terminalConnected(true);
   if (wanted() && !mode) startLive();
   if (tab === "settings") loadSettings();
 }
 function onDisconnected() {
+  terminalConnected(false);
   clearInterval(keepTimer);
   loopGone();
   stopTranscript(true);

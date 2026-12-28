@@ -316,13 +316,12 @@ function drawUnitBar() {
   $("u-disconnect").disabled = busy;
 }
 
-async function connect(known) {
+async function connect() {
   if (busy) return;
-  lostPort = null;
   msg1("");
-  let port = known;
+  let port;
   try {
-    port ||= await navigator.serial.requestPort({ filters: FILTERS });
+    port = await navigator.serial.requestPort({ filters: FILTERS });
   } catch {
     return; // closed the picker
   }
@@ -379,15 +378,12 @@ async function disconnect() {
   setStep(1, 0);
 }
 
-// The USB connection went away by itself: say so, and go on when it's back.
-let lostPort = null;
+// The USB connection went away by itself: say so.
 async function dropped() {
   if (busy || !link) return;
-  const port = connected ? link.port : null;
+  const was = connected;
   await disconnect();
-  if (!port) return;
-  lostPort = port;
-  msg1(`The USB connection to the unit dropped at ${new Date().toTimeString().slice(0, 8)}. It connects again by itself when the unit is back.`, "bad");
+  if (was) msg1(`The USB connection to the unit dropped at ${new Date().toTimeString().slice(0, 8)}.`, "bad");
 }
 
 // ---------------------------------------------------------------- step 2
@@ -660,14 +656,10 @@ $("rinstall").addEventListener("click", rinstall);
 navigator.serial?.addEventListener("disconnect", (e) => {
   if (link && e.target === link.port) dropped();
 });
-navigator.serial?.addEventListener("connect", async (e) => {
-  if (!lostPort || e.target !== lostPort) return;
-  await sleep(500); // Windows needs a moment before it opens
-  if (lostPort) connect(lostPort);
-});
 mon = initMonitor({
   connect: () => connect(),
   disconnect,
+  busy: () => busy,
   current: () => (connected && link?.alive && info ? { link, info } : null),
 });
 loadManifest();

@@ -31,6 +31,7 @@ const SHELL = [
   "mainloop.js",
   "packets.js",
   "tests.js",
+  "terminal.js",
   "transcript.js",
   "transcribe-worker.js",
   "vendor/esptool-js-0.5.7.js",
