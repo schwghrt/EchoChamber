@@ -43,7 +43,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "network", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "log", "terminal"];
+const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
 const WIDE = ["audio", "sleep", "power", "line", "loop", "terminal"];
@@ -51,7 +51,7 @@ const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(
 const staleMsgs = () => each("stale").filter((e) => e.id !== "a-stale"); // the Audio tab has its own
 // Where each tab says how starting it went.
 const startMsgs = () => Object.values(LIVE).map((p) => $(p + "-cmsg") || $(p + "-msg"));
-let tab = "update";
+let tab = "home";
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
@@ -920,6 +920,8 @@ export function initMonitor(hooks) {
   initTranscript({ ...hooks, nameOf, localName: () => localLabel });
   initTerminal(hooks, (text) => save(`echo-terminal-${stamp()}.txt`, text));
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
+  for (const b of document.querySelectorAll("#p-home [data-tab]"))
+    b.addEventListener("click", () => (selectTab(b.dataset.tab), $("t-" + b.dataset.tab).focus()));
   $("l-read").addEventListener("click", readLog);
   $("l-save").addEventListener("click", saveLog);
   $("l-clear").addEventListener("click", clearLog);

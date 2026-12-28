@@ -71,7 +71,17 @@ select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);borde
 pre#log{font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:#080a0b;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c2bd;margin:8px 0 0}
 footer{margin-top:36px;color:var(--mute);font-size:13px}
 #offline{margin-top:8px}
-#offline button{margin-left:10px;font:inherit;font-size:12px;color:var(--ink);background:var(--rock3);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
+/* Home */
+.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;align-items:stretch}
+.home section{padding:22px}
+.home p,.home ul,.home ol{color:var(--mute);margin:0 0 14px;max-width:60ch}
+.home ul,.home ol{padding-left:20px}.home li{margin-bottom:6px}.home li b{color:var(--ink)}
+.home h2{margin-top:0}.home h3{font:600 16px Inter,sans-serif;margin:16px 0 6px}
+.home img{display:block;margin-bottom:14px;border-radius:16px}
+.home .small{font-size:14px;margin:0;padding-top:14px;border-top:1px solid var(--line)}
+.go2{display:grid;gap:8px}
+.go2 button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;text-align:left;align-items:baseline;padding:10px 14px}
+.go2 span{font-weight:400;font-size:15px;color:var(--mute)}
 /* Test report as a PDF (Sam, 2026-12-20): the results as they look here, on white paper. */
 #x-print{display:none}
 @media print{
@@ -503,7 +513,8 @@ svg.beamdial .mic{fill:var(--ink)}
   <!-- Two rows (Sam, 2026-12-28): what everyone uses, then the views for finding out what a unit does. -->
   <nav class="tabs" role="tablist" aria-label="Echo Chamber">
     <div role="presentation">
-      <button role="tab" id="t-update" aria-controls="p-update" aria-selected="true">Update</button>
+      <button role="tab" id="t-home" aria-controls="p-home" aria-selected="true">Home</button>
+      <button role="tab" id="t-update" aria-controls="p-update" aria-selected="false">Update</button>
       <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
       <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
       <button role="tab" id="t-transcript" aria-controls="p-transcript" aria-selected="false">Transcript</button>
@@ -522,7 +533,43 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
   </nav>
 
-  <div role="tabpanel" id="p-update" aria-labelledby="t-update">
+  <!-- What opens first (Sam, 2026-12-28): what the page is for, and how to keep it as an app. -->
+  <div role="tabpanel" id="p-home" aria-labelledby="t-home">
+    <div class="home">
+      <section class="panel" aria-labelledby="h-app-t">
+        <img src="assets/icon-192.png" alt="" width="72" height="72">
+        <h2 id="h-app-t">Install the Echo Chamber app</h2>
+        <div id="h-get">
+          <p>It opens in its own window, from the Start menu or your desktop, and works without internet, such as at a cave.</p>
+          <button class="go" id="install-app" hidden>Install the app</button>
+          <h3 id="h-how">How to install it</h3>
+          <ul>
+            <li><b>Chrome:</b> press the install icon at the right end of the address bar, or ⋮ &gt; Cast, save, and share &gt; Install page as app.</li>
+            <li><b>Edge:</b> … &gt; More tools &gt; Apps &gt; Install this site as an app.</li>
+          </ul>
+        </div>
+        <p id="h-got" hidden>It's installed. Open it with internet now and then: it updates itself and saves the newest firmware.</p>
+        <p class="small">This puts Echo Chamber on your computer. Firmware for an Echo Bridge or Echo Phone goes on from the Update tab.</p>
+      </section>
+      <section class="panel" aria-labelledby="h-do-t">
+        <h2 id="h-do-t">Connect a unit</h2>
+        <ol>
+          <li>Plug it in by USB. Echo Phone: its USB&#8209;C port. Echo Bridge: the USB port that is not the cell phone port.</li>
+          <li>Turn it on and press <b>Connect</b>, above.</li>
+          <li>Pick what to do:</li>
+        </ol>
+        <div class="go2">
+          <button data-tab="update"><b>Update</b><span>Put new firmware on it</span></button>
+          <button data-tab="network"><b>Network</b><span>See every unit on the cave line</span></button>
+          <button data-tab="settings"><b>Settings</b><span>Give it a name, change how it works</span></button>
+          <button data-tab="transcript"><b>Transcript</b><span>Write down what's said</span></button>
+          <button data-tab="tests"><b>Self-test</b><span>Check that everything works</span></button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="p-update" aria-labelledby="t-update" hidden>
   <p class="sub" style="margin-top:-4px">Follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
   <section class="panel" aria-label="Update steps">
     <div class="step active" id="s1">
@@ -935,7 +982,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <pre id="log"></pre>
   </details>
 
-  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers. Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.<div id="offline"><span id="offline-msg"></span><button id="install" hidden>Install as an app</button></div></footer>
+  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers. Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.<div id="offline"><span id="offline-msg"></span></div></footer>
 </main>
 
 <script>
@@ -1054,11 +1101,19 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     if (r.active) r.active.postMessage("ec-status");
   }).catch(() => {});
   if (!navigator.onLine) msg.textContent = "Offline: using the saved copy.";
+}
+// Installing it as an app, on the Home tab. Chrome and Edge say when they can
+// (beforeinstallprompt): then there's a button, else only the steps.
+{
   let prompt = null;
-  const btn = document.getElementById("install");
-  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e; btn.hidden = false; });
-  btn.addEventListener("click", async () => { btn.hidden = true; if (prompt) { prompt.prompt(); prompt = null; } });
-  addEventListener("appinstalled", () => { btn.hidden = true; });
+  const btn = document.getElementById("install-app"); // not "install": that's the firmware button
+  const how = document.getElementById("h-how");
+  const offer = (e) => { prompt = e; btn.hidden = !e; how.textContent = e ? "Or from the browser" : "How to install it"; };
+  const got = () => { offer(null); document.getElementById("h-get").hidden = true; document.getElementById("h-got").hidden = false; };
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); offer(e); });
+  btn.addEventListener("click", () => { const p = prompt; offer(null); p?.prompt(); });
+  addEventListener("appinstalled", got);
+  if (matchMedia("(display-mode: standalone)").matches) got(); // this is the app
 }
 </script>
 <script type="module" src="flasher.js"></script>

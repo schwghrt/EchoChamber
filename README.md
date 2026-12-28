@@ -6,6 +6,9 @@ Hosted with GitHub Pages from the public repo `EchoChamber`
 A web page that updates an Echo Bridge or Echo Phone over USB, in Chrome or
 Edge (Web Serial). No app to install, no Wi-Fi or Bluetooth.
 
+The Home tab opens first: how to install the page as an app (Chrome and Edge), and what
+each tab is for. A link such as `#transcript` opens that tab instead.
+
 ## How an update works
 
 1. **Connect.** The page opens the unit's USB serial port and sends
