@@ -253,7 +253,7 @@ function draw() {
   }
   const any = lines.some((l) => l.state === "done");
   $("v-copy").disabled = $("v-save").disabled = !any;
-  $("v-clear").disabled = !lines.length;
+  $("v-clear").disabled = $("v-wav").disabled = !lines.length;
 }
 function drawButtons() {
   $("v-start").hidden = listening;
@@ -262,6 +262,30 @@ function drawButtons() {
 }
 function asText() {
   return lines.filter((l) => l.state === "done").map((l) => `${l.at.toLocaleString()}  ${speakers(l)}: ${l.text}`).join("\n") + "\n";
+}
+// Every line's audio in one WAV (16 bit, 8 kHz), in order, a second of
+// silence between lines instead of the real pauses.
+function asWav() {
+  const GAP = 8000, n = lines.reduce((a, l) => a + l.pcm.length + GAP, -GAP);
+  const v = new DataView(new ArrayBuffer(44 + 2 * n));
+  const tag = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  tag(0, "RIFF"), v.setUint32(4, 36 + 2 * n, true), tag(8, "WAVEfmt ");
+  v.setUint32(16, 16, true), v.setUint16(20, 1, true), v.setUint16(22, 1, true); // PCM, one channel
+  v.setUint32(24, 8000, true), v.setUint32(28, 16000, true), v.setUint16(32, 2, true), v.setUint16(34, 16, true);
+  tag(36, "data"), v.setUint32(40, 2 * n, true);
+  let o = 44;
+  for (const l of lines) {
+    for (let i = 0; i < l.pcm.length; i++) v.setInt16(o + 2 * i, Math.max(-32768, Math.min(32767, Math.round(l.pcm[i] * 32768))), true);
+    o += 2 * (l.pcm.length + GAP);
+  }
+  return new Blob([v], { type: "audio/wav" });
+}
+function save(blob, ext) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `echo-transcript-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.${ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 function play(id) {
   const l = lines.find((x) => x.id === id);
@@ -287,12 +311,8 @@ export function initTranscript(hooks) {
   for (let i = 0; i < 4; i++)
     $("v-src" + i).addEventListener("change", () => listening && api.current()?.link.send(`vox on ${sources()}\r`));
   $("v-copy").addEventListener("click", () => navigator.clipboard.writeText(asText()));
-  $("v-save").addEventListener("click", () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([asText()], { type: "text/plain" }));
-    a.download = `echo-transcript-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.txt`;
-    a.click();
-  });
+  $("v-save").addEventListener("click", () => save(new Blob([asText()], { type: "text/plain" }), "txt"));
+  $("v-wav").addEventListener("click", () => save(asWav(), "wav"));
   $("v-clear").addEventListener("click", () => {
     lines.length = 0;
     queue.length = 0;
