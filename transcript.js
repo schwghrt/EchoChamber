@@ -4,21 +4,33 @@
 // spell arrives as one segment (start flag ... end flag) with 0.5 s from
 // before it started. A finished segment goes to Whisper in a worker
 // (transcribe-worker.js) and comes back as one line of text, labelled with
-// the sources that were active (cave line, Bridge mic, radio, cell call).
-import { parseFrame, decodeVoice, fromBase64, MSG } from "./packets.js";
+// the sources that were active (cave line, Bridge mic, radio, cell call) and
+// the unit it came from (Sam, 2026-12-28): the one on the cable for its own
+// mic, radio and cell call, and for the cave line whichever unit was saying
+// "I'm talking" on the line at that moment (MSG_AUDIO). Phones without data
+// (legacy phones, Echo Phones today) say nothing, so those stay "Cave line".
+import { parseFrame, decodeVoice, decodeAudio, fromBase64, fromHex, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const SRC_NAME = ["Cave line", "Bridge mic", "Radio", "Cell call"];
+const SRC_HOW = ["cave line", "mic", "radio", "cell call"]; // after a unit's name
 const SRC_WORD = ["cave", "mic", "radio", "cell"];
 const KEEP_MS = 4000; // `vox on` again this often (the unit stops after 10 s without)
 const MAX_SEG_S = 25; // Whisper's window is 30 s: longer talk is cut here
 // Whisper writes these for noise or silence; they're not speech.
 const JUNK = /^[\s.]*$|^\[.*\]$|^\(.*\)$|^(thank you|thanks for watching|you)[.!]*$/i;
 
+// A unit sends AUDIO when talk starts, every 2 s while it lasts and once when
+// it stops (src/line/linenet.cpp). Each arrives about LATE_MS after the fact.
+const LATE_MS = 300;
+const LOST_MS = 5000; // no word for this long: its "stopped" was lost
+const MIN_OVERLAP_MS = 300;
+const TALK_BITS = [[1 | 2, "mic"], [8, "radio"], [16, "cell call"]];
+
 let api = null, worker = null, modelLoaded = "", ready = false, listening = false, keepTimer = null;
 let seg = null, segN = 0;
-const lines = []; // { at, src, text, pcm, state }
+const lines = []; // { at, who, text, pcm, state }
 const queue = [];
 let busy = false, audioCtx = null;
 
@@ -88,6 +100,37 @@ function pump() {
   worker.postMessage({ type: "run", id: l.id, audio: up2(l.pcm) });
 }
 
+// ------------------------------------------------------------ who's talking
+const spells = []; // { id, how, from, seen, to }: one unit talking, to = null while it is
+function heardAudio(f) {
+  const a = decodeAudio(f.payload), now = Date.now() - LATE_MS;
+  if (!a) return;
+  for (const [bits, how] of TALK_BITS) {
+    let s = spells.find((x) => x.id === f.id && x.how === how && x.to === null);
+    if (s && now - s.seen > LOST_MS) (s.to = s.seen), (s = null);
+    // A cell call stays up while nobody speaks: it counts only while it's heard.
+    const on = a.talk & bits && (how !== "cell call" || a.ports.some((p) => p.name === "cell" && p.receiving));
+    if (on && !s) spells.push({ id: f.id, how, from: now, seen: now, to: null });
+    else if (on) s.seen = now;
+    else if (s) s.to = now;
+  }
+  while (spells.length > 200) spells.shift();
+}
+// The units that were talking on the line in this stretch, in order.
+function talkersIn(from, to) {
+  const who = [];
+  for (const s of spells) {
+    const end = s.to ?? Math.min(Date.now(), s.seen + LOST_MS);
+    if (Math.min(end, to) - Math.max(s.from, from) < MIN_OVERLAP_MS) continue;
+    if (!who.some((w) => w.id === s.id && w.how === s.how)) who.push({ id: s.id, how: s.how });
+  }
+  return who;
+}
+// Another unit's name is looked up when drawn, so one that arrives later still
+// shows. The one on the cable is known, and may be swapped, so its name is kept.
+const speaker = (w) => (w.id ? `${w.name || api.nameOf(w.id) || w.id} (${w.how})` : w.how);
+const speakers = (l) => l.who.map(speaker).join(" + ") || "Unknown";
+
 // ------------------------------------------------------------ the stream
 function finishSegment() {
   if (!seg) return;
@@ -97,8 +140,13 @@ function finishSegment() {
     let o = 0;
     for (const p of seg.parts) pcm.set(p, o), (o += p.length);
     // Label by the sources active in most of it.
-    const top = seg.counts.map((c, i) => [c, i]).filter(([c]) => c >= Math.max(2, seg.frames * 0.2)).map(([, i]) => SRC_NAME[i]);
-    const l = { id: ++segN, at: seg.at, src: top.join(" + ") || "Unknown", text: "", pcm, state: "queued", gap: seg.gap };
+    const top = seg.counts.map((c, i) => [c, i]).filter(([c]) => c >= Math.max(2, seg.frames * 0.2)).map(([, i]) => i);
+    const who = top.flatMap((i) => {
+      if (i) return [{ id: seg.unit, name: api.localName(), how: SRC_HOW[i] }];
+      const far = talkersIn(+seg.at + seg.cave[0], +seg.at + seg.cave[1]);
+      return far.length ? far : [{ how: SRC_NAME[0] }];
+    });
+    const l = { id: ++segN, at: seg.at, who, text: "", pcm, state: "queued", gap: seg.gap };
     lines.push(l);
     queue.push(l);
     draw();
@@ -108,6 +156,12 @@ function finishSegment() {
 }
 
 export function transcriptOnLine(line) {
+  const bus = listening && line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/);
+  if (bus) {
+    const f = parseFrame(fromHex(bus[1]));
+    if (f.ok && f.msg === MSG.AUDIO) heardAudio(f);
+    return;
+  }
   const m = line.match(/^VOX ([A-Za-z0-9+/=]{16,})\s*$/);
   if (!m) {
     if (/^VOX (on|off)/.test(line)) $("v-unit").textContent = line.replace(/^VOX /, "Unit: ");
@@ -120,7 +174,11 @@ export function transcriptOnLine(line) {
   if (!v) return;
   if (v.start || !seg) {
     finishSegment();
-    seg = { at: new Date(Date.now() - 500), parts: [], counts: [0, 0, 0, 0], frames: 0, gap: false };
+    seg = { at: new Date(Date.now() - 500), parts: [], counts: [0, 0, 0, 0], frames: 0, gap: false, unit: f.id, cave: null };
+  }
+  if (v.sources & 1) { // when the cave line was heard, ms from the start
+    const ms = (seg.parts.length * v.pcm.length) / 8;
+    seg.cave = [seg.cave ? seg.cave[0] : ms, ms + v.pcm.length / 8];
   }
   seg.parts.push(v.pcm);
   seg.frames++;
@@ -151,6 +209,8 @@ async function start() {
     return msg("The unit didn't answer. Try again.", "bad");
   }
   listening = true;
+  // Our HELLO makes the other units say their names (within about 11 s).
+  cur.link.send("modem hello\r").catch(() => {});
   clearInterval(keepTimer);
   keepTimer = setInterval(() => api.current()?.link.send(`vox on ${sources()}\r`).catch(() => {}), KEEP_MS);
   msg("Listening. Each time someone talks, a line appears here a few seconds after they stop.", "ok");
@@ -186,7 +246,7 @@ function draw() {
           : l.state === "error" ? `<i class="bad">couldn't transcribe: ${esc(l.text)}</i>`
           : l.state === "working" ? `<i class="dim">writing it down…</i>`
           : `<i class="dim">waiting…</i>`;
-        return `<div class="vline"><span class="vt">${hhmmss(l.at)}</span><span class="vs">${esc(l.src)}</span><span class="vx">${t}${l.gap ? ` <i class="dim">(some audio lost)</i>` : ""}</span><button class="vp" data-id="${l.id}" title="Play this part" aria-label="Play">▶</button></div>`;
+        return `<div class="vline"><span class="vt">${hhmmss(l.at)}</span><span class="vs">${esc(speakers(l))}</span><span class="vx">${t}${l.gap ? ` <i class="dim">(some audio lost)</i>` : ""}</span><button class="vp" data-id="${l.id}" title="Play this part" aria-label="Play">▶</button></div>`;
       })
       .join("");
     el.scrollTop = el.scrollHeight;
@@ -201,7 +261,7 @@ function drawButtons() {
   $("v-model").disabled = listening;
 }
 function asText() {
-  return lines.filter((l) => l.state === "done").map((l) => `${l.at.toLocaleString()}  ${l.src}: ${l.text}`).join("\n") + "\n";
+  return lines.filter((l) => l.state === "done").map((l) => `${l.at.toLocaleString()}  ${speakers(l)}: ${l.text}`).join("\n") + "\n";
 }
 function play(id) {
   const l = lines.find((x) => x.id === id);
@@ -215,6 +275,7 @@ function play(id) {
   s.start();
 }
 
+export const drawTranscript = () => api && draw(); // a unit's name changed
 export function initTranscript(hooks) {
   api = hooks;
   $("v-start").addEventListener("click", start);

@@ -13,7 +13,7 @@
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
 import { initTests, testsOnLine } from "./tests.js";
-import { initTranscript, transcriptOnLine, stopTranscript } from "./transcript.js";
+import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
@@ -461,6 +461,7 @@ function learnName(id, name) {
   if (name) names[id] = name;
   else delete names[id];
   try { localStorage.setItem(NAMES, JSON.stringify(names)); } catch {}
+  drawTranscript();
 }
 const nameOf = (id) => (id === localId ? localLabel : heard.get(id)?.hello ? heard.get(id).hello.label : mode === "demo" ? "" : names[id]) || "";
 // The unit on the cable: at connect, and whenever it's changed here or on the console.
@@ -470,6 +471,7 @@ function setLocalName(name) {
   api.named(name);
   if (rec && mode) render(rec);
   drawCards();
+  drawTranscript();
   if (tab === "settings") drawName();
 }
 
@@ -481,9 +483,14 @@ function onLine(line) {
   if (/^VOX [A-Za-z0-9+/=]{16,}/.test(line)) return; // transcript audio, not an event
   const nm = line.match(/^\s*NAME(?: (.*?))?\s*$/); // the answer to `name`, typed here or by the page
   if (nm && mode !== "demo") setLocalName(nm[1] || "");
+  let m;
+  // Names are worth keeping without the live view too: the Transcript tab shows them.
+  if (!mode && (m = line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/))) {
+    const h = parseFrame(fromHex(m[1]));
+    if (h.ok && h.msg === MSG.HELLO) heardFrame(h);
+  }
   if (!mode && !logReading) return;
   if (mode === "live") pingLine(line);
-  let m;
   if (logReading && (m = line.match(/LOG START (\d+)/))) {
     logTotal = +m[1];
     logProgress();
@@ -910,7 +917,7 @@ export function initMonitor(hooks) {
   initPower(hooks);
   initCave(hooks);
   initJobs();
-  initTranscript(hooks);
+  initTranscript({ ...hooks, nameOf, localName: () => localLabel });
   initTerminal(hooks, (text) => save(`echo-terminal-${stamp()}.txt`, text));
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
   $("l-read").addEventListener("click", readLog);
@@ -985,6 +992,7 @@ function onConnected() {
 }
 function onDisconnected() {
   terminalConnected(false);
+  localId = null; // the next unit on the cable may be another one
   clearInterval(keepTimer);
   loopGone();
   stopTranscript(true);

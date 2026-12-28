@@ -473,7 +473,7 @@ svg.beamdial .mic{fill:var(--ink)}
 .vlines{margin-top:14px;max-height:60vh;overflow-y:auto}
 .vline{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
 .vline:last-child{border-bottom:0}
-.vt{font:13px ui-monospace,monospace;color:var(--mute)}.vs{font-size:13px;color:var(--teal);white-space:nowrap}
+.vt{font:13px ui-monospace,monospace;color:var(--mute)}.vs{font-size:13px;color:var(--teal);max-width:240px;overflow-wrap:anywhere}
 .vp{min-height:32px;padding:4px 10px;font-size:13px}
 .dim{color:var(--mute)}.bad{color:var(--red)}
 @media (max-width:600px){.vline{grid-template-columns:auto minmax(0,1fr) auto}.vs{grid-column:2}.vx{grid-column:1/-1}}
@@ -890,7 +890,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-transcript" aria-labelledby="t-transcript" hidden>
     <div class="panel connectbox">
       <h2>Transcript</h2>
-      <p class="sub" style="margin:0 0 14px">Writes down what's said through the Echo Bridge on the cable: the cave line, its own mic, the radio and a cell call. The speech-to-text runs in this browser; no audio leaves this computer. The first time, it downloads the speech model (once, then it's kept).</p>
+      <p class="sub" style="margin:0 0 14px">Writes down what's said through the Echo Bridge on the cable: the cave line, its own mic, the radio and a cell call. Each line starts with the unit it came from, by name if it has one; phones that don't send data show as Cave line. The speech-to-text runs in this browser; no audio leaves this computer. The first time, it downloads the speech model (once, then it's kept).</p>
       <div class="vopts">
         <span><b>Listen to</b>
           <label><input type="checkbox" id="v-src0" checked> Cave line</label>
