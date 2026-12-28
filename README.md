@@ -133,7 +133,9 @@ going on up to date, once a second (every 12 s asleep). The Bridge records them 
 (`src/power/power_log.h`, tested by `tools/power_test`). The button sends
 `onbattery on`: the charger ignores USB, so the draw shows with the cable in.
 The activities are `powerlog::Use`: add new ones at the end, there and in
-`packets.js`, and name them in `power.js`. `?demo#power` plays sample data.
+`packets.js`, and name them in `power.js`. The graph draws the readings the page got
+itself, one a second, wherever it has them, and the Bridge's own points for the rest.
+`?demo#power` plays sample data.
 
 MSG 17 LINE (62 bytes) and MSG 18 LINE LOG (28, 28 or 23 bytes), Echo Bridge, USB
 only, for the Cave line tab (`cave.js`). LINE is the state now: phones, open or

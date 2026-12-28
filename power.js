@@ -17,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 const NAME = { asleep: "Asleep", quiet: "Quiet", awake: "Awake, idle or listening", talking: "Talking here", radio: "Sending to the radio", call: "Cell call", ringOut: "Ringing out", ringIn: "Ringing here" };
 const FULL_MAH = 3450; // NCR18650GA, if the gauge doesn't say
 
-let runs = new Map(); // n -> { ...MSG_POWER_USE, at, pts, ptsMs }
+let runs = new Map(); // n -> { ...MSG_POWER_USE, at, pts, ptsMs, secs }
 let picked = null, power = null, cell = null, sample = false, api = null, busy = false, hover = null;
 
 const el = (tag, text, cls) => {
@@ -136,23 +136,63 @@ const nice = (x) => {
   const p = 10 ** Math.floor(Math.log10(x)), m = x / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
 };
+// The unit keeps a point per 10 s, and longer ones as the run goes on, so that a week
+// fits in its memory. The readings this page got itself, one a second, are finer: the
+// graph has those wherever they cover a point, and after the last one (Sam, 2026-12-28).
+// Not asleep: those come every 12 s and leave out the blinks.
+const SECS = 1800, GAP_MS = 2500;
+function takeSecond(r, secs) {
+  const last = secs[secs.length - 1];
+  if (!r.live || r.ma == null || r.now === "asleep" || r.ms < 2000 || (last && r.ms <= last.to)) return secs;
+  const from = last && r.ms - last.to <= GAP_MS ? last.to : r.ms - 1000, v = Math.max(0, r.ma);
+  secs.push({ from, to: r.ms, avg: v, hi: v, pct: r.pct, uses: 1 << Math.max(0, POWER_USES.indexOf(r.now)), sec: true });
+  if (secs.length > SECS) secs.shift();
+  return secs;
+}
+// What the graph draws, in order: { from, to, avg, hi, pct, uses }, ms since the start.
+function segments(r) {
+  const out = [], end = r.pts.length * r.ptsMs;
+  let i = 0;
+  const upTo = (to) => {
+    const got = [];
+    for (; i < r.secs.length && r.secs[i].from < to; i++) got.push(r.secs[i]);
+    return got;
+  };
+  r.pts.forEach((p, k) => {
+    const from = k * r.ptsMs, to = from + r.ptsMs, got = upTo(to), at = out.length ? out[out.length - 1].to : 0;
+    const known = got.reduce((a, s) => a + s.to - s.from, 0);
+    if (known >= 0.8 * r.ptsMs) out.push(...got);
+    else out.push({ ...p, from: Math.max(from, at), to });
+  });
+  out.push(...upTo(Infinity).map((s) => ({ ...s, from: Math.max(s.from, end) })));
+  return out.filter((s) => s.to > s.from);
+}
 const H = 230, L = 56, B = 44, T = 12;
 let geo = null;
 function drawChart(r) {
   const box = $("w-chart"), W = Math.max(300, box.clientWidth || 700);
-  $("w-key").hidden = !r.pts.some((p) => p.uses === 1);
-  if (!r.pts.length) {
+  const segs = segments(r);
+  $("w-key").hidden = !segs.some((p) => p.uses === 1);
+  if (!segs.length) {
     geo = null;
-    return box.replaceChildren(el("p", `The chart starts after ${Math.round(r.slotMs / 1000)} s.`, "wfacts"));
+    return box.replaceChildren(el("p", r.live && r.now !== "asleep" ? "The chart starts in a few seconds." : `The chart starts after ${Math.round(r.slotMs / 1000)} s.`, "wfacts"));
   }
-  const step = nice(Math.max(...r.pts.map((p) => p.avg), 4) / 4), max = step * Math.ceil(Math.max(...r.pts.map((p) => p.avg), 4) / step);
-  const span_ = r.pts.length * r.ptsMs, x = (t) => L + ((W - L - 8) * t) / span_, y = (v) => T + (H - T - B) * (1 - v / max);
+  const top = Math.max(...segs.map((p) => p.avg), 4), step = nice(top / 4), max = step * Math.ceil(top / step);
+  const span_ = segs[segs.length - 1].to, x = (t) => L + ((W - L - 8) * t) / span_, y = (v) => T + (H - T - B) * (1 - v / max);
   const S = [], base = y(0);
   for (let v = 0; v <= max + step / 2; v += step) S.push(`<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3136"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}${v + step / 2 > max ? " mA" : ""}</text>`);
-  let d = "";
-  r.pts.forEach((p, i) => (d += `${i ? "L" : "M"}${x(i * r.ptsMs).toFixed(1)} ${y(p.avg).toFixed(1)}H${x((i + 1) * r.ptsMs).toFixed(1)}`));
-  S.push(`<path d="${d}V${base}H${L}Z" fill="#6cc3b5" opacity=".14"/><path d="${d}" fill="none" stroke="#6cc3b5" stroke-width="2" stroke-linejoin="round"/>`);
-  r.pts.forEach((p, i) => p.uses === 1 && S.push(`<rect x="${x(i * r.ptsMs).toFixed(1)}" y="${base + 4}" width="${(x((i + 1) * r.ptsMs) - x(i * r.ptsMs) + 0.4).toFixed(1)}" height="7" fill="#3f7f93"/>`));
+  // Seconds it knows nothing about are left open.
+  let d = "", area = "", start = 0;
+  segs.forEach((p, i) => {
+    const a = x(p.from).toFixed(1), b = x(p.to).toFixed(1), v = y(p.avg).toFixed(1), next = segs[i + 1];
+    const fresh = !i || p.from > segs[i - 1].to;
+    if (fresh) start = a;
+    const go = `${fresh ? "M" : "L"}${a} ${v}H${b}`;
+    d += go, area += go;
+    if (!next || next.from > p.to) area += `V${base}H${start}Z`;
+  });
+  S.push(`<path d="${area}" fill="#6cc3b5" opacity=".14"/><path d="${d}" fill="none" stroke="#6cc3b5" stroke-width="2" stroke-linejoin="round"/>`);
+  segs.forEach((p) => p.uses === 1 && S.push(`<rect x="${x(p.from).toFixed(1)}" y="${base + 4}" width="${(x(p.to) - x(p.from) + 0.4).toFixed(1)}" height="7" fill="#3f7f93"/>`));
   const units = [10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400].map((s) => s * 1000), every = units.find((u) => span_ / u <= Math.max(3, W / 110)) || 86400000;
   const label = (t) => (every < 60000 ? `${t / 1000} s` : every < 3600000 ? `${t / 60000} min` : `${t / 3600000} h`);
   for (let t = 0; t <= span_; t += every) if (x(t) < W - 24) S.push(`<text x="${x(t)}" y="${H - 8}" text-anchor="${t ? "middle" : "start"}">${label(t)}</text>`);
@@ -165,20 +205,20 @@ function drawChart(r) {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("aria-label", `Current over ${span(span_)}, average ${ma(average(r))}. The table below has the figures. Arrow keys step through it.`);
   svg.innerHTML = S.join("");
-  geo = { r, W, x };
+  geo = { r, W, x, segs, span: span_ };
   drawTip();
 }
 function drawTip() {
   const tip = $("w-tip"), cross = $("w-cross");
   if (!tip || !cross) return;
-  const p = hover != null && geo ? geo.r.pts[hover] : null;
+  const p = hover != null && geo ? geo.segs[hover] : null;
   tip.hidden = !p;
   cross.setAttribute("visibility", p ? "visible" : "hidden");
   if (!p) return;
-  const { r, W, x } = geo, t = hover * r.ptsMs, px = x(t + r.ptsMs / 2), b = began(r);
+  const { r, W, x } = geo, t = p.from, px = x((p.from + p.to) / 2), b = began(r);
   cross.setAttribute("x1", px), cross.setAttribute("x2", px);
-  tip.replaceChildren(el("b", ma(p.avg)), el("div", `highest second ${p.hi} mA`), el("div", POWER_USES.filter((_, i) => p.uses & (1 << i)).map((u) => NAME[u]).join(", ")),
-    el("div", `${b ? new Date(+b + t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: r.ptsMs < 60000 ? "2-digit" : undefined }) : `after ${span(t)}`}${p.pct == null ? "" : `, battery ${p.pct} %`}`));
+  tip.replaceChildren(el("b", ma(p.avg)), ...(p.sec ? [] : [el("div", `highest second ${p.hi} mA`)]), el("div", POWER_USES.filter((_, i) => p.uses & (1 << i)).map((u) => NAME[u]).join(", ")),
+    el("div", `${b ? new Date(+b + t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: p.to - p.from < 60000 ? "2-digit" : undefined }) : `after ${span(t)}`}${p.pct == null ? "" : `, battery ${p.pct} %`}`));
   const scale = $("w-chart").clientWidth / W, left = px * scale;
   tip.style.left = left > $("w-chart").clientWidth / 2 ? "auto" : `${left + 12}px`;
   tip.style.right = left > $("w-chart").clientWidth / 2 ? `${$("w-chart").clientWidth - left + 12}px` : "auto";
@@ -196,7 +236,7 @@ export function takePowerUse(r) {
   const was = runs.get(r.n);
   // The same number again but shorter: a new run took a short one's place.
   const same = was && r.ms >= was.ms;
-  runs.set(r.n, { ...r, at: Date.now(), pts: same ? was.pts : [], ptsMs: same ? was.ptsMs : r.slotMs });
+  runs.set(r.n, { ...r, at: Date.now(), pts: same ? was.pts : [], ptsMs: same ? was.ptsMs : r.slotMs, secs: takeSecond(r, same ? was.secs : []) });
   for (const x of runs.values()) if (x.n < r.n) x.live = false;
   while (runs.size > 3) runs.delete(Math.min(...runs.keys())); // as many as the unit keeps
   draw();
@@ -287,7 +327,8 @@ export function initPower(hooks) {
   const box = $("w-chart"), at = (e) => {
     if (!geo) return;
     const f = ((e.clientX - box.getBoundingClientRect().left) / box.clientWidth) * geo.W;
-    hover = Math.max(0, Math.min(geo.r.pts.length - 1, Math.floor(((f - L) / (geo.W - L - 8)) * geo.r.pts.length)));
+    const t = ((f - L) / (geo.W - L - 8)) * geo.span, i = geo.segs.findIndex((s) => t < s.to);
+    hover = i < 0 ? geo.segs.length - 1 : i;
     drawTip();
   };
   box.addEventListener("pointermove", at);
@@ -298,7 +339,7 @@ export function initPower(hooks) {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!by || !geo) return;
     e.preventDefault();
-    hover = Math.max(0, Math.min(geo.r.pts.length - 1, (hover ?? (by > 0 ? -1 : geo.r.pts.length)) + by));
+    hover = Math.max(0, Math.min(geo.segs.length - 1, (hover ?? (by > 0 ? -1 : geo.segs.length)) + by));
     drawTip();
   });
   addEventListener("resize", draw);
