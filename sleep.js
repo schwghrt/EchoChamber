@@ -198,7 +198,7 @@ function drawHistory() {
     const what = e.kind === "asleep" ? "Fell asleep" : e.kind === "failed" ? (e.times > 1 ? `Tried ${e.times} times in ${span(e.ms)}` : "Tried to sleep") : `Slept ${span(e.ms)}`;
     const why = e.kind === "asleep" ? "" : e.kind === "failed" ? `Stopped by: ${whyText(e.why)}` : `Woken by ${whyText(e.why)}`;
     const then = e.voice === "real" ? `Then: ${whyText(e.then)}.` : e.voice === "cut" ? `Couldn't tell: ${whyText(e.then)} came in between.` : "";
-    const det = [e.starts > 1 && `The voice detectors needed ${e.starts} starts.`, (e.starts > 1 || e.kind === "failed") && e.after != null && `Loudest input ${db(e.before)} dBFS before, ${db(e.after)} while they settled.`, e.kind === "woke" && e.ms > 10000 && e.pct < 90 && `Really asleep only ${e.pct} % of it.`].filter(Boolean).join(" ");
+    const det = [e.starts > 1 && `The voice detectors needed ${e.starts} starts.`, (e.starts > 1 || e.kind === "failed") && e.after != null && `Loudest input ${db(e.before)} dBFS before, ${db(e.after)} after.`, e.kind === "woke" && e.ms > 10000 && e.pct < 90 && `Really asleep only ${e.pct} % of it.`].filter(Boolean).join(" ");
     return `${restart}<li><time${t ? ` datetime="${t.toISOString()}"` : ""}>${t ? time(t) : "Clock not set"}</time><div><b>${esc(what)}</b>${why ? ` <span>${esc(why)}.</span>` : ""}${then || det ? `<small>${esc([then, det].filter(Boolean).join(" "))}</small>` : ""}</div>${v ? `<span class="chip ${look}">${esc(v)}</span>` : "<span></span>"}</li>`;
   }).join("") || `<li class="empty">${onlyFalse && all.length ? "No false wakes or failed tries." : "No sleep yet."}</li>`;
 }

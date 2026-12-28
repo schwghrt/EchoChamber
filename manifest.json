@@ -4,6 +4,18 @@
       "name": "Echo Bridge V2",
       "releases": [
         {
+          "version": "2.0.0-alpha.2",
+          "beta": true,
+          "notes": "Audio, Sleep, Power, Cave line and Main loop tabs; ringing muted from the first pulse; fix for not sleeping after a voice wake",
+          "built": "Dec 28 2026 01:08:23",
+          "size": 944656,
+          "app": "firmware/EchoBridgeV2/20261228-010823/firmware.bin",
+          "bootloader": "firmware/EchoBridgeV2/20261228-010823/bootloader.bin",
+          "partitions": "firmware/EchoBridgeV2/20261228-010823/partitions.bin",
+          "prompts": "firmware/EchoBridgeV2/20261228-010823/prompts.bin",
+          "promptsCrc": "f673f5bf"
+        },
+        {
           "version": "2.0.0-alpha.1",
           "beta": true,
           "notes": "First Alpha",
