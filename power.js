@@ -33,7 +33,8 @@ const lasts = (cap, x) => {
   const h = cap / x;
   return h >= 72 ? `${(h / 24).toFixed(1)} days` : h >= 10 ? `${Math.round(h)} h` : `${h.toFixed(1)} h`;
 };
-const average = (r) => (r.ms > 0 ? (r.uAh / 1000) * (3600000 / r.ms) : 0);
+// The Bridge skips the first 2 s of a run (SETTLE_MS in power_log.h), so they don't count here either.
+const average = (r) => (r.ms >= 4000 ? (r.uAh / 1000) * (3600000 / (r.ms - 2000)) : null);
 // mAh in the battery now, whichever run is shown: the gauge's own figure while a run is
 // live, else from the charge level. null = not known.
 const leftNow = () => {
@@ -75,16 +76,7 @@ function drawCell() {
   $("w-pst").hidden = !power;
   if (power) $("w-pst").innerHTML = powerHtml(power);
 }
-function drawNow() {
-  const r = runs.size ? newest() : null, live = r?.live ? r : null;
-  if (live) {
-    const avg = average(live);
-    tiles($("w-now"), [
-      [live.ma == null ? "…" : `${live.ma} mA`, `${NAME[live.now]}, ${live.cable ? "from the battery, cable in" : "on battery"}`],
-      [ma(avg), `average over ${span(live.ms)}`],
-      [live.ms >= 60000 ? lasts(live.mah, avg) : "–", "left at this average"],
-    ]);
-  } else tiles($("w-now"), [[power?.onBattery ? "…" : "On USB power", power?.onBattery ? "waiting for the first reading" : "nothing comes from the battery, so there's no reading"]]);
+function drawButton() {
   const cable = !!power?.cable;
   $("w-bat").hidden = !power || (power.onBattery && !cable);
   $("w-onbat").textContent = cable ? "Back to USB power" : "Run from the battery";
@@ -95,6 +87,7 @@ function drawNow() {
 }
 function drawRuns() {
   $("w-none").hidden = runs.size > 0;
+  $("w-none").textContent = power?.onBattery ? "Waiting for the first reading." : "Nothing recorded yet: on USB power nothing comes from the battery. Unplug the Bridge for a few minutes, or press the button above.";
   $("w-body").hidden = !runs.size;
   if (!runs.size) return;
   // Live comes first and is always there, gray while nothing is recorded: else a
@@ -115,12 +108,17 @@ function drawRuns() {
     $("w-runs").replaceChildren(first, ...list.map((x) => button(title(x), x === r, x.n)));
   }
   const avg = average(r), full = r.fullMah || FULL_MAH;
-  tiles($("w-sum"), [...(r.live ? [[r.ma == null ? "…" : `${r.ma} mA`, "right now"]] : []), [ma(avg), "average"], [mah(r.uAh / 1000), "used"], [span(r.ms), "on battery"], [r.ms >= 60000 ? lasts(full, avg) : "–", "full battery lasts, used like this"]]);
+  tiles($("w-sum"), [
+    ...(r.live ? [[r.ma == null ? "…" : `${r.ma} mA`, `right now: ${(NAME[r.now] || r.now).toLowerCase()}`]] : []),
+    [ma(avg), "average"], [mah(r.uAh / 1000), "used"], [span(r.ms), "on battery"],
+    ...(r.live ? [[r.ms >= 60000 ? lasts(leftNow(), avg) : "–", "left at this average"]] : []),
+    [r.ms >= 60000 ? lasts(full, avg) : "–", "a full battery would last"],
+  ]);
   const facts = [];
   if (r.startPct != null && r.pct != null) facts.push(`Battery ${r.startPct} % to ${r.pct} %${r.startMv && r.mv ? `, ${(r.startMv / 1000).toFixed(2)} V to ${(r.mv / 1000).toFixed(2)} V` : ""}.`);
   // The gauge's own estimate of what's left: a check on the sum, once it's more than its noise.
   if (r.startMah != null && r.mah != null && r.startMah - r.mah >= 30) facts.push(`For comparison, the gauge's own estimate of what's left went down by ${r.startMah - r.mah} mAh.`);
-  if (r.cable) facts.push("The cable was in, with this page connected.");
+  if (r.cable) facts.push(r.live ? "The cable is in, with this page connected." : "The cable was in, with this page connected.");
   $("w-facts").textContent = facts.join(" ");
   const left = leftNow(), total = r.uses.reduce((a, u) => a + (u.avg || 0) * u.ms, 0);
   $("w-rows").replaceChildren(...r.uses.filter((u) => u.ms > 0).map((u) => {
@@ -235,7 +233,7 @@ function drawTip() {
 function draw() {
   if ($("p-power").hidden || $("w-live").hidden) return;
   drawCell();
-  drawNow();
+  drawButton();
   drawRuns();
 }
 export const drawPowerTab = draw;
@@ -295,7 +293,7 @@ async function onBattery(on) {
   if (sample || !link || busy) return;
   busy = true;
   m.textContent = "";
-  drawNow();
+  drawButton();
   try {
     // Asleep, the first characters only wake it.
     if (power?.state === "asleep" || power?.state === "ready") {
@@ -312,13 +310,13 @@ async function onBattery(on) {
     m.textContent = "The unit didn't answer. Try again.";
   }
   busy = false;
-  drawNow();
+  drawButton();
 }
 function save() {
   if (!runs.size) return;
   const r = shown(), b = began(r);
   const rows = [
-    ["run", r.n], ["start", b ? b.toISOString() : ""], ["seconds", Math.round(r.ms / 1000)], ["used_mah", (r.uAh / 1000).toFixed(3)], ["average_ma", average(r).toFixed(2)], ["cable_in", r.cable ? 1 : 0],
+    ["run", r.n], ["start", b ? b.toISOString() : ""], ["seconds", Math.round(r.ms / 1000)], ["used_mah", (r.uAh / 1000).toFixed(3)], ["average_ma", average(r)?.toFixed(2) ?? ""], ["cable_in", r.cable ? 1 : 0],
     ["battery_pct", r.startPct ?? "", r.pct ?? ""], ["battery_mv", r.startMv ?? "", r.mv ?? ""], ["gauge_left_mah", r.startMah ?? "", r.mah ?? ""], [],
     ["activity", "average_ma", "lowest_ma", "highest_ma", "seconds"], ...r.uses.map((u) => [u.use, u.avg ?? "", u.avg == null ? "" : u.lo, u.avg == null ? "" : u.hi, Math.round(u.ms / 1000)]), [],
     ["from_seconds", "average_ma", "highest_ma", "battery_pct", "activities"], ...r.pts.map((p, i) => [(i * r.ptsMs) / 1000, p.avg, p.hi, p.pct ?? "", POWER_USES.filter((_, k) => p.uses & (1 << k)).join(" ")]),

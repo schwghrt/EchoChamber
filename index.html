@@ -246,7 +246,7 @@ table.tasks .warnc{color:var(--red)}
 .wtop b{display:block;font:800 30px/1.15 Archivo,sans-serif;font-variant-numeric:tabular-nums}.wtop span{font-size:14px;color:var(--mute)}
 .batt.low i{background:var(--clay)}.batt.crit i{background:var(--red)}
 #w-chg .chip{font-size:17px;padding:5px 14px}#w-pst{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
-.wbat{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.wbat{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .wbat[hidden],.zkey[hidden]{display:none}
 .wbat p{flex:1 1 300px;margin:0;font-size:14.5px;color:var(--mute)}
 .wruns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
@@ -751,13 +751,10 @@ svg.beamdial .mic{fill:var(--ink)}
         <div class="wtop" id="w-cellt"></div>
         <div id="w-pst" hidden></div>
       </section>
-      <section class="panel card" aria-labelledby="h-wnow"><h3 id="h-wnow">Use right now</h3>
-        <div class="wtop" id="w-now"></div>
+      <section class="panel card" aria-labelledby="h-wrun"><h3 id="h-wrun">Battery use</h3>
         <div class="wbat" id="w-bat" hidden><button id="w-onbat"></button><p id="w-batp"></p></div>
         <div class="msg" id="w-batmsg" role="status"></div>
-      </section>
-      <section class="panel card" aria-labelledby="h-wrun" style="margin-top:14px"><h3 id="h-wrun">Runs on battery</h3>
-        <p id="w-none" class="wfacts">Nothing recorded yet. Unplug the Bridge for a few minutes, or press the button above.</p>
+        <p id="w-none" class="wfacts"></p>
         <div id="w-body" hidden>
           <div class="wruns" id="w-runs" role="group" aria-label="Which run"></div>
           <p class="wusb" id="w-usb" hidden><b>Not live: on USB power.</b> This graph is from an earlier run. To see it live, unplug the Bridge or press "Run from the battery" above.</p>
