@@ -142,7 +142,7 @@ const OUTPUTS = [
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => ({ ...limiter(r.seen.limitPhone, r.gain.limitPhone, "the limit"), out: r.level.phoneOut ?? QUIET })],
   ] },
 ];
-// Everyone hears everyone except themselves.
+// Everyone hears everyone except themselves (but for the sidetone, which has its own wire).
 const SELF = { cave: "cave", headset: "headset", mics: "none", radio: "radio", phone: "phone", own: "none" };
 const MICS = ["headset", "mics"], EARS = ["headset", "speaker"];
 const EDGES = INPUTS.flatMap((i) => OUTPUTS.filter((o) => SELF[i.id] !== o.id && !(MICS.includes(i.id) && EARS.includes(o.id))).map((o) => ({ from: i.id, to: o.id, id: `${i.id}-${o.id}` })));
@@ -197,6 +197,11 @@ function build() {
   });
   for (const [side, lanes] of [["in", INPUTS], ["out", OUTPUTS]])
     lanes.forEach((lane, row) => (s += `<g class="flane" id="fl-${side}-${lane.id}">${port(side, row, lane)}${lane.stages.map((_, k) => box(side, row, lane, k)).join("")}</g>`));
+  // Sidetone: your own voice, from behind the echo cancel box, under the row and into the Sidetone box.
+  {
+    const row = 1, y = midY(row) + BOX.h / 2 + 7, x0 = inX(2) + BOX.w + 4, x1 = outX(4) + 50;
+    s += wire("sidetone", `M${x0} ${midY(row)}V${y - 5}Q${x0} ${y} ${x0 + 5} ${y}H${x1 - 5}Q${x1} ${y} ${x1} ${y - 5}V${midY(row) + BOX.h / 2}`, "headset");
+  }
   // The free corner: what a wire looks like when.
   const ky = midY(5), kx = OUT0 + 70;
   s += `<g class="fkey">` + [["shut", "Shut"], ["open", "Open, quiet"], ["open live", "Carrying sound"]].map(([c, t], i) => `<g class="fw ${c}" data-v="cave" transform="translate(${kx + i * 178} ${ky - 14})"><path class="base" d="M0 0H44"/><path class="flow" d="M0 0H44" stroke-width="7"/><text x="54" y="5">${t}</text></g>`).join("") +
@@ -298,6 +303,8 @@ function draw(r) {
     drawPort("out", lane, r, lane.there(r), lane.level(r));
     if (e.open || direct) for (const x of EDGES) if (x.to === lane.id && x.live) heardBy[x.from].push(lane.to);
   }
+  // The only way you hear yourself: not through the wires in the middle.
+  if (drawWire("sidetone", !waiting && r.now.headsetIn && r.seen.sidetone, r.level.headsetClean)) heardBy.headset.push("your own earpiece");
   for (const [k] of ECHOES) set(nodes.get("fe-" + k), "class", `fecho${!waiting && r.now[k + "On"] && r.seen[k + "Echo"] ? " on" : ""}`);
   drawSummary(r, heardBy, ends);
   drawPicked();
