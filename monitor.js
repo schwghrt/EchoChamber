@@ -43,7 +43,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["update", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "network", "log", "terminal"];
+const TABS = ["update", "network", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
 const WIDE = ["audio", "sleep", "power", "line", "loop", "terminal"];
