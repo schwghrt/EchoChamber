@@ -239,6 +239,7 @@ function takePower(p) {
   takeSleepPower(p);
   takePowerState(p);
   takeCavePower(p);
+  if (mode === "live" && dozing(was) && !dozing()) followTab(); // what had to wait while it slept
 }
 function drawPower() {
   $("m-pstcard").hidden = !power;
@@ -598,6 +599,18 @@ function showLive(on) {
   each("stop").forEach((e) => (e.hidden = mode !== "demo")); // a unit has Disconnect at the top
 }
 const wanted = () => tab in LIVE;
+// Asleep or about to be. Anything sent then wakes it for minutes, and the first characters are
+// lost: "mon off" arrived as "off" (Sam, 2026-12-28). So the page waits until something else wakes it.
+const dozing = (p = power) => ["asleep", "ready", "listening"].includes(p?.state);
+// The live view stops on tabs without one, and the audio reports are for the Audio tab alone.
+async function followTab() {
+  if (dozing()) {
+    if (tab === "audio") msg($("a-msg"), "The Bridge is asleep, so there's no audio to show. This starts when it wakes.", "note");
+    return;
+  }
+  if (!wanted()) await stopLive();
+  else await loopLive(api.current()?.link, tab === "audio");
+}
 
 async function startLive() {
   const cur = api.current();
@@ -613,8 +626,8 @@ async function startLive() {
   clearJobs();
   for (const el of startMsgs()) msg(el, "Starting the live view…");
   try {
-    await link.send("mon on\r");
-    const r = await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500);
+    const ask = async () => (await link.send("mon on\r"), await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500));
+    const r = await ask().catch(ask); // twice: if it was asleep, the first one only woke it
     localId = r[1];
     setLocalName(r[2] || "");
   } catch {
@@ -636,7 +649,7 @@ async function startLive() {
   clearInterval(keepTimer);
   // Not while it sleeps or is about to: anything typed wakes it. It keeps streaming by itself then.
   keepTimer = setInterval(() => {
-    if (power?.state !== "asleep" && power?.state !== "ready") api.current()?.link.send("mon on\r").catch(() => {});
+    if (!dozing()) api.current()?.link.send("mon on\r").catch(() => {});
   }, KEEPALIVE_MS);
 }
 // A unit that restarted has forgotten that we're watching.
@@ -974,12 +987,10 @@ async function selectTab(t) {
     $("p-" + x).hidden = x !== t;
   }
   document.querySelector("main").classList.toggle("wide", WIDE.includes(t));
-  if (!wanted()) await stopLive();
-  else if (!mode && api.current()) await startLive();
-  else if (mode === "live" && api.current()) {
-    loopLive(api.current().link, t === "audio");
+  if (mode === "live" && api.current()) {
+    followTab();
     if (t === "network") ping();
-  }
+  } else if (wanted() && !mode && api.current()) await startLive();
   if (t === "settings") loadSettings();
   if (t === "sleep") drawSleep();
   if (t === "power") drawPowerTab();

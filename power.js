@@ -146,33 +146,43 @@ const nice = (x) => {
 // The unit keeps a point per 10 s, and longer ones as the run goes on, so that a week
 // fits in its memory. The readings this page got itself, one a second, are finer: the
 // graph has those wherever they cover a point, and after the last one (Sam, 2026-12-28).
-// Not asleep: those come every 12 s and leave out the blinks.
-const SECS = 1800, GAP_MS = 2500;
+// Asleep they come every 12 s and leave out the blinks: only used until the point is there.
+const SECS = 1800, GAP_MS = 2500, GAP_ASLEEP_MS = 20000;
 function takeSecond(r, secs) {
-  const last = secs[secs.length - 1];
-  if (!r.live || r.ma == null || r.now === "asleep" || r.ms < 2000 || (last && r.ms <= last.to)) return secs;
-  const from = last && r.ms - last.to <= GAP_MS ? last.to : r.ms - 1000, v = Math.max(0, r.ma);
-  secs.push({ from, to: r.ms, avg: v, hi: v, pct: r.pct, uses: 1 << Math.max(0, POWER_USES.indexOf(r.now)), sec: true });
+  const last = secs[secs.length - 1], asleep = r.now === "asleep";
+  if (!r.live || r.ma == null || r.ms < 2000 || (last && r.ms <= last.to)) return secs;
+  const from = last && r.ms - last.to <= (asleep || last.asleep ? GAP_ASLEEP_MS : GAP_MS) ? last.to : r.ms - 1000, v = Math.max(0, r.ma);
+  secs.push({ from, to: r.ms, avg: v, hi: v, pct: r.pct, uses: 1 << Math.max(0, POWER_USES.indexOf(r.now)), sec: true, asleep });
   if (secs.length > SECS) secs.shift();
   return secs;
 }
-// What the graph draws, in order: { from, to, avg, hi, pct, uses }, ms since the start.
+// What the graph draws: { from, to, avg, hi, pct, uses }, ms since the start, one right
+// after the other. Moments without a reading, up to a few seconds as it falls
+// asleep or wakes, carry on from the one before.
 function segments(r) {
-  const out = [], end = r.pts.length * r.ptsMs;
+  const out = [], put = (s) => {
+    const last = out[out.length - 1], from = last ? last.to : 0;
+    if (s.to <= from) return;
+    if (last && s.from > from) last.to = s.from;
+    out.push({ ...s, from: last ? last.to : 0 });
+  };
   let i = 0;
-  const upTo = (to) => {
+  // The readings between two times, cut off there.
+  const between = (from, to) => {
     const got = [];
-    for (; i < r.secs.length && r.secs[i].from < to; i++) got.push(r.secs[i]);
+    while (i < r.secs.length && r.secs[i].to <= from) i++;
+    for (let k = i; k < r.secs.length && r.secs[k].from < to; k++) got.push({ ...r.secs[k], from: Math.max(r.secs[k].from, from), to: Math.min(r.secs[k].to, to) });
     return got;
   };
   r.pts.forEach((p, k) => {
-    const from = k * r.ptsMs, to = from + r.ptsMs, got = upTo(to), at = out.length ? out[out.length - 1].to : 0;
+    const from = k * r.ptsMs, to = from + r.ptsMs, got = between(from, to).filter((s) => !s.asleep);
     const known = got.reduce((a, s) => a + s.to - s.from, 0);
-    if (known >= 0.8 * r.ptsMs) out.push(...got);
-    else out.push({ ...p, from: Math.max(from, at), to });
+    if (known < 0.8 * r.ptsMs) return put({ ...p, from, to });
+    got[0].from = from, got[got.length - 1].to = to;
+    got.forEach(put);
   });
-  out.push(...upTo(Infinity).map((s) => ({ ...s, from: Math.max(s.from, end) })));
-  return out.filter((s) => s.to > s.from);
+  between(r.pts.length * r.ptsMs, Infinity).forEach(put);
+  return out;
 }
 const H = 230, L = 56, B = 44, T = 12;
 let geo = null;
@@ -182,22 +192,13 @@ function drawChart(r) {
   $("w-key").hidden = !segs.some((p) => p.uses === 1);
   if (!segs.length) {
     geo = null;
-    return box.replaceChildren(el("p", r.live && r.now !== "asleep" ? "The chart starts in a few seconds." : `The chart starts after ${Math.round(r.slotMs / 1000)} s.`, "wfacts"));
+    return box.replaceChildren(el("p", r.live ? "The chart starts in a few seconds." : `The chart starts after ${Math.round(r.slotMs / 1000)} s.`, "wfacts"));
   }
   const top = Math.max(...segs.map((p) => p.avg), 4), step = nice(top / 4), max = step * Math.ceil(top / step);
   const span_ = segs[segs.length - 1].to, x = (t) => L + ((W - L - 8) * t) / span_, y = (v) => T + (H - T - B) * (1 - v / max);
   const S = [], base = y(0);
   for (let v = 0; v <= max + step / 2; v += step) S.push(`<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3136"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}${v + step / 2 > max ? " mA" : ""}</text>`);
-  // Seconds it knows nothing about are left open.
-  let d = "", area = "", start = 0;
-  segs.forEach((p, i) => {
-    const a = x(p.from).toFixed(1), b = x(p.to).toFixed(1), v = y(p.avg).toFixed(1), next = segs[i + 1];
-    const fresh = !i || p.from > segs[i - 1].to;
-    if (fresh) start = a;
-    const go = `${fresh ? "M" : "L"}${a} ${v}H${b}`;
-    d += go, area += go;
-    if (!next || next.from > p.to) area += `V${base}H${start}Z`;
-  });
+  const d = segs.map((p, i) => `${i ? "L" : "M"}${x(p.from).toFixed(1)} ${y(p.avg).toFixed(1)}H${x(p.to).toFixed(1)}`).join(""), area = `${d}V${base}H${L}Z`;
   S.push(`<path d="${area}" fill="#6cc3b5" opacity=".14"/><path d="${d}" fill="none" stroke="#6cc3b5" stroke-width="2" stroke-linejoin="round"/>`);
   segs.forEach((p) => p.uses === 1 && S.push(`<rect x="${x(p.from).toFixed(1)}" y="${base + 4}" width="${(x(p.to) - x(p.from) + 0.4).toFixed(1)}" height="7" fill="#3f7f93"/>`));
   const units = [10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400].map((s) => s * 1000), every = units.find((u) => span_ / u <= Math.max(3, W / 110)) || 86400000;
