@@ -244,6 +244,8 @@ table.tasks .warnc{color:var(--red)}
 /* Power tab */
 .wtop{display:flex;flex-wrap:wrap;gap:14px 34px;align-items:flex-start}
 .wtop b{display:block;font:800 30px/1.15 Archivo,sans-serif;font-variant-numeric:tabular-nums}.wtop span{font-size:14px;color:var(--mute)}
+.batt.low i{background:var(--clay)}.batt.crit i{background:var(--red)}
+#w-chg .chip{font-size:17px;padding:5px 14px}#w-pst{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .wbat{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .wbat[hidden],.zkey[hidden]{display:none}
 .wbat p{flex:1 1 300px;margin:0;font-size:14.5px;color:var(--mute)}
@@ -554,7 +556,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <section class="panel" aria-labelledby="h-do-t">
         <h2 id="h-do-t">Connect a unit</h2>
         <ol>
-          <li>Plug it in by USB. Echo Phone: its USB&#8209;C port. Echo Bridge: the USB port that is not the cell phone port.</li>
+          <li>Plug into the Battery USB port, not the Cell Phone port.</li>
           <li>Turn it on and press <b>Connect</b>, above.</li>
           <li>Pick what to do:</li>
         </ol>
@@ -576,7 +578,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="num">1</div>
       <div>
         <h2>Connect</h2>
-        <p id="s1hint">Echo Phone: its USB-C port. Echo Bridge: the USB port that is not the cell phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list.</p>
+        <p id="s1hint">Plug into the Battery USB port, not the Cell Phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list.</p>
         <div id="devbox"></div>
         <div class="msg" id="s1msg" role="status"></div>
       </div>
@@ -726,14 +728,14 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-power" aria-labelledby="t-power" hidden>
     <div class="panel connectbox" id="w-connect">
       <h2>Power</h2>
-      <p class="sub" style="margin:0 0 14px">Shows what the Bridge draws from its battery: how much in each state, how it went over time, and how long a charge lasts. The Bridge records this itself whenever it runs on battery. Leave it unplugged for a while, then plug in to see it.</p>
+      <p class="sub" style="margin:0 0 14px">Shows the battery and charging, the power state, and what the Bridge draws from its battery: how much in each state, how it went over time, and how long a charge lasts. The Bridge records this itself whenever it runs on battery. Leave it unplugged for a while, then plug in to see it.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="w-demo">Show sample data</button></div>
       <div class="msg" id="w-cmsg" role="status"></div>
     </div>
     <div id="w-live" hidden>
       <div class="panel mbar">
-        <span class="who">Power use</span>
+        <span class="who">Power</span>
         <span class="sample" id="w-sample" hidden>SAMPLE DATA</span>
         <span class="stale" id="w-stale" role="status"></span>
         <span style="flex:1"></span>
@@ -741,7 +743,13 @@ svg.beamdial .mic{fill:var(--ink)}
         <button id="w-stop" class="small" hidden>Stop sample data</button>
       </div>
       <div class="msg" id="w-msg" role="status"></div>
-      <section class="panel card" aria-labelledby="h-wnow"><h3 id="h-wnow">Right now</h3>
+      <section class="panel card" aria-labelledby="h-wcell" id="w-cell" style="margin-bottom:14px" hidden><h3 id="h-wcell">Battery and charging</h3>
+        <p class="cstate" id="w-chg"></p>
+        <div class="batt" id="w-gauge" aria-hidden="true"><i></i></div>
+        <div class="wtop" id="w-cellt"></div>
+        <div id="w-pst" hidden></div>
+      </section>
+      <section class="panel card" aria-labelledby="h-wnow"><h3 id="h-wnow">Use right now</h3>
         <div class="wtop" id="w-now"></div>
         <div class="wbat" id="w-bat" hidden><button id="w-onbat"></button><p id="w-batp"></p></div>
         <div class="msg" id="w-batmsg" role="status"></div>
@@ -761,7 +769,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <section class="panel card" aria-labelledby="h-wlim" style="margin-top:14px"><h3 id="h-wlim">How it measures</h3>
         <ul class="wnotes">
           <li>The fuel gauge measures the battery's current once a second, in steps of 1 mA. Shorter peaks are averaged out.</li>
-          <li>On USB power the battery isn't used, so there's nothing to measure.</li>
+          <li>On USB power the battery isn't used, so there's no use to record. The current shown at the top is then what goes into the battery.</li>
           <li>Asleep it draws only about 10 mA, so 1 mA more or less matters. Compare runs of an hour or more.</li>
           <li>With the cable in, this page keeps the Bridge a little busier, mostly noticeable asleep. For the real figure, unplug it.</li>
           <li>"Full battery lasts" is for doing only that, all the time.</li>

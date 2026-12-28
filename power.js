@@ -6,16 +6,19 @@
 //
 // On USB the battery feeds nothing, so there's nothing to measure. "Run from the
 // battery" (`onbattery on`) has the charger ignore USB, so it shows live here.
+//
+// On top, as on the Monitor tab (Sam, 2026-12-28): the battery and whether it's
+// charging, from STATUS (an Echo Phone sends that too), and the power state.
 
 import { MSG, POWER_USES, encodePowerUse, encodePowerTrend } from "./packets.js";
-import { span } from "./sleep.js";
+import { span, powerHtml } from "./sleep.js";
 
 const $ = (id) => document.getElementById(id);
 const NAME = { asleep: "Asleep", quiet: "Quiet", awake: "Awake, idle or listening", talking: "Talking here", radio: "Sending to the radio", call: "Cell call", ringOut: "Ringing out", ringIn: "Ringing here" };
 const FULL_MAH = 3450; // NCR18650GA, if the gauge doesn't say
 
 let runs = new Map(); // n -> { ...MSG_POWER_USE, at, pts, ptsMs }
-let picked = null, power = null, sample = false, api = null, busy = false, hover = null;
+let picked = null, power = null, cell = null, sample = false, api = null, busy = false, hover = null;
 
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
@@ -46,6 +49,26 @@ function tiles(box, list) {
     return d;
   }));
 }
+// [words, chip]
+const SUPPLY = { battery: ["On battery", ""], usb: ["On USB, not charging", "warn"], charging: ["Charging", "on"], full: ["Charged, on USB", "on"] };
+function drawCell() {
+  $("w-cell").hidden = !cell;
+  if (!cell) return;
+  const { in: there, pct, mv, ma: now, chg } = cell;
+  // "Run from the battery": the cable is in, but the charger ignores it.
+  const [words, cls] = !there ? ["No battery, on USB", "warn"] : power?.cable && power.onBattery ? ["On battery, cable in", ""] : SUPPLY[chg] || [chg || "Unknown", ""];
+  $("w-chg").replaceChildren(el("span", words, `chip ${cls}`));
+  $("w-gauge").hidden = !there;
+  $("w-gauge").className = `batt${pct == null ? "" : pct <= 5 ? " crit" : pct <= 20 ? " low" : ""}`;
+  $("w-gauge").firstElementChild.style.width = `${Math.max(0, Math.min(100, pct ?? 0))}%`;
+  tiles($("w-cellt"), there ? [
+    [pct == null ? "–" : `${pct} %`, "charge"],
+    [mv ? `${(mv / 1000).toFixed(2)} V` : "–", "voltage"],
+    [now == null ? "–" : `${Math.abs(now)} mA`, now == null ? "current" : now < 0 ? "out of the battery" : now > 0 ? "into the battery" : "in or out"],
+  ] : []);
+  $("w-pst").hidden = !power;
+  if (power) $("w-pst").innerHTML = powerHtml(power);
+}
 function drawNow() {
   const r = runs.size ? newest() : null, live = r?.live ? r : null;
   if (live) {
@@ -53,7 +76,6 @@ function drawNow() {
     tiles($("w-now"), [
       [live.ma == null ? "…" : `${live.ma} mA`, `${NAME[live.now]}, ${live.cable ? "from the battery, cable in" : "on battery"}`],
       [ma(avg), `average over ${span(live.ms)}`],
-      [live.pct == null ? "–" : `${live.pct} %`, `battery${live.mv ? `, ${(live.mv / 1000).toFixed(2)} V` : ""}`],
       [live.ms >= 60000 ? lasts(live.mah, avg) : "–", "left at this average"],
     ]);
   } else tiles($("w-now"), [[power?.onBattery ? "…" : "On USB power", power?.onBattery ? "waiting for the first reading" : "nothing comes from the battery, so there's no reading"]]);
@@ -163,6 +185,7 @@ function drawTip() {
 }
 function draw() {
   if ($("p-power").hidden || $("w-live").hidden) return;
+  drawCell();
   drawNow();
   drawRuns();
 }
@@ -186,6 +209,12 @@ export function takePowerTrend(t) {
   r.pts.push(...t.pts);
   draw();
 }
+// The battery part of each STATUS, 4 a second: only drawn when it changed.
+export function takeCell(b) {
+  const was = cell;
+  cell = b;
+  if (!$("p-power").hidden && !$("w-live").hidden && JSON.stringify(was) !== JSON.stringify(b)) drawCell();
+}
 export function takePowerState(p) {
   power = p;
   if (p.onBattery === false && runs.size) newest().live = false;
@@ -194,7 +223,7 @@ export function takePowerState(p) {
 export function clearPower(isSample = false) {
   sample = isSample;
   runs = new Map();
-  picked = power = hover = null;
+  picked = power = cell = hover = null;
   $("w-msg").textContent = $("w-batmsg").textContent = "";
   $("w-none").hidden = false;
   $("w-body").hidden = true;

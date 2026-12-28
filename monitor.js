@@ -16,7 +16,7 @@ import { initTests, testsOnLine } from "./tests.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
-import { initPower, takePowerUse, takePowerTrend, takePowerState, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
+import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
@@ -586,6 +586,7 @@ function take(r) {
   units.set(r.id, { rec: r, at: lastAt, dist: null });
   $("m-stale").textContent = "";
   feedMeters(r);
+  takeCell(r.bat);
   render(r); // its card on the Network tab follows once a second
 }
 
