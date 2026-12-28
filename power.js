@@ -34,6 +34,12 @@ const lasts = (cap, x) => {
   return h >= 72 ? `${(h / 24).toFixed(1)} days` : h >= 10 ? `${Math.round(h)} h` : `${h.toFixed(1)} h`;
 };
 const average = (r) => (r.ms > 0 ? (r.uAh / 1000) * (3600000 / r.ms) : 0);
+// mAh in the battery now, whichever run is shown: the gauge's own figure while a run is
+// live, else from the charge level. null = not known.
+const leftNow = () => {
+  const r = runs.size ? newest() : null, full = r?.fullMah || FULL_MAH, pct = cell?.in ? cell.pct : null;
+  return r?.live && r.mah != null ? r.mah : pct != null ? (full * pct) / 100 : r?.live && r.pct != null ? (full * r.pct) / 100 : null;
+};
 const newest = () => runs.get(Math.max(...runs.keys()));
 const shown = () => runs.get(picked) || newest();
 const began = (r) => (r.utc ? new Date(r.utc * 1000) : r.live ? new Date(r.at - r.ms) : null);
@@ -109,14 +115,14 @@ function drawRuns() {
     $("w-runs").replaceChildren(first, ...list.map((x) => button(title(x), x === r, x.n)));
   }
   const avg = average(r), full = r.fullMah || FULL_MAH;
-  tiles($("w-sum"), [[ma(avg), "average"], [mah(r.uAh / 1000), "used"], [span(r.ms), "on battery"], [r.ms >= 60000 ? lasts(full, avg) : "–", "full battery lasts, used like this"]]);
+  tiles($("w-sum"), [...(r.live ? [[r.ma == null ? "…" : `${r.ma} mA`, "right now"]] : []), [ma(avg), "average"], [mah(r.uAh / 1000), "used"], [span(r.ms), "on battery"], [r.ms >= 60000 ? lasts(full, avg) : "–", "full battery lasts, used like this"]]);
   const facts = [];
   if (r.startPct != null && r.pct != null) facts.push(`Battery ${r.startPct} % to ${r.pct} %${r.startMv && r.mv ? `, ${(r.startMv / 1000).toFixed(2)} V to ${(r.mv / 1000).toFixed(2)} V` : ""}.`);
   // The gauge's own estimate of what's left: a check on the sum, once it's more than its noise.
   if (r.startMah != null && r.mah != null && r.startMah - r.mah >= 30) facts.push(`For comparison, the gauge's own estimate of what's left went down by ${r.startMah - r.mah} mAh.`);
   if (r.cable) facts.push("The cable was in, with this page connected.");
   $("w-facts").textContent = facts.join(" ");
-  const total = r.uses.reduce((a, u) => a + (u.avg || 0) * u.ms, 0);
+  const left = leftNow(), total = r.uses.reduce((a, u) => a + (u.avg || 0) * u.ms, 0);
   $("w-rows").replaceChildren(...r.uses.filter((u) => u.ms > 0).map((u) => {
     const tr = el("tr", null, r.live && r.now === u.use ? "on" : ""), used = el("td"), bar = el("span", null, "wshare"), fill = el("i");
     if (u.avg != null) {
@@ -125,8 +131,11 @@ function drawRuns() {
       used.append(bar, mah((u.avg * u.ms) / 3600000));
     } else used.textContent = "–";
     const name = el("td", NAME[u.use] || u.use);
+    // Asleep, those readings leave out the blinks; the average has them in (power_log.h).
+    const range = el("td", u.avg == null ? "–" : `${u.lo} to ${u.hi} mA`);
+    if (u.use === "asleep" && u.avg != null) range.append(document.createTextNode(" "), el("small", "between blinks"));
     if (u.avg == null) name.append(document.createTextNode(" "), el("small", "too short to measure"));
-    tr.append(name, el("td", ma(u.avg)), el("td", u.avg == null ? "–" : `${u.lo} to ${u.hi} mA`), el("td", span(u.ms)), used, el("td", u.avg == null ? "–" : lasts(full, u.avg)));
+    tr.append(name, el("td", ma(u.avg)), range, el("td", span(u.ms)), used, el("td", u.avg == null ? "–" : lasts(left, u.avg)), el("td", u.avg == null ? "–" : lasts(full, u.avg)));
     return tr;
   }));
   drawChart(r);
@@ -253,7 +262,7 @@ export function takePowerTrend(t) {
 export function takeCell(b) {
   const was = cell;
   cell = b;
-  if (!$("p-power").hidden && !$("w-live").hidden && JSON.stringify(was) !== JSON.stringify(b)) drawCell();
+  if (!$("p-power").hidden && !$("w-live").hidden && JSON.stringify(was) !== JSON.stringify(b)) was?.pct === b?.pct ? drawCell() : draw();
 }
 export function takePowerState(p) {
   power = p;
