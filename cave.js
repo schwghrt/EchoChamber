@@ -32,7 +32,7 @@ const END = {
   goingOn: "", letGo: "Ring button let go, or a set time was over", timeUp: "Stopped at the time limit", cancelled: "Cancelled before it rang", quiet: "The ringing stopped", answered: "Answered with the Talk button",
   rangOut: "Our own ring took over", neverCame: "Announced by a message, but no ring came", restart: "The Bridge restarted",
 };
-const MSGS = { status: "Status", battery: "Battery", audio: "Audio", hello: "Hello", ring: "Ring coming", mute: "Ignore the line", text: "Text", log: "Log" };
+const MSGS = { status: "Status", battery: "Battery", audio: "Audio", hello: "Hello", ring: "Ring coming", mute: "Ignore the line", ping: "Who's there?", text: "Text", log: "Log" };
 
 // ---------------------------------------------------------------- state
 let rep = null, repAt = 0, power = null, sample = false, api = null, way = "all", hours = 1, hover = null;

@@ -155,6 +155,14 @@ audio task cutting in. A new job goes where it runs in `loopwatch::Job`
 `src/main.cpp`, in `packets.js` and in `mainloop.js`. `?demo#loop` plays sample data;
 its times are made up.
 
+MSG 21 PING (0 to 32 bytes), on the cave line: every awake unit answers with its STATUS
+and its HELLO. The page sends `modem ping` when the Network tab opens and with the Ping
+button; the unit says `PING sent`, and `PING done, <n> answered` 8 to 17 s later. It
+asks three times, the second and third with the IDs it has heard, because two units
+that answer in the same moment spoil each other's messages. Rules: `src/line/ping.h`,
+tested by `tools/line_test`. A sleeping unit doesn't hear it. Firmware from before it
+drops it as unknown.
+
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has
 received and checked up the USB link unchanged. The other way, `BUS <hex>`

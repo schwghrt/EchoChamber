@@ -5,11 +5,11 @@
 
 export const STX = 0xec;
 export const HEADER = 7;
-export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14, POWER_USE: 15, POWER_TREND: 16, LINE: 17, LINE_LOG: 18, JOBS: 19, JOB_SLOW: 20 };
-const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f, 15: 0x94, 16: 0x4b, 17: 0x87, 18: 0x36, 19: 0xc9, 20: 0x71 };
+export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14, POWER_USE: 15, POWER_TREND: 16, LINE: 17, LINE_LOG: 18, JOBS: 19, JOB_SLOW: 20, PING: 21 };
+const CRC_EXTRA = { 1: 0x5a, 2: 0x3c, 3: 0xb7, 4: 0x7e, 5: 0xa5, 6: 0x6e, 7: 0x52, 8: 0x43, 9: 0x9d, 10: 0x1b, 11: 0xd2, 12: 0x68, 13: 0xe1, 14: 0x2f, 15: 0x94, 16: 0x4b, 17: 0x87, 18: 0x36, 19: 0xc9, 20: 0x71, 21: 0xae };
 export const DEV = { 1: "EchoBridgeV2", 2: "EchoPhoneV2" };
 const DEV_PREFIX = { 1: "EB", 2: "EP", 3: "DK" };
-export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log", 15: "power use", 16: "power trend", 17: "line", 18: "line log", 19: "jobs", 20: "slow job" };
+export const MSG_NAME = { 1: "status", 2: "log", 3: "battery", 4: "text", 5: "audio", 6: "hello", 7: "ring", 8: "cpu", 9: "voice", 10: "mute", 11: "power", 12: "loop", 13: "sleep", 14: "sleep log", 15: "power use", 16: "power trend", 17: "line", 18: "line log", 19: "jobs", 20: "slow job", 21: "ping" };
 
 export function crc16(bytes, crc = 0xffff) {
   for (const b of bytes) {
@@ -551,6 +551,7 @@ export function describeFrame(h) {
     if (!e) return "sleep log (too short)";
     return e.kind === "asleep" ? `sleep ${e.n}: asleep` : `sleep ${e.n}: ${e.kind === "failed" ? `${e.times} failed ${e.times === 1 ? "try" : "tries"}` : `woke after ${(e.ms / 1000).toFixed(0)} s`}, ${e.why}${e.voice ? `, voice ${e.voice}` : ""}`;
   }
+  if (h.msg === MSG.PING) return `who's there?${p.length >= 2 ? ` ${p.length >> 1} heard already` : ""}`;
   if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
   return `${p.length} bytes`;
 }

@@ -333,6 +333,7 @@ function heardFrame(h) {
   else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
   else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
   heard.set(h.id, u);
+  pingFrom(h);
   drawCards();
 }
 function heardAgo(ms) {
@@ -385,6 +386,70 @@ function card(id, now) {
   return h + `</div>`;
 }
 
+// ---------------------------------------------------------------- ping
+// Every awake unit on the line checks in at once (Sam, 2026-12-28: when the Network
+// tab opens, and a button). The unit on the cable asks, and says when all have had
+// their chance (src/line/ping.h): "PING sent", then "PING done, 3 answered".
+let pingAt = 0; // when it was asked, 0 = not now
+const pingHeard = new Set();
+function pingSay(text, kind = "") {
+  msg($("n-pingmsg"), text, kind);
+  $("n-ping").disabled = !!pingAt || mode !== "live";
+}
+async function ping(byHand) {
+  const link = api.current()?.link;
+  if (!link || mode !== "live" || pingAt) return;
+  const asleep = power?.state === "asleep" || power?.state === "ready";
+  if (asleep && !byHand) return pingSay("This device is asleep, so nobody was asked. Ping wakes it.", "note");
+  pingAt = Date.now();
+  pingHeard.clear();
+  pingSay("Asking who's there…");
+  try {
+    if (asleep) { // the first characters only wake it
+      const wait = power.state === "ready" ? 5000 : 2000;
+      await link.send("\r\r\r\r");
+      await new Promise((ok) => setTimeout(ok, wait));
+      await link.send("\r");
+    }
+    await link.send("modem ping\r");
+    const r = await link.waitFor(/^\s*PING sent|^\s*modem \[/, 3000);
+    if (/PING/.test(r[0])) return; // pingLine() has the rest
+    pingAt = 0;
+    pingSay("This device's firmware can't ping yet. Update it on the Update tab.", "note");
+  } catch {
+    if (!pingAt) return; // disconnected meanwhile
+    pingAt = 0;
+    pingSay("The device didn't answer. Try again.", "bad");
+  }
+}
+function pingLine(line) {
+  const m = line.match(/^\s*PING (?:(sent)|done, (\d+) answered)\s*$/);
+  if (!m) return;
+  if (m[1]) {
+    pingAt = Date.now();
+    pingHeard.clear();
+    return pingSay("Asking who's there…");
+  }
+  pingAt = 0;
+  const n = +m[2];
+  pingSay(n ? `${n} other device${n === 1 ? "" : "s"} answered.` : "No other device answered. A device that's asleep doesn't hear a ping.", n ? "ok" : "note");
+}
+function pingFrom(h) {
+  if (!pingAt || (h.msg !== MSG.STATUS && h.msg !== MSG.HELLO)) return;
+  pingHeard.add(h.id);
+  pingSay(`Asking who's there… ${pingHeard.size} so far.`);
+}
+// Nothing for this long: the line is in use, or the unit is ringing or asleep.
+function pingLate() {
+  if (!pingAt || Date.now() - pingAt < 40000) return;
+  pingAt = 0;
+  pingSay("Couldn't finish: the line was in use or this device went to sleep. Try again.", "note");
+}
+function pingStop() {
+  pingAt = 0;
+  pingSay("");
+}
+
 // ---------------------------------------------------------------- names
 // A unit only says its name every 10 minutes, so this browser remembers the
 // names it has heard, by unit ID.
@@ -417,6 +482,7 @@ function onLine(line) {
   const nm = line.match(/^\s*NAME(?: (.*?))?\s*$/); // the answer to `name`, typed here or by the page
   if (nm && mode !== "demo") setLocalName(nm[1] || "");
   if (!mode && !logReading) return;
+  if (mode === "live") pingLine(line);
   let m;
   if (logReading && (m = line.match(/LOG START (\d+)/))) {
     logTotal = +m[1];
@@ -556,6 +622,8 @@ async function startLive() {
   await caveLive(link);
   await jobsLive(link);
   if (tab === "audio") loopLive(link, true);
+  pingStop();
+  if (tab === "network") ping();
   drawBus();
   clearInterval(keepTimer);
   // Not while it sleeps or is about to: anything typed wakes it. It keeps streaming by itself then.
@@ -586,6 +654,7 @@ async function stopLive() {
   keepTimer = null;
   if (mode === "live") {
     mode = null;
+    pingStop();
     loopGone(); // `mon off` stops it too
     try { await api.current()?.link.send("mon off\r"); } catch {}
   }
@@ -864,6 +933,7 @@ export function initMonitor(hooks) {
   $("n-filter").addEventListener("input", drawBus);
   $("n-status").addEventListener("change", drawBus);
   $("n-raw").addEventListener("change", drawBus);
+  $("n-ping").addEventListener("click", () => ping(true));
   $("n-send").addEventListener("submit", sendFrame);
   $("n-clear").addEventListener("click", () => ((bus.length = 0), drawBus()));
   $("n-save").addEventListener("click", () => save(`echo-bus-${stamp()}.txt`, bus.map((b) => `${b.at.toISOString()}  ${b.id}  ${b.type}  ${b.body}`).join("\n") + "\n"));
@@ -874,6 +944,7 @@ export function initMonitor(hooks) {
     if (mode === "live" && lastAt && Date.now() - lastAt > late)
       staleMsgs().forEach((e) => (e.textContent = `No update for ${Math.round((Date.now() - lastAt) / 1000)} s: the unit may be in standby (it sleeps when idle on battery). Press a button on it to wake it.`));
     if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
+    pingLate();
     drawCards();
   }, 1000);
   requestAnimationFrame(animate);
@@ -895,7 +966,10 @@ async function selectTab(t) {
   document.querySelector("main").classList.toggle("wide", WIDE.includes(t));
   if (!wanted()) await stopLive();
   else if (!mode && api.current()) await startLive();
-  else if (mode === "live" && api.current()) loopLive(api.current().link, t === "audio");
+  else if (mode === "live" && api.current()) {
+    loopLive(api.current().link, t === "audio");
+    if (t === "network") ping();
+  }
   if (t === "settings") loadSettings();
   if (t === "sleep") drawSleep();
   if (t === "power") drawPowerTab();
@@ -917,6 +991,7 @@ function onDisconnected() {
   if (tab === "settings") loadSettings();
   if (mode === "live") {
     mode = null;
+    pingStop();
     showLive(false);
     msg($("m-msg"), "The unit was unplugged or disconnected.", "note");
   }
@@ -936,6 +1011,7 @@ function startDemo() {
   bus.length = 0;
   meterKeys = "";
   localId = "EB-3F2A";
+  pingStop();
   showLive(true);
   clearSleep(true);
   clearPower(true);
