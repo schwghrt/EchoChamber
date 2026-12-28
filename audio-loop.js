@@ -96,7 +96,7 @@ const STEPS = [
     ["Headset echo", "cancelEchoes", (r) => ({ ...canceller(r, "headset"), m: r.level.headsetClean != null ? [["Before", r.level.headsetRaw], ["After", r.level.headsetClean]] : null })],
     ["Speaker echo", "cancelEchoes", (r) => ({ ...canceller(r, "speaker"), m: r.level.builtInClean != null ? [["Before", r.level.beam ?? r.level.micA], ["After", r.level.builtInClean]] : null })],
     ["Core 0 in time?", "cancelEchoes", (r) => ({ s: r.seen.core0Late ? bad("Late") : idle("Yes"), n: `${many(r.count.core0Late, "late block")} since it started` })],
-    ["Cave line muted", "muteOwnNoise", (r) => ({ s: r.seen.caveMuted ? warn("Muted") : idle("No"), n: r.seen.caveMuted ? "Until our line check, or another unit's noise, is over." : "" })],
+    ["Cave line muted", "muteOwnNoise", (r) => ({ s: r.seen.caveMuted ? warn("Muted") : idle("No"), n: r.seen.caveMuted ? "Until our line check, another unit's noise or a ring is over." : "" })],
   ] },
   { id: "mix", name: "Mix", says: "Levels each voice and adds them up for each output.", parts: ["mixSetup", "mixLoop"], rows: [
     ["Cave line leveller", "prepareCave", (r) => ({

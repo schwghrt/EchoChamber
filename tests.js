@@ -161,8 +161,19 @@ function newPart(id, from, to) {
 }
 function take(line) {
   if (!run) return;
-  const t = line.trim();
+  let t = line.trim();
   if (!t || /BUS [0-9A-F]{18,}/i.test(t) || /^VOX [A-Za-z0-9+/=]{16,}/.test(t)) return;
+  // Firmware up to December 2026 prints the routing results in the middle of
+  // its table's rows ("  cave line    ST|audio|check|..."), so they were lost:
+  // 25 checks missing from the heading and no Routing details (Sam, 2026-12-27).
+  // The row's own pieces go together again for the saved text.
+  const at = t.search(/ST\|[a-z]+\|(begin|check|prof|end)\|/);
+  if (at > 0) run.rowText = (run.rowText || "") + line.slice(0, line.indexOf(t.slice(at)));
+  if (at >= 0) t = t.slice(at);
+  else if (run.rowText) {
+    t = (run.rowText + line).trim();
+    run.rowText = "";
+  }
   run.raw.push(t);
   const p = run.current && run.suites[run.current];
   if (!p) return;
@@ -679,8 +690,10 @@ function draw() {
   drawNow();
   const list = run.order.map((id) => run.suites[id]).filter(Boolean);
   $("x-tiles").innerHTML = list.map(suiteTile).join("");
-  const checks = list.reduce((t, s) => t + s.checks.filter((c) => c.result !== "skip").length, 0);
-  const fails = list.reduce((t, s) => t + s.checks.filter((c) => c.result === "fail").length, 0);
+  // A finished part's own totals count, so the heading always adds up to the
+  // tiles, even if some results never reached the page.
+  const checks = list.reduce((t, s) => t + Math.max(s.total, s.checks.filter((c) => c.result !== "skip").length), 0);
+  const fails = list.reduce((t, s) => t + Math.max(s.fails, s.checks.filter((c) => c.result === "fail").length), 0);
   const skips = list.reduce((t, s) => t + s.checks.filter((c) => c.result === "skip").length, 0);
   const err = list.some((s) => s.state === "error" || s.state === "wait");
   let verdict, cls;
@@ -695,7 +708,8 @@ function draw() {
     <small>${run.demo ? '<span class="sample">SAMPLE DATA</span> ' : ""}${esc(run.unit?.device || "")}${run.unit?.date ? ", firmware " + esc(run.unit.date) : ""} · ${esc(when.toLocaleString())}${last?.at ? " · compared with the run of " + esc(new Date(last.at).toLocaleString()) : " · no earlier run on this computer to compare with"}</small></div>`;
   let h = "";
   for (const s of list) {
-    if (!s.checks.length && !s.prof.length) continue;
+    const lost = s.kind === "selftest" ? s.total - s.checks.filter((c) => c.result !== "skip").length : 0;
+    if (!s.checks.length && !s.prof.length && lost <= 0) continue;
     h += `<section class="panel card xsuite" aria-labelledby="xs-${s.id}"><h3 id="xs-${s.id}">${esc(s.title)}</h3><p class="small">${esc(s.what)}</p>`;
     if (s.kind === "factory") h += drawFactory(s);
     else if (s.cmd === "audio") h += drawRouting(s);
@@ -703,6 +717,7 @@ function draw() {
     else if (s.cmd === "beam" && !s.checks.every((c) => c.result === "skip")) h += drawBeam(s);
     else if (s.cmd === "echo") h += drawEcho(s);
     else h += `<div class="xlist">${s.checks.map((c) => row(s, c)).join("")}</div>`;
+    if (lost > 0) h += `<p class="small">${lost} of this part's ${s.total} results didn't reach the page. Run the part again to see them.</p>`;
     h += `</section>`;
   }
   $("x-detail").innerHTML = h;
@@ -884,7 +899,7 @@ function demoLines() {
   L = G.echo;
   L.push("ST|echo|begin|Echo each canceller removes on this unit");
   L.push("ST|echo|check|pass|48.30|35.00||dB|cave line echo|echo comes back 26 dB down, canceller removes 22.3 dB: 48 dB below the send (need 35, first-run)");
-  L.push("ST|echo|check|pass|13.90|12.00||dB|speaker echo (speaker -> mic A)|echo 29 dB over the mic\'s hiss (-75 dBFS); canceller removes 13.9 dB (need 12, first-run)");
+  L.push("ST|echo|check|pass|13.90|9.00||dB|speaker echo (speaker -> mic A)|echo 29 dB over the mic\'s hiss (-75 dBFS); canceller removes 13.9 dB (need 9, first-run)");
   L.push("ST|echo|end|0|2");
   G.echoHs = [
     "ST|echo|begin|Echo each canceller removes on this unit",

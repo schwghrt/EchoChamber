@@ -25,9 +25,9 @@ const WHY = {
 };
 const HOW = ["", "by a check", "by a ring", "by a voice from the cave", "by the echo canceller, for free"];
 const STEPS = [["Waiting", "until it's due"], ["Telling others", "to ignore the line, 0.3 s"], ["Tick", "how much comes back?"], ["150 Hz tone", "shorted or open?"]];
-const RING_STEPS = [["Message", "warns other Bridges"], ["Relay", "line to the ring generator"], ["28 V", "switched on"], ["Ringing", "25 Hz"], ["Back", "line to the audio again"]];
-const RING_IN_STEPS = [["Announced", "waiting for the ring"], ["Pulses", "is it a ring?"], ["Ringing", "our ring sound plays"], ["Over", "our ring sound ends"]];
-const RING_IN_AT = ["waiting for the ring", "is it a ring?", "ringing", "our ring sound ends"]; // as ringParts() names them
+const RING_STEPS = [["Relay", "line to the ring generator"], ["28 V", "switched on"], ["Ringing", "25 Hz"], ["Back", "line to the audio again"]];
+const RING_IN_STEPS = [["Pulses", "is it a ring?"], ["Ringing", "our ring sound plays"], ["Over", "our ring sound ends"]];
+const RING_IN_AT = ["is it a ring?", "ringing", "our ring sound ends"]; // as ringParts() names them
 const END = {
   goingOn: "", letGo: "Ring button let go, or a set time was over", timeUp: "Stopped at the time limit", cancelled: "Cancelled before it rang", quiet: "The ringing stopped", answered: "Answered with the Talk button",
   rangOut: "Our own ring took over", neverCame: "Announced by a message, but no ring came", restart: "The Bridge restarted",
@@ -35,7 +35,7 @@ const END = {
 const MSGS = { status: "Status", battery: "Battery", audio: "Audio", hello: "Hello", ring: "Ring coming", mute: "Ignore the line", text: "Text", log: "Log" };
 
 // ---------------------------------------------------------------- state
-let rep = null, repAt = 0, power = null, sample = false, api = null, way = "all", hover = null;
+let rep = null, repAt = 0, power = null, sample = false, api = null, way = "all", hours = 1, hover = null;
 const logs = { check: new Map(), ring: new Map(), data: new Map() };
 const KEEP = { check: 1000, ring: 200, data: 1000 };
 // Each measurement as it came in; a row of routine checks is one entry, so
@@ -95,12 +95,18 @@ function drawFigures() {
 const H = 240, L = 58, R = 12, B = 30, T = 12;
 let geo = null;
 const timed = () => points.filter((p) => p.at != null).sort((a, b) => a.at - b.at);
+// The last hour unless asked for more: the Bridge also sends the checks it had saved,
+// and one from 8 hours ago squeezed all the new ones into the right edge (Sam, 2026-12-27).
 function drawChart() {
-  const list = timed(), box = $("c-chart");
-  $("c-chartbox").hidden = !list.length;
-  if (!list.length) return;
-  const W = Math.max(300, box.clientWidth || 700), now = Date.now();
-  const from = Math.min(list[0].at, now - 60000), x = (t) => L + ((W - L - R) * (t - from)) / (now - from);
+  const every = timed(), now = Date.now(), begin = hours ? now - hours * 3600000 : -Infinity;
+  const list = every.filter((p) => p.to >= begin), box = $("c-chart");
+  $("c-chartbox").hidden = !every.length;
+  box.hidden = !list.length;
+  const before = every.length - list.length;
+  html("c-chartnote", list.length ? "" : `No check in the last ${hours === 1 ? "hour" : `${hours} hours`}. ${before === 1 ? "There's one older check" : `There are ${before} older ones`}; press All to see ${before === 1 ? "it" : "them"}.`);
+  if (!list.length) return void (geo = null);
+  const W = Math.max(300, box.clientWidth || 700);
+  const from = Math.min(Math.max(list[0].at, begin), now - 60000), x = (t) => L + ((W - L - R) * (t - from)) / (now - from);
   const all = [...list.flatMap((p) => [p.lo, p.hi]), rep.threshold], lo = Math.floor((Math.min(...all) - 2) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2) / 5) * 5;
   const y = (v) => T + ((H - T - B) * (hi - v)) / (hi - lo), ty = y(rep.threshold);
   const S = [];
@@ -112,7 +118,7 @@ function drawChart() {
     if (px > L + 20) S.push(`<text x="${px}" y="${H - 8}" text-anchor="${k ? "middle" : "end"}">${!k ? "now" : `−${t < 60000 ? t / 1000 + " s" : t < 7200000 ? t / 60000 + " min" : Number((t / 3600000).toFixed(1)) + " h"}`}</text>`);
   }
   for (const p of list) {
-    const a = x(p.at), b = x(p.to);
+    const a = Math.max(L, x(p.at)), b = x(p.to);
     if (b - a > 1 || p.hi > p.lo) S.push(`<rect x="${a.toFixed(1)}" y="${(y(p.hi) - 2).toFixed(1)}" width="${Math.max(2, b - a).toFixed(1)}" height="${(y(p.lo) - y(p.hi) + 4).toFixed(1)}" rx="2" fill="#6cc3b5" opacity=".45"/>`);
     S.push(`<circle cx="${b.toFixed(1)}" cy="${y(p.echo).toFixed(1)}" r="4" fill="#6cc3b5" stroke="#14181b" stroke-width="1.5"/>`);
   }
@@ -150,7 +156,7 @@ function drawChecks() {
     return `${cut(all, i)}<li><time>${time(at)}</time><div><b>${esc(row ? `${e.times} routine checks in ${span(e.ms)}, all the same` : WHY[e.why] || e.why)}</b>${det ? `<small>${det}</small>` : ""}</div><span class="chip ${look}">${res}</span></li>`;
   }).join("") || `<li class="empty">No check yet.</li>`);
 }
-const cut = (all, i) => (all[i].old && i && !all[i - 1].old ? `<li class="cut">The Bridge restarted</li>` : "");
+const cut = (all, i) => (all[i].old && i && !all[i - 1].old ? `<li class="cut">The Bridge restarted. Saved from before that:</li>` : "");
 
 // ---------------------------------------------------------------- ringing
 const ms = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} s` : `${v} ms`);
@@ -167,7 +173,7 @@ function ringParts(e) {
     if (t[2] == null && e.test) add(0, t[4] ?? live, "test sound", "b2");
     else if (t[3] != null) add(Math.max(t[2] ?? 0, t[3]), t[4] ?? live, "our ring sound ends", "b0");
   } else {
-    add(0, t[0] ?? live, "message", "b1");
+    if (t[0]) add(0, t[0], "message", "b1"); // older firmware warned other Bridges first
     add(t[0], t[1], "relay", "b3");
     add(t[1], t[2], "28 V", "b4");
     add(t[2], t[3] ?? live, "ringing", "b2");
@@ -179,13 +185,13 @@ function drawRings() {
   const r = rep.ringIn;
   // Both ways at once would only confuse: the way in shows while one comes in.
   const inNow = [...logs.ring.values()].filter((e) => e.in && e.end === "goingOn").at(-1), coming = !rep.ring && (r.heard || r.expected || r.sound);
-  html("c-rsteps", coming ? steps(RING_IN_STEPS, inNow ? RING_IN_AT.indexOf(ringParts(inNow).at(-1)?.name) : r.heard ? 2 : r.expected ? 0 : 3) : steps(RING_STEPS, rep.ring - 1));
-  html("c-rnow", rep.ring ? "Ringing out now." : r.heard ? `<span class="chip on">A ring is coming in</span>` : r.expected ? `<span class="chip on">A ring was announced</span> Waiting for the ring itself.` : r.sound ? "The ring is over. Our ring sound plays to its end." : "Not ringing." );
+  html("c-rsteps", coming ? steps(RING_IN_STEPS, inNow ? RING_IN_AT.indexOf(ringParts(inNow).at(-1)?.name) : r.heard || r.expected ? 1 : 2) : steps(RING_STEPS, rep.ring - 2));
+  html("c-rnow", rep.ring ? "Ringing out now." : r.heard ? `<span class="chip on">A ring is coming in</span>` : r.expected ? `<span class="chip on">A test ring</span>` : r.sound ? "The ring is over. Our ring sound plays to its end." : "Not ringing." );
   html("c-latch", r.latch ? `<span class="chip warn">Set</span> A ring set it. The Bridge releases it about 0.3 s after the line is quiet.` : `<span class="chip">Released</span> Ready to switch the Bridge on when a ring comes.`);
   const list = newest("ring");
   html("c-rings", list.slice(0, 60).map((e, i, all) => {
     const parts = ringParts(e), end = Math.max(1, ...parts.map((p) => p.to)), rang = parts.find((p) => p.name === "ringing");
-    const pulses = e.in && e.pulses ? `The detector counted ${many(e.pulses, "pulse")}${e.hz ? ` at ${e.hz.toFixed(1)} Hz` : ""}.` : "";
+    const pulses = e.in && e.pulses ? `The detector counted ${many(e.pulses, "pulse")}${e.hz ? `, ${e.hz.toFixed(0)} a second` : ""}.` : "";
     const latch = e.t[5] == null ? "" : `Wake latch released after ${ms(e.t[5])}.`;
     const title = `${e.test ? "Test ring" : e.in ? "Ring in" : "Ring out"}${rang && e.end !== "goingOn" ? `, ${ms(rang.to - rang.from)}` : ""}`;
     return `${cut(all, i)}<li><time>${time(begun(e))}</time><div><b>${title}</b> ${e.end === "goingOn" ? "" : `<span>${END[e.end]}.</span>`}` +
@@ -324,6 +330,11 @@ export function initCave(hooks) {
     for (const x of $("c-way").children) x.setAttribute("aria-pressed", String(x === b));
     draw();
   });
+  for (const b of $("c-hours").children) b.addEventListener("click", () => {
+    hours = +b.dataset.h, hover = null;
+    for (const x of $("c-hours").children) x.setAttribute("aria-pressed", String(x === b));
+    draw();
+  });
   const box = $("c-chart");
   const at = (e) => {
     if (!geo) return;
@@ -363,10 +374,9 @@ export function caveSample(send) {
     check(m(49), "ring", "phones", null), check(m(43), "disagree", "disturbed", null), check(m(42.9), "again", "phones", -32.4), row(m(37.9), "phones", 7, 300000, -32.2, null),
   ];
   const rings = [
-    { in: false, end: "timeUp", at: m(74.8), t: [214, 229, 239, 5240, 5262, 5710], pulses: 0, hz: 0 },
-    { in: true, end: "quiet", at: m(49), t: [0, 171, 322, 2130, 3960, 4340], pulses: 50, hz: 25.0 },
-    { in: true, end: "neverCame", at: m(31), t: [0, null, null, null, 2000, null], pulses: 0, hz: 0 },
-    { in: false, end: "letGo", at: m(12), t: [388, 403, 413, 1702, 1724, 2160], pulses: 0, hz: 0 },
+    { in: false, end: "timeUp", at: m(74.8), t: [0, 15, 25, 5026, 5048, 5496], pulses: 0, hz: 0 },
+    { in: true, end: "quiet", at: m(49), t: [null, 0, 151, 1959, 3789, 4169], pulses: 50, hz: 25.0 },
+    { in: false, end: "letGo", at: m(12), t: [0, 15, 25, 1314, 1336, 1772], pulses: 0, hz: 0 },
   ];
   const data = (at, w, type, len, arg = 0, src = 0x3f2a, dev = 1) => ({ kind: "data", n: ++nd, at, way: w, msg: MSG[type], dev, src, seq: w === "sent" ? ++seq & 255 : (at / 1000) & 255, len, arg, level: rnd(w === "sent" ? -38 : -50, 2), margin: rnd(21, 2) });
   return (phase, s, step) => {
@@ -386,8 +396,8 @@ export function caveSample(send) {
       first = false;
     }
     if (phase !== was) {
-      if (phase === "ringin") heard++, log(data(now - 160, "received", "RING", 11, 5000, 0x90d4)), (ring = { kind: "ring", n: ++nr, in: true, end: "goingOn", at: now, t: [0, 170, 310, null, null, null], pulses: 4, hz: 25 }), log(ring);
-      if (was === "ringin" && ring) log({ ...ring, end: "answered", t: [0, 170, 310, 5890, 5960, 6380], pulses: 144 }), (ring = null);
+      if (phase === "ringin") (ring = { kind: "ring", n: ++nr, in: true, end: "goingOn", at: now, t: [null, 0, 140, null, null, null], pulses: 4, hz: 25 }), log(ring);
+      if (was === "ringin" && ring) log({ ...ring, end: "answered", t: [null, 0, 140, 5720, 5790, 6210], pulses: 144 }), (ring = null);
       if (phase === "idle2") {
         sent++, back++, log(data(now, "sent", "MUTE", 11, 250));
         state({ step: 2, data: { auto: true, lineOn: true, sending: true }, band: -38 });
