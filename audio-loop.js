@@ -120,8 +120,8 @@ const STEPS = [
     })],
     ["Voice prompt", "prompt_player", (r) => ({ s: r.seen.promptLocal ? on("Playing here only") : r.seen.prompt ? on("Playing everywhere") : idle("None"), m: r.seen.prompt ? [["Prompt", r.level.promptMix]] : null })],
     ["Squeal suppressors", "howl.block", (r) => ({
-      s: !r.now.howlOn ? off() : r.now.caveNotch || r.now.micNotch ? warn("Cutting a squeal") : idle("No squeal"),
-      n: list(r.now.caveNotch && `cave line at ${r.notchHz.cave} Hz`, r.now.micNotch && `microphone at ${r.notchHz.mic} Hz`),
+      s: !r.now.howlOn ? off() : r.now.caveNotch || r.now.micNotch ? warn("Cutting a squeal") : r.now.radioRoom ? warn("Radio in the room") : idle("No squeal"),
+      n: list(r.now.caveNotch && `cave line at ${r.notchHz.cave} Hz`, r.now.micNotch && `microphone at ${r.notchHz.mic} Hz`, r.now.radioRoom && (r.gain.radioRoomDuck <= -0.5 ? `our own sound back from the radio: microphone turned down ${db(-r.gain.radioRoomDuck).replace("+", "")}` : "our own sound comes back from the radio")),
     })],
     ["To the cave line", "caveTx.run", (r) => ({
       s: !r.now.caveSendLevel ? off("Leveller off") : r.seen.limitCave ? warn("Limiting") : r.level.caveSum > -120 ? on("Sending") : idle("Nothing to send"),
@@ -213,7 +213,7 @@ const CHANGE_NAMES = {
   testTone: "Test tone", loopback: "Phone loopback", lineProbing: "Measuring the cave line delay", headsetProbing: "Measuring the headset delay", core0Late: "Core 0 late",
   caveMuted: "Cave line muted", selfTest: "Self-test sound", caveHold: "Cave leveller held", caveGateOpen: "Cave gate open", noPhones: "No phones on the line",
   speakerMuted: "Speaker muted", prompt: "Voice prompt", radioReceiving: "Radio receiving", radioSending: "Sending to the radio", radioKeyed: "Radio keyed", radioBreak: "Radio resting after 60 s",
-  radioTones: "Radio heard while keyed", caveNotch: "Squeal cut on the cave line", micNotch: "Squeal cut on the mic", sidetone: "Sidetone", testNoise: "Test noise", phoneTone: "Tone to the phone", overLimit: "Block over 7 ms",
+  radioTones: "Radio heard while keyed", caveNotch: "Squeal cut on the cave line", micNotch: "Squeal cut on the mic", radioRoom: "Radio in the room", sidetone: "Sidetone", testNoise: "Test noise", phoneTone: "Tone to the phone", overLimit: "Block over 7 ms",
 };
 const KEEP = 600, KEEP_CHANGES = 300; // reports: one minute
 let history = [], changes = [], held = false, last = null, lost = 0, lastAt = 0, demo = null, fromDemo = false, live = false;

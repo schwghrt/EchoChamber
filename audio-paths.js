@@ -48,6 +48,9 @@ function canceller(r, k, open, whose) {
   };
 }
 const squeal = (r, notch, hz) => (!r.now.howlOn ? { s: "Off", look: "off", n: "Switched off." } : notch ? { s: `Cut ${hz} Hz`, look: "warn", n: `Cutting a squeal at ${hz} Hz.` } : { s: "No squeal", look: "", n: "Listening for a squeal." });
+const micSqueal = (r, open, notch, hz) => (!open || !r.now.radioRoom || notch ? squeal(r, notch, hz)
+  : r.gain.radioRoomDuck <= -0.5 ? { s: `Radio −${size(r.gain.radioRoomDuck)}`, look: "warn", gain: r.gain.radioRoomDuck, n: "The mic only hears our own sound from a radio in the room, so it's turned down." }
+  : { s: "Radio nearby", look: "warn", n: "A radio in the room plays our own sound back into the mic. You're louder, so you get through." });
 const bassCut = (on, n = "Switched off, as normal.") => ({ s: on ? "On" : "Off", look: on ? "on" : "off", band: [on, false], n: on ? "Taking out everything below 300 Hz." : n });
 const voiceBand = (r) => ({ s: r.now.voiceBand ? "300–3400 Hz" : "Off", look: r.now.voiceBand ? "on" : "off", band: [r.now.voiceBand, r.now.voiceBand], n: r.now.voiceBand ? "Lets only the voice band through." : "Switched off." });
 const talkDoor = (r, open, other) => ({
@@ -76,19 +79,23 @@ const INPUTS = [
     [0, "Talk", "The mic only goes on while you press Talk, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.headsetMicOpen)],
     [2, "Echo cancel", "The mic hears the earpiece. This takes that out again.", (r) => ({ ...canceller(r, "headset", r.seen.headsetMicOpen, "the earpiece"), out: r.level.headsetClean ?? QUIET })],
     [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.headsetMicLevel, r.seen.headsetMicOpen && l > CARRIES), l)],
-    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out.", (r) => ({ ...squeal(r, r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? r.level.micMix : QUIET })],
+    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, r.now.headsetIn && r.now.micOpen, r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? r.level.micMix : QUIET })],
   ] },
-  { id: "mics", name: "Built-in mics", who: "You (built-in mics)", there: (r) => !r.now.headsetIn, away: "Headset instead", level: (r) => Math.max(r.level.micA ?? QUIET, r.level.micB ?? QUIET), state: () => "", stages: [
+  { id: "mics", name: "Built-in mics", who: "You (built-in mics)", there: (r) => !r.now.headsetIn, away: "Headset instead", level: (r) => Math.max(r.level.micA ?? QUIET, r.level.micB ?? QUIET), state: () => "", pair: [
+    // Two mics (Sam, 2026-12-28): each has its own port and wire up to where the beam adds them.
+    { id: "a", name: "Mic A", level: (r) => r.level.micA, used: () => true },
+    { id: "b", name: "Mic B", level: (r) => r.level.micB, used: (r) => r.seen.beamOn },
+  ], stages: [
     [0, "Talk", "The mics only go on while you press Talk, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.builtInOpen, r.now.headsetIn && "A headset is plugged in, so its mic is used.")],
-    [1, "Mic beam", "Adds the two mics so that they listen in one direction, to you.", (r, l) => {
+    [1, "Mic beam", "Joins mic A and mic B into one, so that they listen in one direction, to you.", (r, l) => {
       const a = r.beam.angle;
       if (!r.seen.builtInOpen) return { s: "Waiting", look: "", n: "The mics are closed." };
       if (!r.seen.beamOn) return { s: "Off", look: "off", n: "Switched off: only mic A is used." };
-      return { s: a ? `${Math.abs(a)}° to mic ${a > 0 ? "B" : "A"}` : "Ahead", look: "on", beam: a, out: r.level.beam ?? l, n: `${r.seen.beamSteering ? "Following the talker" : "Fixed"}, pointing ${a ? `${Math.abs(a)}° to mic ${a > 0 ? "B" : "A"}` : "straight ahead"}.` };
+      return { s: a ? `${Math.abs(a)}° ${a > 0 ? "left" : "right"}` : "Ahead", look: "on", beam: a, out: r.level.beam ?? l, n: `${r.seen.beamSteering ? "Following the talker" : "Fixed"}, pointing ${a ? `${Math.abs(a)}° to the ${a > 0 ? "left, toward mic B" : "right, toward mic A"}` : "straight ahead"}.` };
     }],
     [2, "Echo cancel", "The mics hear the speaker. This takes that out again.", (r) => ({ ...canceller(r, "speaker", r.seen.builtInOpen, "the speaker"), out: r.level.builtInClean ?? QUIET })],
     [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.builtInLevel, r.seen.builtInOpen && l > CARRIES), l)],
-    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out.", (r) => ({ ...squeal(r, !r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? QUIET : r.level.micMix })],
+    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, !r.now.headsetIn && r.now.micOpen, !r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? QUIET : r.level.micMix })],
   ] },
   { id: "radio", name: "Radio", who: "The radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioRaw, state: (r) => (r.seen.radioKeyed ? "Keyed" : ""), stages: [
     [0, "Bass cut", "Takes hum out of the radio's sound.", (r) => ({ ...bassCut(r.now.radioBassCut), out: r.level.radioCut ?? QUIET })],
@@ -158,18 +165,24 @@ const IN0 = PORT + 14, INEND = IN0 + 4 * PITCH + BOX.w, OUT0 = W - INEND;
 const midY = (row) => TOP + ROW * row + ROW / 2;
 const inX = (col) => IN0 + col * PITCH, outX = (col) => OUT0 + col * PITCH;
 
+// A pair of mics: half-height ports, and a Talk box moved left to leave room for the wires to join.
+const HALF = { w: 104, h: 35, y: 19.5 }, TALK2 = IN0 - 32;
+
 let nodes = null, picked = null;
 const boxes = new Map(); // "in-cave-0" -> { el, stage, row, last: what it showed }
 function wire(id, d, voice) {
   return `<g class="fw" id="fw-${id}" ${voice ? `data-v="${voice}"` : ""}><path class="base" d="${d}"/><path class="flow" d="${d}"/></g>`;
 }
 function box(side, row, lane, k) {
-  const [col, name] = lane.stages[k], x = side === "in" ? inX(col) : outX(col), y = midY(row) - BOX.h / 2;
+  const [col, name] = lane.stages[k], x = side === "in" ? (lane.pair && !k ? TALK2 : inX(col)) : outX(col), y = midY(row) - BOX.h / 2;
   return `<g class="fbox" id="fb-${side}-${lane.id}-${k}" data-k="${side}-${lane.id}-${k}" tabindex="0" role="button" transform="translate(${x} ${y})"><rect width="${BOX.w}" height="${BOX.h}" rx="9"/><text class="nm" x="50" y="21">${esc(name)}</text><text class="st" x="50" y="41"></text><g class="art" transform="translate(50 58)"></g></g>`;
 }
 function port(side, row, lane) {
   const x = side === "in" ? (lane.inside ? PORT / 2 + 16 : 0) : W - PORT, y = midY(row) - BOX.h / 2;
   return `<g class="fport" id="fp-${side}-${lane.id}" ${side === "in" ? `data-v="${lane.id}"` : ""} transform="translate(${x} ${y})"><rect class="bg" width="${PORT}" height="${BOX.h}" rx="9"/><rect class="tag" x="0" y="10" width="5" height="${BOX.h - 20}" rx="2.5"/><text class="nm" x="16" y="22">${esc(lane.name)}</text><text class="st" x="16" y="41"></text><rect class="trk" x="16" y="53" width="${PORT - 30}" height="8" rx="3"/><rect class="bar" x="16" y="53" width="0" height="8" rx="3"/></g>`;
+}
+function halfPort(row, lane, mic, i) {
+  return `<g class="fport half" id="fp-in-${lane.id}-${mic.id}" data-v="${lane.id}" transform="translate(0 ${midY(row) + (i ? HALF.y : -HALF.y) - HALF.h / 2})"><rect class="bg" width="${HALF.w}" height="${HALF.h}" rx="8"/><rect class="tag" x="0" y="7" width="5" height="${HALF.h - 14}" rx="2.5"/><text class="nm" x="12" y="17">${esc(mic.name)}</text><text class="st" x="${HALF.w - 6}" y="17" text-anchor="end"></text><rect class="trk" x="12" y="24" width="${HALF.w - 20}" height="5" rx="2"/><rect class="bar" style="height:5px" x="12" y="24" width="0" height="5" rx="2"/></g>`;
 }
 const curve = (a, b) => {
   const x0 = INEND, x1 = OUT0, m = (x0 + x1) / 2;
@@ -188,7 +201,11 @@ function build() {
   INPUTS.forEach((lane, row) => {
     // From box to box; the last piece runs to the wires in the middle.
     const at = [lane.inside ? PORT * 1.5 + 16 : PORT, ...lane.stages.map(([c]) => inX(c) + BOX.w), INEND], to = [...lane.stages.map(([c]) => inX(c)), INEND];
-    to.forEach((x, k) => { if (x > at[k]) s += wire(`in-${lane.id}-${k}`, `M${at[k]} ${midY(row)}H${x}`, lane.id); });
+    lane.pair?.forEach((mic, i) => {
+      const y = midY(row), my = y + (i ? HALF.y : -HALF.y), x0 = TALK2 + BOX.w, x1 = inX(1), m = (x0 + x1) / 2;
+      s += wire(`in-${lane.id}-${mic.id}0`, `M${HALF.w} ${my}H${TALK2}`, lane.id) + wire(`in-${lane.id}-${mic.id}1`, `M${x0} ${my}C${m} ${my} ${m} ${y} ${x1} ${y}`, lane.id);
+    });
+    to.forEach((x, k) => { if (x > at[k] && !(lane.pair && k < 2)) s += wire(`in-${lane.id}-${k}`, `M${at[k]} ${midY(row)}H${x}`, lane.id); });
   });
   for (const e of EDGES) s += wire(e.id, curve(INPUTS.findIndex((i) => i.id === e.from), OUTPUTS.findIndex((o) => o.id === e.to)), e.from);
   OUTPUTS.forEach((lane, row) => {
@@ -196,7 +213,7 @@ function build() {
     to.forEach((x, k) => { if (x > at[k]) s += wire(`out-${lane.id}-${k}`, `M${at[k]} ${midY(row)}H${x}`, ""); });
   });
   for (const [side, lanes] of [["in", INPUTS], ["out", OUTPUTS]])
-    lanes.forEach((lane, row) => (s += `<g class="flane" id="fl-${side}-${lane.id}">${port(side, row, lane)}${lane.stages.map((_, k) => box(side, row, lane, k)).join("")}</g>`));
+    lanes.forEach((lane, row) => (s += `<g class="flane" id="fl-${side}-${lane.id}">${lane.pair ? lane.pair.map((mic, i) => halfPort(row, lane, mic, i)).join("") : port(side, row, lane)}${lane.stages.map((_, k) => box(side, row, lane, k)).join("")}</g>`));
   // Sidetone: your own voice, from behind the echo cancel box, under the row and into the Sidetone box.
   {
     const row = 1, y = midY(row) + BOX.h / 2 + 7, x0 = inX(2) + BOX.w + 4, x1 = outX(4) + 50;
@@ -236,9 +253,11 @@ function drawWire(id, open, level) {
   return live;
 }
 function art(d) {
-  if (d.beam != null) return [-60, -30, 0, 30, 60].map((a) => `<path class="${a === d.beam ? "hi" : "lo"}" transform="translate(0 9) rotate(${a})" d="M0 0V-17"/>`).join("");
+  // Seen from the front: mic A is on the speaker side, the right (selftest beam, see
+  // drawBeam() in tests.js), so negative angles, toward mic A, point right.
+  if (d.beam != null) return [-60, -30, 0, 30, 60].map((a) => `<path class="${a === d.beam ? "hi" : "lo"}" transform="translate(0 9) rotate(${-a})" d="M0 0V-17"/>`).join("");
   if (d.band) return `<path class="${d.look === "on" ? "hi" : "lo"}" d="${d.band[1] || !d.band[0] ? "M-34 8L-24 -4H24L34 8" : "M-34 8L-20 -4H34"}"/>`;
-  if (d.door != null) return `<path class="lo" d="M-34 0H-12M12 0H34"/><path class="${d.door ? "hi" : "no"}" d="${d.door ? "M-10 -7H10" : "M0 -9V9"}"/>${d.door ? `<path class="hi" d="M-12 0H12"/>` : ""}`;
+  if (d.door != null) return `<path class="lo" d="M-34 0H-12M12 0H34"/><path class="${d.door ? "hi" : "no"}" d="${d.door ? "M-12 0H12" : "M0 -9V9"}"/>`;
   if (d.gain != null) {
     const w = Math.max(0, Math.min(38, (Math.abs(d.gain) / 30) * 38));
     return `<rect class="trk" x="-38" y="-4" width="76" height="8" rx="3"/><rect class="${d.gain > 0 ? "up" : "dn"}" x="${d.gain > 0 ? 0 : -w}" y="-4" width="${w.toFixed(1)}" height="8"/><path class="mid" d="M0 -7V7"/>`;
@@ -258,6 +277,17 @@ function drawPort(side, lane, r, there, level) {
   text(el.children[3], there ? lane.state(r) || lvl(v) : lane.away || "Not plugged in");
   set(el.children[5], "width", there ? (Math.max(0, Math.min(1, (v + 70) / 70)) * (PORT - 30)).toFixed(1) : 0);
   set(el, "class", `fport${there && v > CARRIES ? " live" : ""}`);
+}
+function drawPair(lane, r, waiting) {
+  const there = lane.there(r), open = there && !waiting && r.seen.builtInOpen;
+  for (const mic of lane.pair) {
+    const id = `in-${lane.id}-${mic.id}`, el = nodes.get("fp-" + id), v = there ? eased("p-" + id, mic.level(r)) : QUIET;
+    text(el.children[3], there ? lvl(v).replace("FS", "") : "");
+    set(el.children[5], "width", (Math.max(0, Math.min(1, (v + 70) / 70)) * (HALF.w - 20)).toFixed(1));
+    set(el, "class", `fport half${there && v > CARRIES ? " live" : ""}`);
+    drawWire(id + "0", there, mic.level(r));
+    drawWire(id + "1", open && mic.used(r), mic.level(r));
+  }
 }
 // Goes along a row. Returns whether it is open at the end, and how loud.
 function drawLane(side, lane, r, start, waiting) {
@@ -283,7 +313,8 @@ function draw(r) {
   const waiting = ringing ? "A ring replaces everything until it's over." : r.now.loopback ? "The phone's loopback test replaces the mix." : "";
   const ends = {}, heardBy = {};
   for (const lane of INPUTS) {
-    drawPort("in", lane, r, lane.there(r), lane.level(r));
+    if (lane.pair) drawPair(lane, r, waiting);
+    else drawPort("in", lane, r, lane.there(r), lane.level(r));
     const e = drawLane("in", lane, r, lane.level(r), waiting && !lane.inside ? waiting : "");
     if (lane.inside) e.open = r.seen.prompt || r.seen.ringIn || r.seen.ringOut, e.open || (e.level = QUIET), drawWire("in-own-0", e.open, e.level);
     ends[lane.id] = e;

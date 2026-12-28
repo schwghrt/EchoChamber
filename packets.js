@@ -609,6 +609,7 @@ const LOOP_FLAGS = [
   "voiceTap",
   "sidetone", "phoneTone", "testNoise", "overLimit", "cancellersHold",
   "headsetRead", "radioRead",
+  "radioRoom",
 ];
 const LOOP_LEVELS = [
   "caveRaw", "caveIn", "caveClean", "caveMix", "headsetRaw", "headsetClean", "micA", "micB", "speakerTap", "beam", "builtInClean",
@@ -620,6 +621,7 @@ const LOOP_GAINS = [
   "caveGate", "keyedLevel", "speaker", "speakerMute", "headset", "sidetone",
   "limitCave", "limitRadio", "limitHeadset", "limitSpeaker", "limitPhone", "roomDuck",
   "caveLevel", "headsetMicLevel", "builtInLevel", "radioLevel", "caveSendLevel", "radioSendLevel",
+  "radioRoomDuck",
 ];
 export const LOOP_PARTS = [
   "peaks", "resampleIn", "dataIn", "ready", "squeal", "beam", "lineCanceller", "headsetCanceller", "speakerAndWait",
