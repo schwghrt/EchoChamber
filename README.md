@@ -168,6 +168,12 @@ that answer in the same moment spoil each other's messages. Rules: `src/line/pin
 tested by `tools/line_test`. A sleeping unit doesn't hear it. Firmware from before it
 drops it as unknown.
 
+**Map tab** (`map.js`): the same units as a picture, on one line, lit up while they talk
+or ring. Who talks comes from AUDIO; the unit on the cable says so in its STATUS. Speech
+on the line while no unit says it's talking is drawn as a legacy phone, one icon for all
+of them. Echo Phones send no data yet, so they look the same. The spacing means nothing
+until RANGE exists. Rules: `mapVoice()`. `?demo#map` plays sample data.
+
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has
 received and checked up the USB link unchanged. The other way, `BUS <hex>`

@@ -18,6 +18,7 @@ import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sa
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
+import { mapVoice, drawMap, clearMap } from "./map.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
 import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, DEV, MSG } from "./packets.js";
@@ -43,10 +44,10 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "log", "terminal"];
+const TABS = ["home", "update", "network", "map", "settings", "transcript", "tests", "monitor", "audio", "sleep", "power", "line", "loop", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
-const LIVE = { monitor: "m", network: "n", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
-const WIDE = ["audio", "sleep", "power", "line", "loop", "terminal"];
+const LIVE = { monitor: "m", network: "n", map: "g", audio: "a", sleep: "z", power: "w", line: "c", loop: "j" };
+const WIDE = ["map", "audio", "sleep", "power", "line", "loop", "terminal"];
 const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(Boolean);
 const staleMsgs = () => each("stale").filter((e) => e.id !== "a-stale"); // the Audio tab has its own
 // Where each tab says how starting it went.
@@ -330,13 +331,16 @@ function heardFrame(h) {
   u.at = Date.now();
   u.n++;
   if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
-  else if (h.msg === MSG.AUDIO) u.audio = decodeAudio(h.payload) || u.audio;
+  else if (h.msg === MSG.AUDIO) (u.audio = decodeAudio(h.payload) || u.audio), (u.audioAt = u.at);
   else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
   else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
   heard.set(h.id, u);
   pingFrom(h);
   drawCards();
+  drawMap(mapState());
 }
+// STATUS comes every ~30 s: late at 45 s (Sam). Older firmware only sends BATTERY, every ~60 s.
+const isLate = (u, now) => now - u.at > (u.st ? 45000 : 150000);
 function heardAgo(ms) {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
@@ -355,8 +359,7 @@ function drawCards() {
 function card(id, now) {
   const local = id === localId, at = units.get(id), name = nameOf(id);
   const u = local ? { dev: at.rec.dev, at: at.at, st: at.rec } : heard.get(id);
-  // STATUS comes every ~30 s: late at 45 s (Sam). Older firmware only sends BATTERY, every ~60 s.
-  const stale = !local && now - u.at > (u.st ? 45000 : 150000);
+  const stale = !local && isLate(u, now);
   const a = u.audio, st = u.st;
   // BATTERY has the most detail; until one arrives, use STATUS's battery.
   const b = u.bat || (st && { pct: st.bat.pct ?? undefined, mv: st.bat.mv, ma: st.bat.ma ?? undefined, present: !!st.bat.in, charging: st.bat.chg === "charging", usb: st.bat.chg !== "battery", full: st.bat.chg === "full" });
@@ -387,22 +390,52 @@ function card(id, now) {
   return h + `</div>`;
 }
 
+// ---------------------------------------------------------------- map
+// What the Map tab draws: the unit on the cable, then the others in the order they
+// were first heard. Their talk comes from AUDIO alone (every 2 s while it lasts, and
+// at the end): STATUS is 30 s old by the time the next one comes.
+const AUDIO_LATE_MS = 5000;
+function mapOthers(now = Date.now()) {
+  return [...heard].filter(([id]) => id !== localId).map(([id, u]) => {
+    const a = u.audio && now - u.audioAt < AUDIO_LATE_MS ? u.audio : null, t = a?.talk || 0, b = u.bat || (u.st?.bat.in ? { pct: u.st.bat.pct, charging: u.st.bat.chg === "charging" } : null);
+    const plug = u.audio ? u.audio.plug : null;
+    return {
+      id, dev: u.dev, name: nameOf(id), at: u.at, late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
+      talk: { ptt: t & 3, hs: t & 2, radio: t & 8, call: t & 16, caller: a?.ports.some((p) => p.name === "cell" && p.receiving) },
+      batt: b?.pct == null ? null : b, plug: plug == null ? u.st?.plug : { hs: plug & 1, radio: plug & 2, phone: plug & 8 },
+    };
+  });
+}
+function mapState() {
+  const r = localId && units.get(localId)?.rec;
+  if (!r) return { units: [] };
+  const here = {
+    id: localId, dev: r.dev, name: nameOf(localId), local: true, at: lastAt, asleep: power?.state === "asleep", ring: r.ring,
+    talk: { ...r.talk, caller: r.in?.cell > -50 }, plug: r.plug, batt: r.bat.in && r.bat.pct != null ? { pct: r.bat.pct, charging: r.bat.chg === "charging" } : null,
+  };
+  return { units: [here, ...mapOthers()], line: r.line };
+}
+
 // ---------------------------------------------------------------- ping
 // Every awake unit on the line checks in at once (Sam, 2026-12-28: when the Network
 // tab opens, and a button). The unit on the cable asks, and says when all have had
 // their chance (src/line/ping.h): "PING sent", then "PING done, 3 answered".
 let pingAt = 0; // when it was asked, 0 = not now
+let pingedAt = 0; // the last time: going between Network and Map needn't ask again
+const pingsOnOpen = (t) => t === "network" || (t === "map" && Date.now() - pingedAt > 60000);
 const pingHeard = new Set();
 function pingSay(text, kind = "") {
-  msg($("n-pingmsg"), text, kind);
-  $("n-ping").disabled = !!pingAt || mode !== "live";
+  for (const p of ["n", "g"]) { // on the Network and the Map tab
+    msg($(p + "-pingmsg"), text, kind);
+    $(p + "-ping").disabled = !!pingAt || mode !== "live";
+  }
 }
 async function ping(byHand) {
   const link = api.current()?.link;
   if (!link || mode !== "live" || pingAt) return;
   const asleep = power?.state === "asleep" || power?.state === "ready";
   if (asleep && !byHand) return pingSay("This device is asleep, so nobody was asked. Ping wakes it.", "note");
-  pingAt = Date.now();
+  pingAt = pingedAt = Date.now();
   pingHeard.clear();
   pingSay("Asking who's there…");
   try {
@@ -589,6 +622,8 @@ function take(r) {
   feedMeters(r);
   takeCell(r.bat);
   render(r); // its card on the Network tab follows once a second
+  mapVoice(r, mapOthers());
+  drawMap(mapState());
 }
 
 // ---------------------------------------------------------------- start / stop
@@ -644,7 +679,7 @@ async function startLive() {
   await jobsLive(link);
   if (tab === "audio") loopLive(link, true);
   pingStop();
-  if (tab === "network") ping();
+  if (pingsOnOpen(tab)) ping();
   drawBus();
   clearInterval(keepTimer);
   // Not while it sleeps or is about to: anything typed wakes it. It keeps streaming by itself then.
@@ -686,6 +721,7 @@ async function stopAll() {
   mode = null;
   units.clear();
   heard.clear();
+  clearMap();
   showLive(false);
 }
 
@@ -956,7 +992,8 @@ export function initMonitor(hooks) {
   $("n-filter").addEventListener("input", drawBus);
   $("n-status").addEventListener("change", drawBus);
   $("n-raw").addEventListener("change", drawBus);
-  $("n-ping").addEventListener("click", () => ping(true));
+  for (const id of ["n-ping", "g-ping"]) $(id).addEventListener("click", () => ping(true));
+  addEventListener("resize", () => drawMap(mapState()));
   $("n-send").addEventListener("submit", sendFrame);
   $("n-clear").addEventListener("click", () => ((bus.length = 0), drawBus()));
   $("n-save").addEventListener("click", () => save(`echo-bus-${stamp()}.txt`, bus.map((b) => `${b.at.toISOString()}  ${b.id}  ${b.type}  ${b.body}`).join("\n") + "\n"));
@@ -969,6 +1006,7 @@ export function initMonitor(hooks) {
     if (mode === "live" && lastAt && Date.now() - lastAt > 3000 && late === STALE_MS) resume();
     pingLate();
     drawCards();
+    drawMap(mapState());
   }, 1000);
   requestAnimationFrame(animate);
   if (/[?&]demo\b/.test(location.search)) {
@@ -989,7 +1027,7 @@ async function selectTab(t) {
   document.querySelector("main").classList.toggle("wide", WIDE.includes(t));
   if (mode === "live" && api.current()) {
     followTab();
-    if (t === "network") ping();
+    if (pingsOnOpen(t)) ping();
   } else if (wanted() && !mode && api.current()) await startLive();
   if (t === "settings") loadSettings();
   if (t === "sleep") drawSleep();
@@ -997,6 +1035,7 @@ async function selectTab(t) {
   if (t === "line") drawCave();
   if (t === "loop") drawJobs();
   if (t === "network") drawCards();
+  if (t === "map") drawMap(mapState());
   if (t === "terminal") drawTerminal(), $("k-in").focus();
 }
 function onConnected() {
@@ -1029,6 +1068,7 @@ function startDemo() {
   power = null;
   units.clear();
   heard.clear();
+  clearMap();
   events.length = 0;
   bus.length = 0;
   meterKeys = "";
@@ -1051,6 +1091,17 @@ function startDemo() {
   const ff = (msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
   const cc = caveSample(ff), jj = jobsSample(ff);
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
+  // AUDIO as the units send it: talk 1 = its own Talk button, 4 = it hears the cave line.
+  const audioFrom = (o, talk) => {
+    const own = talk & 1, cav = talk & 4, ap = new Uint8Array(15);
+    ap[0] = own ? 2 | 16 : cav ? 1 | 32 : 0; // its mic in, cave line out; or cave line in, speaker out
+    ap[2] = talk;
+    [cav ? -24 : -70, -128, own ? -22 : -60, -128, -128].forEach((d, k) => (ap[4 + k] = d & 255));
+    [own ? -14 : -128, -128, cav ? -14 : -99, -128, -128].forEach((d, k) => (ap[9 + k] = d & 255));
+    ap[14] = (5 << 4) | 5;
+    onLine("BUS " + toHex(encodeFrame(MSG.AUDIO, ap, o.id, o.dev, step & 255)));
+  };
+  let talker = null; // the other unit that's talking; the rest of what the cave says is a legacy phone
   demoTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000, cyc = s % 60;
     const phase = cyc < 6 ? "idle" : cyc < 12 ? "ringin" : cyc < 20 ? "ptt" : cyc < 28 ? "cave" : cyc < 36 ? "radio" : cyc < 46 ? "call" : cyc < 51 ? "idle2" : cyc < 53 ? "ready" : "asleep";
@@ -1124,6 +1175,9 @@ function startDemo() {
       tasks.sort((a, b) => b.load - a.load);
       onLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
     }
+    const says = phase === "cave" && cyc < 24 && heard.has(others[0].id) ? others[0] : null;
+    if (says !== talker || (says && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
+    talker = says;
     if (step % 8 === 0) {
       const o = others[(step / 8) % others.length];
       const b = {
@@ -1148,15 +1202,7 @@ function startDemo() {
       bv.setUint16(11, 3450, true);
       onLine("BUS " + toHex(encodeFrame(MSG.BATTERY, bp, o.id, o.dev, step / 8)));
       onLine(`[line] ${o.id} #${step / 8} BATTERY, 22 bytes, ${(-40 - o.dist / 100).toFixed(1)} dBFS: sample`);
-      const ap = new Uint8Array(15);
-      const cav = talk.cave ? 1 : 0;
-      ap[0] = cav ? 1 | 32 : 0; // cave in, speaker (local) out
-      ap[2] = cav ? 4 : 0;
-      ap[3] = 0;
-      [cav ? -24 : -70, -128, -60, -128, -128].forEach((d, k) => (ap[4 + k] = d & 255));
-      [-128, -128, cav ? -14 : -99, -128, -128].forEach((d, k) => (ap[9 + k] = d & 255));
-      ap[14] = (5 << 4) | 5;
-      onLine("BUS " + toHex(encodeFrame(MSG.AUDIO, ap, o.id, o.dev, step / 8)));
+      audioFrom(o, o === talker ? 1 : talk.cave ? 4 : 0);
     }
     step++;
   }, 250);

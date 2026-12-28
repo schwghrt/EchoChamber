@@ -28,6 +28,7 @@ const SHELL = [
   "sleep.js",
   "power.js",
   "cave.js",
+  "map.js",
   "mainloop.js",
   "packets.js",
   "tests.js",

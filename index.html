@@ -355,6 +355,50 @@ table.logt td:last-child{text-align:left;color:var(--mute)}
 table.logt .lv{font:600 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
 table.logt .lv.warning{color:var(--clay)}table.logt .lv.error{color:var(--red)}table.logt .lv.info{color:var(--mute)}
 table.logt small{display:block;color:var(--mute)}
+/* Map tab: icons on a line, across the page or, where that's too narrow, down it */
+.ghead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.ghead button{min-height:40px;padding:8px 14px;font-size:14px}
+.gsay{margin:0;font-size:26px}.gsay.on{color:var(--teal)}.gsay.ring{color:var(--clay)}.gsay.bad{color:var(--red)}
+.gmap{display:flex;align-items:flex-start;padding:44px 0 36px}
+.gnode{--k:#5d6b68;flex:none;width:156px;position:relative;z-index:1;text-align:center}
+.gicon{width:96px;height:80px;margin:0 auto 14px;position:relative}
+.gicon svg{display:block;width:96px;height:80px;position:relative;overflow:visible}
+.gicon .box{fill:var(--rock3);stroke:var(--k);stroke-width:2.5;stroke-linejoin:round}
+.gicon :is(.o,.i,.t){fill:none;stroke:var(--k);stroke-width:2.5;stroke-linecap:round}
+.gicon .t{stroke:var(--ink);stroke-width:2;opacity:.75}.gicon .d{fill:var(--ink);opacity:.75}
+.gnode.talk{--k:var(--teal)}.gnode:is(.ring,.rung){--k:var(--clay)}
+.gnode.gone{--k:#3a4442}.gnode.gone .gicon :is(.t,.d){opacity:.3}
+.gnode:is(.talk,.ring,.rung) .gicon::before{content:"";position:absolute;inset:-14px;border-radius:24px;background:var(--k);opacity:.2;animation:gpulse 1.4s ease-in-out infinite}
+@keyframes gpulse{50%{opacity:.42}}
+.gtext{display:grid;gap:5px;justify-items:center;padding:0 6px}
+.gtext b{font:800 18px/1.2 Archivo,sans-serif;overflow-wrap:anywhere}
+.gtext small{color:var(--mute);font-size:13px;line-height:1.4}
+.gdo{font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 11px;margin:3px 0;font-variant-numeric:tabular-nums}
+.gnode:is(.talk,.ring,.rung) .gdo{background:var(--k);border-color:var(--k);color:var(--tealink);font-weight:600}
+.gfacts{display:grid;gap:5px;justify-items:center}
+.gbat{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.gbat i{width:30px;height:12px;border:1.5px solid var(--mute);border-radius:3px;padding:1.5px}
+.gbat u{display:block;height:100%;border-radius:1px;background:var(--teal)}
+.gbat.low u{background:var(--clay)}.gbat.crit u{background:var(--red)}
+.gseg{--c:var(--teal);flex:1 1 40px;height:14px;margin:38px -78px 0;position:relative;background:linear-gradient(#46524f,#46524f) center/100% 4px no-repeat}
+.gseg.ringing{--c:var(--clay)}
+.gseg:is(.fwd,.back,.glow){background-image:linear-gradient(var(--c),var(--c))}
+.gseg.short{background-image:linear-gradient(var(--red),var(--red))}
+.gseg.open{flex:0 1 300px;margin-right:0;background-image:repeating-linear-gradient(90deg,#46524f 0 10px,transparent 10px 20px)}
+.gseg.glow{animation:gglow 1s ease-in-out infinite}
+@keyframes gglow{50%{opacity:.45}}
+.gseg::before,.gseg::after{content:"";position:absolute;inset:0;display:none;background:radial-gradient(circle,var(--c) 5.5px,transparent 6px) 0 0/36px 14px}
+.gseg.fwd::before,.gseg.back::after{display:block;animation:gx .9s linear infinite}
+.gseg.back::after{animation-direction:reverse}
+@keyframes gx{to{background-position:36px 0}}
+.gmap.down{flex-direction:column;gap:26px;padding:28px 0 20px;position:relative}.gmap.down:has(.open){padding-bottom:80px}
+.down .gnode{width:100%;display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-items:center;text-align:left}
+.down .gicon{margin:0}.down :is(.gtext,.gfacts){justify-items:start}.down .gtext{padding:0}
+.down .gseg{position:absolute;left:41px;width:14px;margin:0;background-size:4px 100%}
+.down .gseg.open{background-image:repeating-linear-gradient(#46524f 0 8px,transparent 8px 16px)}
+.down .gseg::before,.down .gseg::after{background-size:14px 23px;animation-name:gy}
+@keyframes gy{to{background-position:0 23px}}
+@media(prefers-reduced-motion:reduce){.gseg.glow,.gseg::before,.gseg::after,.gnode .gicon::before{animation:none!important}}
 /* Self-test */
 .suites{display:grid;gap:8px}
 .suite{background:var(--rock2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
@@ -518,6 +562,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <button role="tab" id="t-home" aria-controls="p-home" aria-selected="true">Home</button>
       <button role="tab" id="t-update" aria-controls="p-update" aria-selected="false">Update</button>
       <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
+      <button role="tab" id="t-map" aria-controls="p-map" aria-selected="false">Map</button>
       <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
       <button role="tab" id="t-transcript" aria-controls="p-transcript" aria-selected="false">Transcript</button>
       <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
@@ -565,6 +610,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <div class="go2">
           <button data-tab="update"><b>Update</b><span>Put new firmware on it</span></button>
           <button data-tab="network"><b>Network</b><span>See every unit on the cave line</span></button>
+          <button data-tab="map"><b>Map</b><span>See who's talking, as a picture</span></button>
           <button data-tab="settings"><b>Settings</b><span>Give it a name, change how it works</span></button>
           <button data-tab="transcript"><b>Transcript</b><span>Write down what's said</span></button>
           <button data-tab="tests"><b>Self-test</b><span>Check that everything works</span></button>
@@ -886,6 +932,25 @@ svg.beamdial .mic{fill:var(--ink)}
           <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre>
           <form class="tools" id="n-send" style="margin:10px 0 0"><input type="search" id="n-hex" placeholder="Send a frame to the cave network (hex, debug)" aria-label="Frame to send, hex" spellcheck="false" autocomplete="off"><button type="submit">Send</button></form></section>
       </div>
+    </div>
+  </div>
+
+  <!-- The cave line as a picture (Sam, 2026-12-28): map.js. -->
+  <div role="tabpanel" id="p-map" aria-labelledby="t-map" hidden>
+    <div class="panel connectbox" id="g-connect">
+      <h2>Map</h2>
+      <p class="sub" style="margin:0 0 14px">The cave line as a picture: this device and every phone heard on it, lit up while it talks or rings.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: the map starts by itself.</p>
+      <div class="row"><button id="g-demo">Show sample data</button></div>
+      <div class="msg" id="g-msg" role="status"></div>
+    </div>
+    <div id="g-live" hidden>
+      <section class="panel card" aria-labelledby="g-say">
+        <div class="ghead"><h2 class="gsay" id="g-say"></h2><span class="sample" id="g-sample" hidden>SAMPLE DATA</span><span style="flex:1"></span><span class="msg" id="g-pingmsg" role="status" style="margin:0"></span><button id="g-ping" class="small" title="Every awake device on the line checks in at once" disabled>Ping</button><button id="g-stop" class="small" hidden>Stop sample data</button></div>
+        <p class="stale" id="g-stale" style="margin:0"></p>
+        <div id="g-line" class="gmap" role="list"></div>
+        <p class="empty" style="margin:0">Not to scale: phones appear in the order they were heard, until they can measure distances.</p>
+      </section>
     </div>
   </div>
 
