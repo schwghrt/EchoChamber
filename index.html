@@ -75,7 +75,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;align-items:stretch}
 .home section{padding:22px}
 .home p,.home ul,.home ol{color:var(--mute);margin:0 0 14px;max-width:60ch}
-.home ul,.home ol{padding-left:20px}.home li{margin-bottom:6px}.home li b{color:var(--ink)}
+.home ul,.home ol{padding-left:20px}.home li{margin-bottom:6px}.home li b,.home p b{color:var(--ink)}
 .home h2{margin-top:0}.home h3{font:600 16px Inter,sans-serif;margin:16px 0 6px}
 .home img{display:block;margin-bottom:14px;border-radius:16px}
 .home .small{font-size:14px;margin:0;padding-top:14px;border-top:1px solid var(--line)}
@@ -550,7 +550,9 @@ svg.beamdial .mic{fill:var(--ink)}
             <li><b>Edge:</b> … &gt; More tools &gt; Apps &gt; Install this site as an app.</li>
           </ul>
         </div>
-        <p id="h-got" hidden>It's installed. Open it with internet now and then: it updates itself and saves the newest firmware.</p>
+        <p id="h-got" hidden>It's installed: you're using it now.</p>
+        <p><b>To update it,</b> open it with internet. It gets the newest page by itself and saves the newest firmware for when you're offline.</p>
+        <p id="h-date" hidden></p>
         <p class="small">This puts Echo Chamber on your computer. Firmware for an Echo Bridge or Echo Phone goes on from the Update tab.</p>
       </section>
       <section class="panel" aria-labelledby="h-do-t">
@@ -1117,11 +1119,24 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   const btn = document.getElementById("install-app"); // not "install": that's the firmware button
   const how = document.getElementById("h-how");
   const offer = (e) => { prompt = e; btn.hidden = !e; how.textContent = e ? "Or from the browser" : "How to install it"; };
-  const got = () => { offer(null); document.getElementById("h-get").hidden = true; document.getElementById("h-got").hidden = false; };
+  const got = () => { offer(null); document.getElementById("h-app-t").textContent = "The Echo Chamber app"; document.getElementById("h-get").hidden = true; document.getElementById("h-got").hidden = false; };
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); offer(e); });
   btn.addEventListener("click", () => { const p = prompt; offer(null); p?.prompt(); });
   addEventListener("appinstalled", got);
-  if (matchMedia("(display-mode: standalone)").matches) got(); // this is the app
+  // Is this the app? Its window can be any of these, and a tab becomes one when it's installed.
+  for (const m of ["standalone", "minimal-ui", "window-controls-overlay"]) {
+    const q = matchMedia(`(display-mode: ${m})`);
+    if (q.matches) got();
+    q.addEventListener("change", (e) => e.matches && got());
+  }
+  // When this copy was published: the site's Last-Modified, which the saved copy keeps too.
+  fetch("./").then((r) => {
+    const at = new Date(r.headers.get("last-modified") || NaN);
+    if (isNaN(at)) return;
+    const d = document.getElementById("h-date");
+    d.textContent = `Last updated on ${at.toLocaleString([], { dateStyle: "long", timeStyle: "short" })}.`;
+    d.hidden = false;
+  }).catch(() => {});
 }
 </script>
 <script type="module" src="flasher.js"></script>
