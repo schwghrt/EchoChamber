@@ -976,7 +976,7 @@ export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
   initLoop();
-  initPaths(() => (mode === "demo" ? null : api.current()?.link));
+  initPaths(() => (mode === "demo" ? null : api.current()?.link), () => dozing());
   initSleep(hooks);
   initPower(hooks);
   initCave(hooks);

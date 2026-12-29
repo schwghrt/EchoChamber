@@ -71,8 +71,8 @@ const talkDoor = (r, open, other) => ({
 
 // ---------------------------------------------------------------- on and off
 // What a double-click sends. on(r): what the unit says it is now (null: this
-// report can't tell). normal: how it starts after a restart; the unit saves
-// none of these. also: the other boxes that go with it, one command for all.
+// report can't tell). normal: how it starts after a restart. tune: its name among
+// the unit's settings, for the ones it can save (Sam, 2026-12-28). also: the other boxes that go with it, one command for all.
 // itself: the unit also switches it off on its own when it measures no echo.
 const SWITCHES = {
   aec: { off: "aec off", back: "aec on", on: (r) => r.now.lineOn, itself: true },
@@ -82,12 +82,12 @@ const SWITCHES = {
   cavegate: { off: "cavegate off", back: "cavegate on", on: (r) => r.now.caveGateOn },
   howl: { off: "howl off", back: "howl on", on: (r) => r.now.howlOn, also: "every squeal cut: cave line, headset mic and built-in mics" },
   beam: { off: "beam off", back: "beam on", on: (r) => (r.seen.builtInOpen ? r.seen.beamOn : null) },
-  radiohp: { off: "radio hp off", back: "radio hp on", on: (r) => r.now.radioBassCut, normal: false },
+  radiohp: { tune: "radiobass.on", off: "radio hp off", back: "radio hp on", on: (r) => r.now.radioBassCut, normal: false },
   cavetx: { off: "cavetx off", back: "cavetx on", on: (r) => r.now.caveSendLevel },
   radiotx: { off: "radio level off", back: "radio level on", on: (r) => r.now.radioSendLevel },
-  band: { off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio" },
-  hshp: { off: "hshp off", back: () => `hshp ${cutoff("hsbass.from", 300)}`, on: (r) => r.now.headsetBassCut, normal: false },
-  spkhp: { off: "spkhp off", back: () => `spkhp ${cutoff("spkbass.from", 300)}`, on: (r) => r.now.speakerBassCut, normal: false },
+  band: { tune: "band.on", off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio" },
+  hshp: { tune: "hsbass.on", off: "hshp off", back: () => `hshp ${cutoff("hsbass.from", 300)}`, on: (r) => r.now.headsetBassCut, normal: false },
+  spkhp: { tune: "spkbass.on", off: "spkhp off", back: () => `spkhp ${cutoff("spkbass.from", 300)}`, on: (r) => r.now.speakerBassCut, normal: false },
   room: { off: "room off", back: "room auto", on: (r) => (r.now.roomSame || r.seen.roomListening ? true : null), normal: false },
   // Back to the level on the Settings tab, not one of our own.
   sidetone: { off: "sidetone off", on: (r) => (r.now.headsetIn && r.seen.headsetMicOpen ? r.seen.sidetone : null), back: async (link) => {
@@ -108,9 +108,12 @@ function learnSwitches(r) {
   }
   before = is;
 }
-const isOn = (id) => known.get(id) ?? SWITCHES[id].normal ?? true;
+// The unit's default if it says so (TUNES), else the firmware's.
+const saved = (id) => tuned?.[SWITCHES[id].tune];
+const normally = (id) => (saved(id) ? saved(id).normal > 0.5 : SWITCHES[id].normal ?? true);
+const isOn = (id) => known.get(id) ?? normally(id);
 const switched = new Set(); // by us, on this page
-const isChanged = (id) => isOn(id) !== (SWITCHES[id].normal ?? true) && (!SWITCHES[id].itself || switched.has(id));
+const isChanged = (id) => isOn(id) !== normally(id) && (!SWITCHES[id].itself || switched.has(id));
 const changed = () => Object.keys(SWITCHES).filter(isChanged);
 
 // ---------------------------------------------------------------- the rows
@@ -353,7 +356,7 @@ function art(d) {
 }
 function drawBox(key, d) {
   const b = boxes.get(key), sw = b.stage[4];
-  if (sw && !isOn(sw)) d = { ...d, s: "Off", look: "off", gain: null, n: (SWITCHES[sw].normal ?? true) ? "Switched off." : "Switched off, as normal." };
+  if (sw && !isOn(sw)) d = { ...d, s: "Off", look: "off", gain: null, n: normally(sw) ? "Switched off." : "Switched off, as normal." };
   b.d = d;
   set(b.el, "class", `fbox ${d.look || ""}${sw && isChanged(sw) ? " mine" : ""}${picked === key ? " picked" : ""}`);
   text(b.el.children[2], d.s);
@@ -474,8 +477,10 @@ function drawPicked() {
 }
 function switchHtml(id) {
   if (!id) return "<span>This one can't be switched off.</span>";
-  const { also } = SWITCHES[id];
-  return `<span class="row"><button class="small" data-switch="${id}">Switch ${isOn(id) ? "off" : "on"}</button><span>${also ? `Goes for ${also}. ` : ""}A restart puts it back to normal.</span></span>`;
+  const { also, tune } = SWITCHES[id], own = saved(id)?.own, word = (on) => (on ? "on" : "off");
+  let def = "A restart puts it back to normal.";
+  if (own != null) def = normally(id) === own > 0.5 ? `Normally ${word(own)}.` : `Your default is ${word(!own)}. <button class="link" data-own="${tune}">Back to the built-in ${word(own)}</button>`;
+  return `<span class="row"><button class="small" data-switch="${id}">Switch ${isOn(id) ? "off" : "on"}</button>${own != null && isOn(id) !== normally(id) ? `<button class="small" data-keep="${tune}">Make default</button>` : ""}<span>${also ? `Goes for ${also}. ` : ""}${def}</span></span>`;
 }
 function drawChanged() {
   const n = changed().length + tunedNames().length;
@@ -497,14 +502,15 @@ function pick(key) {
 // (SETTINGS in src/audio/tuning.cpp, which has the limits too), what it is, least, most, step, unit, a hint].
 // A restart puts them back to the unit's defaults. "Make default" changes those (Sam, 2026-12-28); the
 // cave line's target is then also the Settings tab's loudness.
-// Every leveller has the same nine.
+// Every leveller has the same ten.
 const levellerTunes = (id, most = -10, least = -30) => [
   [`${id}.target`, "Target", least, most, 1, "dBFS", "Where the loudest syllables should land."],
   [`${id}.attack`, "Attack", 0, 500, 4, "ms", "How fast it turns down when the talk is too loud. 0 is at once; slower sounds smoother, but lets loud starts through."],
   [`${id}.speed`, "Turn-up speed", 1, 120, 1, "dB/s", "How fast it gets louder again."],
   [`${id}.wait`, "Wait first", 0, 5, 0.1, "s", "How long the talk has to be too quiet before it turns up."],
-  [`${id}.boost`, "Most boost", 0, 30, 1, "dB", "It never turns up more than this."],
-  [`${id}.cut`, "Most cut", 0, 30, 1, "dB", "It never turns down more than this."],
+  [`${id}.start`, "Starting gain", -30, 30, 1, "dB", "The gain after a restart, before anyone talks. Moving this also sets the gain now, so you hear it."],
+  [`${id}.least`, "Least gain", -30, 30, 1, "dB", "It never turns down past this. Over 0 it always makes things louder, hiss too."],
+  [`${id}.most`, "Most gain", -30, 30, 1, "dB", "It never turns up past this. Wins if it's set below the least gain."],
   [`${id}.clicks`, "Ignore clicks", 10, 200, 10, "ms", "Sounds up to this long don't turn it down."],
   [`${id}.hiss`, "Talk over hiss", 0, 30, 1, "dB", "Only sound this far over the background noise turns it up."],
   [`${id}.gate`, "Ignore below", -70, -20, 1, "dBFS", "Sound under this never turns it up."],
@@ -536,7 +542,7 @@ const TUNES = {
 };
 let tuned = null; // name -> { now, normal, own: the firmware's (null: it can't save them yet) }, as the unit last said
 const isTuned = (name) => Math.abs(tuned[name].now - tuned[name].normal) > 0.05;
-const tunedNames = () => (tuned ? Object.keys(tuned).filter(isTuned) : []);
+const tunedNames = () => (tuned ? Object.keys(tuned).filter((n) => !n.endsWith(".on") && isTuned(n)) : []);
 function learnTunes(line) {
   tuned ??= {};
   for (const [, name, now, normal, own] of line.matchAll(/([a-z]+\.[a-z]+)=(-?[\d.]+)\/(-?[\d.]+)(?:\/(-?[\d.]+))?/g)) tuned[name] = { now: +now, normal: +normal, own: own == null ? null : +own };
@@ -566,6 +572,20 @@ function showTune(input) {
   row.querySelector("[data-def]").innerHTML = mine ? `Your default is ${n(normal)}. <button class="link" data-own="${t[0]}">Back to the built-in ${n(own)}</button>` : `Normally ${n(normal)}.`;
 }
 const awake = () => Date.now() - lastAt <= 1500;
+// A filter that isn't as the firmware starts it may be the unit's own default: ask, once, or
+// "Back to normal" would undo that.
+let asked = false;
+async function askDefaults() {
+  const l = link();
+  if (tuned || asked || !l || dozing() || ![...known].some(([id, on]) => SWITCHES[id].tune && on !== (SWITCHES[id].normal ?? true))) return;
+  asked = true;
+  try {
+    await l.send("tune\r");
+    const [line] = await l.waitFor(/TUNE .*/, 2500);
+    learnTunes(line);
+    drawChanged();
+  } catch {} // older firmware: it can't save them
+}
 // Asked at every pick, so it's right after changes on the Terminal tab too.
 async function askTunes() {
   if (!TUNES[picked]) return;
@@ -623,7 +643,7 @@ function resetTunes() {
 }
 
 // ---------------------------------------------------------------- switching
-let link = () => null; // the connected unit's, from monitor.js
+let link = () => null, dozing = () => false; // the connected unit's, from monitor.js
 let settling = 0, busy = false; // reports made before the unit got the command still show the old state
 const say = (t) => { $("f-msg").className = `msg${t ? " note" : ""}`; text($("f-msg"), t); };
 async function switchTo(ids, wanted) {
@@ -665,7 +685,7 @@ export function takePaths(r) {
   last = r;
   lastAt = Date.now();
   $("f-body").hidden = false;
-  if (!held && visible()) draw(r);
+  if (!held && visible()) draw(r), askDefaults();
   status();
 }
 // The unit restarted, so everything is back to normal.
@@ -673,6 +693,7 @@ export function pathsRestarted() {
   known.clear();
   switched.clear();
   tuned = null;
+  asked = false;
   $("f-tune").hidden = true;
 }
 export function clearPaths() {
@@ -682,6 +703,7 @@ export function clearPaths() {
   switched.clear();
   counts = null;
   tuned = null;
+  asked = false;
   $("f-tune").hidden = true;
   say("");
   hold(false);
@@ -699,11 +721,12 @@ function hold(yes) {
   if (!held && last && visible()) draw(last);
   status();
 }
-export function initPaths(getLink) {
+export function initPaths(getLink, isDozing) {
   link = getLink;
-  $("f-normal").addEventListener("click", () => (resetTunes(), switchTo(changed(), (id) => SWITCHES[id].normal ?? true)));
+  dozing = isDozing;
+  $("f-normal").addEventListener("click", () => (resetTunes(), switchTo(changed(), normally)));
   $("f-tune").addEventListener("input", (e) => moveTune(e.target));
-  $("f-tune").addEventListener("click", (e) => {
+  for (const el of [$("f-tune"), $("f-info")]) el.addEventListener("click", (e) => {
     const b = e.target.closest("[data-keep],[data-own]")?.dataset;
     if (b) keepTune(b.keep ?? b.own, !!b.keep);
   });
