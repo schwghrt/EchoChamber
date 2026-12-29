@@ -12,7 +12,8 @@
 // carrying sound (thick and moving; thicker is louder).
 //
 // A double-click on a box switches that step off or on in the unit (Sam,
-// 2026-12-28), with the console command it already has. See SWITCHES.
+// 2026-12-28), with the console command it already has. See SWITCHES. A click
+// shows sliders for its settings. See TUNES.
 
 import { dataNow } from "./cave.js";
 import { span } from "./sleep.js";
@@ -85,7 +86,7 @@ const SWITCHES = {
   band: { off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio" },
   hshp: { off: "hshp off", back: "hshp 300", on: (r) => r.now.headsetBassCut, normal: false },
   spkhp: { off: "spkhp off", back: "spkhp 300", on: (r) => r.now.speakerBassCut, normal: false },
-  room: { off: "room off", back: "room auto", on: () => null },
+  room: { off: "room off", back: "room auto", on: (r) => (r.now.roomSame || r.seen.roomListening ? true : null), normal: false },
   // Back to the level on the Settings tab, not one of our own.
   sidetone: { off: "sidetone off", on: (r) => (r.now.headsetIn && r.seen.headsetMicOpen ? r.seen.sidetone : null), back: async (link) => {
     await link.send("user\r");
@@ -350,7 +351,7 @@ function art(d) {
 }
 function drawBox(key, d) {
   const b = boxes.get(key), sw = b.stage[4];
-  if (sw && !isOn(sw)) d = { ...d, s: "Off", look: "off", gain: null, n: (SWITCHES[sw].normal ?? true) ? "Switched off." : d.n };
+  if (sw && !isOn(sw)) d = { ...d, s: "Off", look: "off", gain: null, n: (SWITCHES[sw].normal ?? true) ? "Switched off." : "Switched off, as normal." };
   b.d = d;
   set(b.el, "class", `fbox ${d.look || ""}${sw && isChanged(sw) ? " mine" : ""}${picked === key ? " picked" : ""}`);
   text(b.el.children[2], d.s);
@@ -466,7 +467,7 @@ function drawSummary(r, heardBy, ends) {
 }
 function drawPicked() {
   const b = boxes.get(picked), el = $("f-info");
-  const h = b ? `<b>${esc(b.lane.name)}, ${b.side === "in" ? "coming in" : "going out"}: ${esc(b.stage[1])}</b><span>${esc(b.stage[2])}</span><span class="nw">${esc(b.d?.n || "")}</span>${switchHtml(b.stage[4])}` : `<span>Click a box to see what it's for and what it's doing. Double-click it to switch it off or on.</span>`;
+  const h = b ? `<b>${esc(b.lane.name)}, ${b.side === "in" ? "coming in" : "going out"}: ${esc(b.stage[1])}</b><span>${esc(b.stage[2])}</span><span class="nw">${esc(b.d?.n || "")}</span>${switchHtml(b.stage[4])}` : `<span>Click a box to see what it's for and what it's doing, and to get its sliders. Double-click it to switch it off or on.</span>`;
   if (el.dataset.h !== h) el.innerHTML = el.dataset.h = h;
 }
 function switchHtml(id) {
@@ -475,7 +476,7 @@ function switchHtml(id) {
   return `<span class="row"><button class="small" data-switch="${id}">Switch ${isOn(id) ? "off" : "on"}</button><span>${also ? `Goes for ${also}. ` : ""}A restart puts it back to normal.</span></span>`;
 }
 function drawChanged() {
-  const n = changed().length;
+  const n = changed().length + tunedNames().length;
   $("f-normal").hidden = !n;
   text($("f-normal"), `Back to normal (${n} changed)`);
 }
@@ -484,6 +485,109 @@ function pick(key) {
   picked = picked === key ? null : key;
   boxes.get(picked)?.el.classList.add("picked");
   drawPicked();
+  $("f-tune").hidden = true;
+  askTunes();
+}
+
+// ---------------------------------------------------------------- the sliders
+// Under the drawing for the picked box (Sam, 2026-12-28: "a slider down below that
+// allows us to adjust the targets directly", "Targets, speed, etc."). Box -> [the unit's name for it
+// (SETTINGS in src/audio/tuning.cpp, which has the limits too), what it is, least, most, step, unit, a hint, saved].
+// Not saved in the unit, except the one marked true, which is the Settings tab's loudness (`user cavedb`).
+const target = (id, most = -10) => [`${id}.target`, "Target", -30, most, 1, "dBFS", "Where the loudest syllables should land."];
+const speed = (id) => [`${id}.speed`, "Turn-up speed", 1, 120, 1, "dB/s", "How fast it gets louder. It always turns down at once."];
+const wait = (id) => [`${id}.wait`, "Wait first", 0, 5, 0.1, "s", "How long the talk has to be too quiet before it turns up."];
+const limit = (id, n = "Nothing goes out louder than this.") => [`${id}.limit`, "Limit", -24, -1, 1, "dBFS", n];
+const TUNES = {
+  "in-cave-2": [target("cavein"), speed("cavein")],
+  "in-cave-3": [["cavegate.over", "Opens at", 3, 30, 1, "dB over the hiss", "Higher keeps more hiss out, but cuts quiet callers."], ["cavegate.duck", "Our echo down by", 0, 40, 1, "dB", "How far it turns the line down while it hears only our own echo."]],
+  "in-headset-2": [target("headset"), speed("headset"), wait("headset")],
+  "in-mics-3": [target("mics"), speed("mics"), wait("mics")],
+  "in-radio-1": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."]],
+  "in-radio-2": [target("radioin"), speed("radioin"), wait("radioin")],
+  "out-cave-0": [[...target("cave", -9), true], speed("cave"), wait("cave")],
+  "out-cave-2": [limit("cave", "Over −6 the echo on the line comes back distorted, and the echo cancel can't remove that.")],
+  "out-headset-2": [limit("headset")],
+  "out-speaker-0": [["room.duck", "Cave line down by", 0, 40, 1, "dB", "While the caller stands near us."], ["room.shift", "Pitch shift", 0.5, 20, 0.5, "Hz", "Moves the caller's pitch, so a squeal can't build up."]],
+  "out-speaker-3": [limit("speaker")],
+  "out-radio-1": [target("radio", -6), speed("radio"), wait("radio")],
+  "out-radio-3": [limit("radio")],
+  "out-phone-0": [limit("phone")],
+};
+const SAVED = new Set(Object.values(TUNES).flat().filter((t) => t[7]).map((t) => t[0]));
+let tuned = null; // name -> { now, normal }, as the unit last said
+const isTuned = (name) => !SAVED.has(name) && Math.abs(tuned[name].now - tuned[name].normal) > 0.05;
+const tunedNames = () => (tuned ? Object.keys(tuned).filter(isTuned) : []);
+function learnTunes(line) {
+  tuned ??= {};
+  for (const [, name, now, normal] of line.matchAll(/([a-z]+\.[a-z]+)=(-?[\d.]+)\/(-?[\d.]+)/g)) tuned[name] = { now: +now, normal: +normal };
+}
+const num = (v) => `${v < 0 ? "−" : ""}${+Math.abs(v).toFixed(1)}`;
+let tuneNote = "";
+function drawTunes() {
+  const list = TUNES[picked], el = $("f-tune");
+  el.hidden = !list;
+  if (!list) return;
+  if (!tuned || tuneNote) return (el.innerHTML = `<p>${esc(tuneNote || "Asking the unit for its settings…")}</p>`);
+  el.innerHTML = list.filter(([name]) => tuned[name]).map(([name, what, least, most, step, unit, hint, user]) => {
+    const { now, normal } = tuned[name], id = `f-t-${name.replace(".", "-")}`;
+    return `<div class="range" title="${esc(hint)}"><label for="${id}">${esc(what)}</label><input type="range" id="${id}" data-tune="${name}" min="${Math.min(least, now)}" max="${Math.max(most, now)}" step="${step}" value="${now}"><output for="${id}"></output><small>${esc(hint)} ${user ? "Saved in the unit." : `Normally ${num(normal)}.`}</small></div>`;
+  }).join("");
+  for (const i of el.querySelectorAll("input")) showTune(i);
+}
+function showTune(input) {
+  const t = TUNES[picked]?.find(([name]) => name === input.dataset.tune);
+  if (!t) return;
+  input.nextElementSibling.textContent = `${num(+input.value)} ${t[5]}`;
+  input.nextElementSibling.classList.toggle("mine", isTuned(t[0]));
+}
+const awake = () => Date.now() - lastAt <= 1500;
+// Asked at every pick, so it's right after changes on the Terminal tab too.
+async function askTunes() {
+  if (!TUNES[picked]) return;
+  const l = link(), key = picked;
+  tuneNote = !l ? "This is sample data. Connect a unit to get its sliders." : !awake() ? "The unit is asleep or not answering. Wake it with a button, then click the box again." : "";
+  drawTunes();
+  if (tuneNote) return;
+  try {
+    await sendQueue;
+    await l.send("tune\r");
+    const [line] = await l.waitFor(/TUNE .*|unknown command "tune.*/, 2500);
+    if (/^unknown/.test(line)) tuneNote = "Sliders need newer firmware in the unit. Update it on the Update tab.";
+    else learnTunes(line);
+  } catch {
+    tuneNote = "The unit didn't answer. Click the box again.";
+  }
+  if (picked === key) drawTunes();
+  drawChanged();
+}
+// While a slider moves, only its newest value goes out, a few times a second, so
+// you hear it as you drag. The saved ones wait until you let go: each one is a write to flash.
+let sendQueue = Promise.resolve();
+const waiting = new Map(); // command -> value still to send
+function sendTune(cmd, v) {
+  const queued = waiting.has(cmd);
+  waiting.set(cmd, v);
+  if (queued) return;
+  sendQueue = sendQueue.then(async () => {
+    const value = waiting.get(cmd);
+    waiting.delete(cmd);
+    const l = link();
+    if (!l || !awake()) return say("The unit is asleep or not answering. Wake it with a button, then try again.");
+    await l.send(`${cmd} ${value}\r`);
+    await new Promise((r) => setTimeout(r, 120)); // the console reads one line at a time
+  }).catch(() => say("The unit didn't answer. Try again."));
+}
+function moveTune(input, done) {
+  const name = input.dataset.tune, v = +input.value, user = TUNES[picked]?.find((t) => t[0] === name)?.[7];
+  tuned[name].now = v;
+  showTune(input);
+  drawChanged();
+  if (user ? done : true) say(""), sendTune(user ? "user cavedb" : `tune ${name}`, v);
+}
+function resetTunes() {
+  for (const name of tunedNames()) sendTune(`tune ${name}`, (tuned[name].now = tuned[name].normal));
+  drawTunes();
 }
 
 // ---------------------------------------------------------------- switching
@@ -536,6 +640,8 @@ export function takePaths(r) {
 export function pathsRestarted() {
   known.clear();
   switched.clear();
+  tuned = null;
+  $("f-tune").hidden = true;
 }
 export function clearPaths() {
   last = null;
@@ -543,6 +649,8 @@ export function clearPaths() {
   known.clear();
   switched.clear();
   counts = null;
+  tuned = null;
+  $("f-tune").hidden = true;
   say("");
   hold(false);
   $("f-body").hidden = true;
@@ -561,7 +669,9 @@ function hold(yes) {
 }
 export function initPaths(getLink) {
   link = getLink;
-  $("f-normal").addEventListener("click", () => switchTo(changed(), (id) => SWITCHES[id].normal ?? true));
+  $("f-normal").addEventListener("click", () => (resetTunes(), switchTo(changed(), (id) => SWITCHES[id].normal ?? true)));
+  $("f-tune").addEventListener("input", (e) => moveTune(e.target, false));
+  $("f-tune").addEventListener("change", (e) => moveTune(e.target, true));
   $("f-info").addEventListener("click", (e) => flip(e.target.closest("[data-switch]")?.dataset.switch));
   $("f-hold").addEventListener("click", () => hold(!held));
   const boxOf = (e) => e.target.closest(".fbox")?.dataset.k;

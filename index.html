@@ -253,6 +253,9 @@ table.tasks .warnc{color:var(--red)}
 .fbox.warn .hi{stroke:var(--clay)}
 .still .flow,.still .fecho{animation-play-state:paused!important}.still svg{opacity:.6}
 #f-info{display:grid;gap:2px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--mute);min-height:88px;align-content:start}
+#f-tune{display:grid;gap:14px;margin-top:14px;max-width:760px}#f-tune[hidden]{display:none}#f-tune p{margin:0;font-size:15px;color:var(--mute)}
+#f-tune .range{grid-template-columns:9.5em minmax(0,1fr) 10.5em;gap:2px 14px}#f-tune .range output{text-align:left}#f-tune .range output.mine{color:var(--clay);font-weight:600}#f-tune small{grid-column:2/-1;font-size:13.5px;color:var(--mute)}
+@media(max-width:560px){#f-tune .range{grid-template-columns:1fr auto}#f-tune .range input{grid-column:1/-1;grid-row:2}#f-tune small{grid-column:1/-1}}
 #f-info b,#f-info .nw{color:var(--ink)}#f-info .row{margin-top:6px;align-items:center}
 @media(prefers-reduced-motion:reduce){.fw.live .flow,.fecho.on{animation:none}}
 /* Sleep tab */
@@ -806,6 +809,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <ul id="f-now"></ul>
           <div id="f-map"></div>
           <div id="f-info"></div>
+          <div id="f-tune" hidden></div>
         </section>
         <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>The bar in a box: to the right makes it louder, to the left makes it quieter. The Audio tab has every number.</span></p>
       </div>
@@ -1074,7 +1078,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <section class="setting" id="s-cv" style="margin-top:14px" hidden>
           <h3>Loudness on the cave line</h3>
           <p class="sub">How loud your voice, the radio and the cell phone go out on the cave line. Every cave phone hears the change. The data messages and the ring stay as they are.</p>
-          <div class="range"><label for="s-cv-db">Loudness</label><input type="range" id="s-cv-db" min="-24" max="-6" step="1"><output id="s-cv-dbv" for="s-cv-db"></output></div>
+          <div class="range"><label for="s-cv-db">Loudness</label><input type="range" id="s-cv-db" min="-24" max="-9" step="1"><output id="s-cv-dbv" for="s-cv-db"></output></div>
           <p class="small" id="s-cv-n"></p>
         </section>
         <section class="setting" id="s-sb" style="margin-top:14px" hidden>

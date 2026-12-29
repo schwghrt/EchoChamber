@@ -930,9 +930,9 @@ function moveTimes(moved) {
 }
 // In volts on the line, from a bench measurement (docs/spec.md: -6 dBFS = 2.2 Vpp).
 function showCave() {
-  const v = +$("s-cv-db").value, down = -6 - v;
-  $("s-cv-dbv").textContent = down ? `−${down} dB` : "Full";
-  $("s-cv-n").textContent = `Starts at Full. Speech peaks at about ${(2.2 * 10 ** (-down / 20)).toFixed(1)} V peak to peak on the line now.`;
+  const v = +$("s-cv-db").value;
+  $("s-cv-dbv").textContent = `−${-v} dB`;
+  $("s-cv-n").textContent = `Starts at −12 dB. Speech peaks at about ${(4.4 * 10 ** (v / 20)).toFixed(1)} V peak to peak on the line now.`;
 }
 function showUser(line) {
   const kv = Object.fromEntries(line.trim().split(/\s+/).map((p) => p.split("=")));
