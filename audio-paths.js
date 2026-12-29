@@ -60,8 +60,10 @@ const squeal = (r, notch, hz) => (!r.now.howlOn ? { s: "Off", look: "off", n: "S
 const micSqueal = (r, open, notch, hz) => (!open || !r.now.radioRoom || notch ? squeal(r, notch, hz)
   : r.gain.radioRoomDuck <= -0.5 ? { s: `Radio −${size(r.gain.radioRoomDuck)}`, look: "warn", gain: r.gain.radioRoomDuck, n: "The mic only hears our own sound from a radio in the room, so it's turned down." }
   : { s: "Radio nearby", look: "warn", n: "A radio in the room plays our own sound back into the mic. You're louder, so you get through." });
-const bassCut = (on, n = "Switched off, as normal.") => ({ rests: true, s: on ? "On" : "Off", look: on ? "on" : "off", band: [on, false], n: on ? "Taking out everything below 300 Hz." : n });
-const voiceBand = (r) => ({ rests: true, s: r.now.voiceBand ? "300–3400 Hz" : "Off", look: r.now.voiceBand ? "on" : "off", band: [r.now.voiceBand, r.now.voiceBand], n: r.now.voiceBand ? "Lets only the voice band through." : "Switched off." });
+// As last told by the unit (TUNES); before that, the normal one.
+const cutoff = (name, normal) => tuned?.[name]?.now ?? normal;
+const bassCut = (id, on, n = "Switched off, as normal.") => ({ rests: true, s: on ? "On" : "Off", look: on ? "on" : "off", band: [on, false], n: on ? `Taking out everything below ${cutoff(`${id}.from`, 300)} Hz.` : n });
+const voiceBand = (id) => (r) => ({ rests: true, s: r.now.voiceBand ? `${cutoff(`${id}.from`, 300)}–${cutoff(`${id}.to`, 3400)} Hz` : "Off", look: r.now.voiceBand ? "on" : "off", band: [r.now.voiceBand, r.now.voiceBand], n: r.now.voiceBand ? "Lets only the voice band through." : "Switched off." });
 const talkDoor = (r, open, other) => ({
   s: open ? (r.seen.ptt ? "Talk pressed" : "Hands-free") : "Shut", look: open ? "on" : "", door: open, shut: !open,
   n: open ? (r.seen.ptt ? "Talk is pressed, so this mic is open." : "Open for the cell call without pressing Talk.") : other ? other : "Press Talk to open it.",
@@ -84,8 +86,8 @@ const SWITCHES = {
   cavetx: { off: "cavetx off", back: "cavetx on", on: (r) => r.now.caveSendLevel },
   radiotx: { off: "radio level off", back: "radio level on", on: (r) => r.now.radioSendLevel },
   band: { off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio" },
-  hshp: { off: "hshp off", back: "hshp 300", on: (r) => r.now.headsetBassCut, normal: false },
-  spkhp: { off: "spkhp off", back: "spkhp 300", on: (r) => r.now.speakerBassCut, normal: false },
+  hshp: { off: "hshp off", back: () => `hshp ${cutoff("headsetbass.from", 300)}`, on: (r) => r.now.headsetBassCut, normal: false },
+  spkhp: { off: "spkhp off", back: () => `spkhp ${cutoff("speakerbass.from", 300)}`, on: (r) => r.now.speakerBassCut, normal: false },
   room: { off: "room off", back: "room auto", on: (r) => (r.now.roomSame || r.seen.roomListening ? true : null), normal: false },
   // Back to the level on the Settings tab, not one of our own.
   sidetone: { off: "sidetone off", on: (r) => (r.now.headsetIn && r.seen.headsetMicOpen ? r.seen.sidetone : null), back: async (link) => {
@@ -151,7 +153,7 @@ const INPUTS = [
     [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, !r.now.headsetIn && r.now.micOpen, !r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? QUIET : r.level.micMix }), "howl"],
   ] },
   { id: "radio", name: "Radio", who: "The radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioRaw, state: (r) => (r.seen.radioKeyed ? "Keyed" : ""), stages: [
-    [0, "Bass cut", "Takes hum out of the radio's sound.", (r) => ({ ...bassCut(r.now.radioBassCut), out: r.level.radioCut ?? QUIET }), "radiohp"],
+    [0, "Bass cut", "Takes hum out of the radio's sound.", (r) => ({ ...bassCut("radiobass", r.now.radioBassCut), out: r.level.radioCut ?? QUIET }), "radiohp"],
     [2, "Gate", "Keeps the radio's hiss out. It opens when someone talks on the radio.", (r) => {
       if (r.seen.radioReceiving) return { s: "Open", look: "on", door: true, n: "Someone is talking on the radio." };
       if (r.seen.radioTones) return { s: "Tones only", look: "warn", door: true, n: "We're sending on the radio. What it says meanwhile goes to the speaker and headset only." };
@@ -170,12 +172,12 @@ const INPUTS = [
 const OUTPUTS = [
   { id: "cave", name: "Cave line", to: "cave line", there: () => true, level: (r) => r.level.caveOut, state: (r) => (r.seen.ringOut ? "Ringing out" : r.seen.dataOut ? "Sending data" : ""), stages: [
     [1, "Leveller", "Brings what we send to the loudness the line needs.", (r, l) => levelled(leveller(r.now.caveSendLevel, r.gain.caveSendLevel, l > CARRIES), l), "cavetx"],
-    [2, "Voice filter", "Keeps only the part of the sound a phone line carries.", voiceBand, "band"],
+    [2, "Voice filter", "Keeps only the part of the sound a phone line carries.", voiceBand("caveband"), "band"],
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => ({ ...limiter(r.seen.limitCave, r.gain.limitCave, "the limit"), out: r.level.caveOut ?? QUIET })],
   ] },
   { id: "headset", name: "Headset", to: "headset", there: (r) => r.now.headsetIn, level: (r) => r.level.headsetOut, state: () => "", stages: [
     [1, "Volume", "The headset volume from the buttons.", (r, l) => ({ rests: true, s: r.gain.headset == null ? "Waiting" : db(r.gain.headset), look: r.gain.headset == null ? "" : "on", gain: r.gain.headset, out: l + (r.gain.headset ?? 0), shut: r.gain.headset != null && r.gain.headset <= -60, n: "Set with the volume buttons." })],
-    [2, "Bass cut", "Takes out the bass, for tests.", (r) => bassCut(r.now.headsetBassCut), "hshp"],
+    [2, "Bass cut", "Takes out the bass, for tests.", (r) => bassCut("headsetbass", r.now.headsetBassCut), "hshp"],
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => limiter(r.seen.limitHeadset, r.gain.limitHeadset, "the limit")],
     [4, "Sidetone", "Adds your own voice to the earpiece, so you hear yourself talk.", (r) => ({ s: r.seen.sidetone ? `You ${db(r.gain.sidetone ?? 0)}` : "Waiting", look: r.seen.sidetone ? "on" : "", gain: r.seen.sidetone ? r.gain.sidetone : null, out: r.level.headsetOut ?? QUIET, n: r.seen.sidetone ? "Your own voice is in the earpiece." : "Comes on while the headset mic is open." }), "sidetone"],
   ] },
@@ -188,13 +190,13 @@ const OUTPUTS = [
       if (zero) return { s: r.seen.prompt ? "Prompt only" : "Volume at 0", look: "off", door: r.seen.prompt, shut: !r.seen.prompt, out: r.seen.prompt ? r.level.speakerOut : QUIET, n: "The volume is all the way down. Voice prompts still play." };
       return { rests: true, s: db(r.gain.speaker ?? 0), look: "on", gain: r.gain.speaker, out: l + (r.gain.speaker ?? 0), n: "Set with the volume buttons, with the speaker's fixed boost." };
     }],
-    [2, "Bass cut", "Takes out the bass, for tests.", (r) => bassCut(r.now.speakerBassCut), "spkhp"],
+    [2, "Bass cut", "Takes out the bass, for tests.", (r) => bassCut("speakerbass", r.now.speakerBassCut), "spkhp"],
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => ({ ...limiter(r.seen.limitSpeaker, r.gain.limitSpeaker, "the limit"), out: r.level.speakerOut ?? QUIET })],
   ] },
   { id: "radio", name: "Radio", to: "radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioOut, state: (r) => (r.now.radioBreak ? "Resting" : r.seen.radioKeyed ? "Keyed" : ""), stages: [
     [0, "Send gate", "Opens when there's something to send, and keys the radio.", (r) => ({ s: r.now.radioBreak ? "Resting" : r.seen.radioSending ? "Open" : "Shut", look: r.now.radioBreak ? "bad" : r.seen.radioSending ? "on" : "", door: r.seen.radioSending, shut: !r.seen.radioSending, out: r.seen.radioSending ? r.level.radioSum ?? QUIET : QUIET, n: r.now.radioBreak ? "It sent for 60 s, so it rests for 5 s." : r.seen.radioSending ? "There's something to send." : r.seen.radioReceiving ? "Someone is talking on the radio, so we wait." : "Nothing to send." })],
     [1, "Leveller", "Brings what we send to the loudness the radio needs.", (r, l) => levelled(leveller(r.now.radioSendLevel, r.gain.radioSendLevel, l > CARRIES), l), "radiotx"],
-    [2, "Voice filter", "Keeps only the part of the sound a radio carries.", voiceBand, "band"],
+    [2, "Voice filter", "Keeps only the part of the sound a radio carries.", voiceBand("radioband"), "band"],
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => limiter(r.seen.limitRadio, r.gain.limitRadio, "the limit")],
     [4, "Wait 0.5 s", "Holds the sound back for half a second, so the radio is on the air before the first word.", (r) => ({ s: r.seen.radioKeyed ? "Radio keyed" : "Not keyed", look: r.seen.radioKeyed ? "on" : "", open: r.seen.radioKeyed, shut: !r.seen.radioKeyed, out: r.level.radioOut ?? QUIET, n: r.seen.radioKeyed ? (r.seen.radioSending ? "The radio is keyed." : "Still sending the last half second.") : "The radio isn't keyed." })],
   ] },
@@ -494,23 +496,40 @@ function pick(key) {
 // allows us to adjust the targets directly", "Targets, speed, etc."). Box -> [the unit's name for it
 // (SETTINGS in src/audio/tuning.cpp, which has the limits too), what it is, least, most, step, unit, a hint, saved].
 // Not saved in the unit, except the one marked true, which is the Settings tab's loudness (`user cavedb`).
-const target = (id, most = -10) => [`${id}.target`, "Target", -30, most, 1, "dBFS", "Where the loudest syllables should land."];
-const speed = (id) => [`${id}.speed`, "Turn-up speed", 1, 120, 1, "dB/s", "How fast it gets louder. It always turns down at once."];
-const wait = (id) => [`${id}.wait`, "Wait first", 0, 5, 0.1, "s", "How long the talk has to be too quiet before it turns up."];
+// Every leveller has the same nine.
+const levellerTunes = (id, most = -10, saved = false) => [
+  [`${id}.target`, "Target", -30, most, 1, "dBFS", "Where the loudest syllables should land.", saved],
+  [`${id}.attack`, "Attack", 0, 500, 4, "ms", "How fast it turns down when the talk is too loud. 0 is at once; slower sounds smoother, but lets loud starts through."],
+  [`${id}.speed`, "Turn-up speed", 1, 120, 1, "dB/s", "How fast it gets louder again."],
+  [`${id}.wait`, "Wait first", 0, 5, 0.1, "s", "How long the talk has to be too quiet before it turns up."],
+  [`${id}.boost`, "Most boost", 0, 30, 1, "dB", "It never turns up more than this."],
+  [`${id}.cut`, "Most cut", 0, 30, 1, "dB", "It never turns down more than this."],
+  [`${id}.clicks`, "Ignore clicks", 10, 200, 10, "ms", "Sounds up to this long don't turn it down."],
+  [`${id}.hiss`, "Talk over hiss", 0, 30, 1, "dB", "Only sound this far over the background noise turns it up."],
+  [`${id}.gate`, "Ignore below", -70, -20, 1, "dBFS", "Sound under this never turns it up."],
+];
 const limit = (id, n = "Nothing goes out louder than this.") => [`${id}.limit`, "Limit", -24, -1, 1, "dBFS", n];
+const from = (id, hint) => [`${id}.from`, "Cut below", 50, 1000, 10, "Hz", hint];
+const bass = (id) => [from(id, "Takes out the sound under this. Double-click the box to switch the filter on.")];
+const band = (id) => [from(id, "Higher sounds thinner, lower lets more hum through."), [`${id}.to`, "Cut above", 2000, 7000, 100, "Hz", "Lower sounds duller, higher lets more hiss through."]];
 const TUNES = {
-  "in-cave-2": [target("cavein"), speed("cavein")],
+  "in-radio-0": bass("radiobass"),
+  "out-cave-1": band("caveband"),
+  "out-headset-1": bass("headsetbass"),
+  "out-speaker-2": bass("speakerbass"),
+  "out-radio-2": band("radioband"),
+  "in-cave-2": levellerTunes("cavein"),
   "in-cave-3": [["cavegate.over", "Opens at", 3, 30, 1, "dB over the hiss", "Higher keeps more hiss out, but cuts quiet callers."], ["cavegate.duck", "Our echo down by", 0, 40, 1, "dB", "How far it turns the line down while it hears only our own echo."]],
-  "in-headset-2": [target("headset"), speed("headset"), wait("headset")],
-  "in-mics-3": [target("mics"), speed("mics"), wait("mics")],
+  "in-headset-2": levellerTunes("headset"),
+  "in-mics-3": levellerTunes("mics"),
   "in-radio-1": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."]],
-  "in-radio-2": [target("radioin"), speed("radioin"), wait("radioin")],
-  "out-cave-0": [[...target("cave", -9), true], speed("cave"), wait("cave")],
+  "in-radio-2": levellerTunes("radioin"),
+  "out-cave-0": levellerTunes("cave", -9, true),
   "out-cave-2": [limit("cave", "Over −6 the echo on the line comes back distorted, and the echo cancel can't remove that.")],
   "out-headset-2": [limit("headset")],
   "out-speaker-0": [["room.duck", "Cave line down by", 0, 40, 1, "dB", "While the caller stands near us."], ["room.shift", "Pitch shift", 0.5, 20, 0.5, "Hz", "Moves the caller's pitch, so a squeal can't build up."]],
   "out-speaker-3": [limit("speaker")],
-  "out-radio-1": [target("radio", -6), speed("radio"), wait("radio")],
+  "out-radio-1": levellerTunes("radio", -6),
   "out-radio-3": [limit("radio")],
   "out-phone-0": [limit("phone")],
 };
@@ -531,8 +550,8 @@ function drawTunes() {
   if (!tuned || tuneNote) return (el.innerHTML = `<p>${esc(tuneNote || "Asking the unit for its settings…")}</p>`);
   el.innerHTML = list.filter(([name]) => tuned[name]).map(([name, what, least, most, step, unit, hint, user]) => {
     const { now, normal } = tuned[name], id = `f-t-${name.replace(".", "-")}`;
-    return `<div class="range" title="${esc(hint)}"><label for="${id}">${esc(what)}</label><input type="range" id="${id}" data-tune="${name}" min="${Math.min(least, now)}" max="${Math.max(most, now)}" step="${step}" value="${now}"><output for="${id}"></output><small>${esc(hint)} ${user ? "Saved in the unit." : `Normally ${num(normal)}.`}</small></div>`;
-  }).join("");
+    return `<div class="range" title="${esc(hint)}"><label for="${id}">${esc(what)}</label><input type="range" id="${id}" data-tune="${name}" min="${Math.min(least, now)}" max="${Math.max(most, now)}" step="${step}" value="${now}"><output for="${id}"></output><small>${esc(hint)} ${user ? "Saved in the unit." : `Normally ${num(Math.round(normal / step) * step)}.`}</small></div>`;
+  }).join("") + (list.every(([name]) => tuned[name]) ? "" : "<p>This box has more sliders with newer firmware in the unit. Update it on the Update tab.</p>");
   for (const i of el.querySelectorAll("input")) showTune(i);
 }
 function showTune(input) {
