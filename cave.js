@@ -52,6 +52,12 @@ const time = (ms) => {
 };
 const newest = (kind) => [...logs[kind].values()].sort((a, b) => b.n - a.n);
 
+// For the Audio paths tab: the report, and the newest message each way, in words.
+export function dataNow() {
+  const all = newest("data"), say = (e) => e && { good: e.way !== "broken", what: e.way === "broken" ? "Broken message" : MSGS[e.type] || e.type, id: e.id, at: begun(e), level: e.level, len: e.len };
+  return { rep, asleep: asleep(), heard: say(all.find((e) => e.way !== "sent")), sent: say(all.find((e) => e.way === "sent")) };
+}
+
 // ---------------------------------------------------------------- the line check
 const shown = new Map();
 function html(id, h) {

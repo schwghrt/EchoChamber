@@ -15,7 +15,7 @@
 import { initTests, testsOnLine } from "./tests.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
-import { initPaths, takePaths, clearPaths } from "./audio-paths.js";
+import { initPaths, takePaths, clearPaths, pathsRestarted } from "./audio-paths.js";
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
@@ -697,6 +697,7 @@ async function resume() {
   const link = api.current()?.link;
   if (!link || Date.now() - resumedAt < 5000) return;
   resumedAt = Date.now();
+  pathsRestarted();
   try {
     await link.send("mon on\r");
     await link.waitFor(/MONITOR on/, 2500);
@@ -967,7 +968,7 @@ export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
   initLoop();
-  initPaths();
+  initPaths(() => (mode === "demo" ? null : api.current()?.link));
   initSleep(hooks);
   initPower(hooks);
   initCave(hooks);
