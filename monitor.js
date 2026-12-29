@@ -928,12 +928,20 @@ function moveTimes(moved) {
   showTimes(q, s);
   return `standby ${q} ${s}`;
 }
+// In volts on the line, from a bench measurement (docs/spec.md: -6 dBFS = 2.2 Vpp).
+function showCave() {
+  const v = +$("s-cv-db").value, down = -6 - v;
+  $("s-cv-dbv").textContent = down ? `−${down} dB` : "Full";
+  $("s-cv-n").textContent = `Starts at Full. Speech peaks at about ${(2.2 * 10 ** (-down / 20)).toFixed(1)} V peak to peak on the line now.`;
+}
 function showUser(line) {
   const kv = Object.fromEntries(line.trim().split(/\s+/).map((p) => p.split("=")));
   $("s-st-on").checked = kv.sidetone === "on";
   $("s-st-db").value = Math.round(parseFloat(kv.sidetonedb));
   $("s-st-db").disabled = kv.sidetone !== "on";
   $("s-st-dbv").textContent = `${Math.round(parseFloat(kv.sidetonedb))} dB`;
+  $("s-cv").hidden = !kv.cavedb; // older firmware: fixed at -6
+  if (kv.cavedb) $("s-cv-db").value = Math.round(parseFloat(kv.cavedb)), showCave();
   $("s-sb").hidden = !kv.sleep; // older firmware: fixed at 15 s and 30 s
   if (kv.sleep) showTimes(+kv.quiet, +kv.sleep);
   $("s-form").hidden = false;
@@ -987,6 +995,8 @@ export function initMonitor(hooks) {
   $("s-st-on").addEventListener("change", (e) => userCmd(`sidetone ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-st-db").addEventListener("input", (e) => ($("s-st-dbv").textContent = `${e.target.value} dB`));
   $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
+  $("s-cv-db").addEventListener("input", showCave);
+  $("s-cv-db").addEventListener("change", (e) => userCmd(`cavedb ${e.target.value}`, "Saved on the unit."));
   for (const id of ["s-quiet", "s-sleep"]) {
     $(id).addEventListener("input", () => moveTimes(id));
     $(id).addEventListener("change", () => userCmd(moveTimes(id), "Saved on the unit."));
