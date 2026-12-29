@@ -295,6 +295,7 @@ export function decodeSleep(p) {
     noteWhy: text20(p, 35), held: text20(p, 55),
     pulses: u32(75), stuck: u16(79),
     fast: p.length < 86 ? null : !!(p[85] & 1), // null: firmware without settable times
+    withPhone: p.length >= 86 && !!(p[85] & 2),
   };
 }
 export function encodeSleep(r) {
@@ -313,7 +314,7 @@ export function encodeSleep(r) {
   v.setUint32(75, r.pulses || 0, true);
   v.setUint16(79, r.stuck || 0, true);
   v.setUint32(81, r.sleepMs, true);
-  p[85] = r.fast ? 1 : 0;
+  p[85] = (r.fast ? 1 : 0) | (r.withPhone ? 2 : 0);
   return p;
 }
 // MSG_POWER_USE and MSG_POWER_TREND (USB only, Echo Bridge, `mon power on`): a

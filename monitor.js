@@ -900,7 +900,7 @@ async function clearLog() {
 }
 
 // Settings tab (Sam, 2026-12-20): values the user picks, saved on the unit
-// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180").
+// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180 phoneawake=off").
 const USER_RE = /^\s*USER (.*)$|unknown command/;
 // Quiet and sleep times, seconds (Sam, 2026-12-27: a logarithmic scale). Each
 // slider steps through round times that grow by about the same factor. The unit
@@ -944,6 +944,8 @@ function showUser(line) {
   if (kv.cavedb) $("s-cv-db").value = Math.round(parseFloat(kv.cavedb)), showCave();
   $("s-sb").hidden = !kv.sleep; // older firmware: fixed at 15 s and 30 s
   if (kv.sleep) showTimes(+kv.quiet, +kv.sleep);
+  $("s-ph").hidden = !kv.phoneawake; // older firmware: a cell phone always keeps it awake
+  $("s-ph-on").checked = kv.phoneawake === "on";
   $("s-form").hidden = false;
 }
 async function userCmd(cmd, note) {
@@ -995,6 +997,7 @@ export function initMonitor(hooks) {
   $("s-st-on").addEventListener("change", (e) => userCmd(`sidetone ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-st-db").addEventListener("input", (e) => ($("s-st-dbv").textContent = `${e.target.value} dB`));
   $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
+  $("s-ph-on").addEventListener("change", (e) => userCmd(`phoneawake ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-cv-db").addEventListener("input", showCave);
   $("s-cv-db").addEventListener("change", (e) => userCmd(`cavedb ${e.target.value}`, "Saved on the unit."));
   for (const id of ["s-quiet", "s-sleep"]) {

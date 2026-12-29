@@ -79,7 +79,7 @@ const USE = [
 const HOLD = [
   ["On USB power", "onBattery", ["onUsb"], () => (power?.sleepOnUsb ? "Allowed to sleep on USB, for this test." : rep.now.onUsb ? "It only sleeps on battery." : "")],
   ["Standby switched off", "standbyOn", ["standbyOff"]],
-  ["Cell phone plugged in", "phoneIn", ["phoneIn"]],
+  ["Cell phone plugged in", "phoneIn", ["phoneIn"], () => (rep.withPhone ? "Allowed to sleep with one: Settings tab." : "")],
   ["Someone talks, or a call", "talking, call", ["talking", "call"]],
   ["Ringing, in or out", "ringAlert, ringingOut, ringingIn, ringSending", ["ringAlert", "ringingOut", "ringingIn", "ringSending"]],
   ["Voice prompt", "promptWaiting, promptPlaying", ["promptWaiting", "promptPlaying"], () => (rep.now.promptWaiting && !rep.now.promptPlaying ? "Waiting for its turn." : "")],
