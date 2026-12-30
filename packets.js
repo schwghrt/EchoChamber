@@ -678,5 +678,7 @@ export function decodeLoop(p) {
   r.dataBand = levelDb();
   // Quiet mode's buffer (src/audio/quiet_buffer.h). null = firmware without it.
   r.buffer = o + 2 <= p.length ? { late: [null, "cave", "radio"][u8()] ?? null, ms: u8() * 10 } : null;
+  // How late the radio is heard, so its gate opens in time. null = firmware without it.
+  r.radioEarly = o + 1 <= p.length ? u8() : null;
   return r;
 }

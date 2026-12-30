@@ -81,6 +81,15 @@ const bufferBox = (id) => (r) => {
   return { s: "Live", look: "", fill: 0, n: "Empty: the sound goes straight through. It fills when the unit goes quiet." };
 };
 const BUFFER = (col, id) => [col, "Buffer", "In quiet mode this keeps the last quarter second, so nothing is lost when a sound wakes the unit.", bufferBox(id)];
+// The radio's own short buffer, always running while awake (RadioEarly in
+// src/audio/radio_gate.h). The unit's setting, so the bar is its share of the longest.
+const EARLY_MAX = 200;
+const gateBuffer = (r) => {
+  const ms = r.radioEarly;
+  if (ms == null) return { s: "Not in it yet", look: "off", n: "This unit's firmware has no gate buffer yet." };
+  if (!ms) return { s: "Off", look: "off", n: "Set to 0, so the gate can cut the start of the first word." };
+  return { rests: true, s: `${ms} ms late`, look: "on", fill: ms / EARLY_MAX, n: `Always holding the last ${ms} ms. The gate listens ahead of it, so it's open before the word gets there.` };
+};
 const talkDoor = (r, open, other) => ({
   s: open ? (r.seen.ptt ? "PTT pressed" : "Hands-free") : "Shut", look: open ? "on" : "", door: open, shut: !open,
   n: open ? (r.seen.ptt ? "PTT is pressed, so this mic is open." : "Open for the cell call without pressing PTT.") : other ? other : "Press PTT to open it.",
@@ -178,12 +187,13 @@ const INPUTS = [
   { id: "radio", name: "Radio", who: "The radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioRaw, state: (r) => (r.seen.radioKeyed ? "Keyed" : ""), stages: [
     [0, "Bass cut", "Takes hum out of the radio's sound.", (r) => ({ ...bassCut("radiobass", r.now.radioBassCut), out: r.level.radioCut ?? QUIET }), "radiohp"],
     BUFFER(1, "radio"),
-    [2, "Gate", "Keeps the radio's hiss out. It opens when someone talks on the radio.", (r) => {
+    [2, "Gate buffer", "Holds the radio's sound back a little, so the gate has opened before the first syllable gets to it. Not the quiet mode buffer: this one always runs while the unit is awake.", gateBuffer],
+    [3, "Gate", "Keeps the radio's hiss out. It opens when someone talks on the radio.", (r) => {
       if (r.seen.radioReceiving) return { s: "Open", look: "on", door: true, n: "Someone is talking on the radio." };
       if (r.seen.radioTones) return { s: "Tones only", look: "warn", door: true, n: "We're sending on the radio. What it says meanwhile goes to the speaker and headset only." };
       return { s: "Shut", look: "", door: false, shut: true, out: QUIET, n: r.seen.radioKeyed ? "We're sending on the radio, so it can't receive." : `Opens above ${lvl(r.level.radioThreshold)}. The radio is at ${lvl(r.level.radioCut)}.` };
     }],
-    [3, "Leveller", "Brings every radio to the same loudness.", (r, l) => {
+    [4, "Leveller", "Brings every radio to the same loudness.", (r, l) => {
       const o = leveller(r.now.levellersOn, r.seen.radioTones && !r.seen.radioReceiving ? r.gain.keyedLevel : r.gain.radioLevel, r.seen.radioReceiving || r.seen.radioTones);
       return { ...o, out: l <= -90 ? QUIET : r.level.radioMix ?? QUIET };
     }, "alc"],
@@ -561,8 +571,9 @@ const TUNES = {
   "in-cave-4": [["cavegate.over", "Opens at", 3, 30, 1, "dB over the hiss", "Higher keeps more hiss out, but cuts quiet callers."], ["cavegate.duck", "Our echo down by", 0, 40, 1, "dB", "How far it turns the line down while it hears only our own echo."]],
   "in-headset-2": levellerTunes("headset"),
   "in-mics-3": [...levellerTunes("mics"), ["mics.press", "Hold after PTT", 0, 1000, 10, "ms", "Keeps the gain still this long after you press PTT, so the button's thump doesn't turn it down."], ["mics.release", "Undo at PTT release", 0, 500, 10, "ms", "When you let go of PTT, the gain goes back to what it was this long before, so the button's pop doesn't count."]],
-  "in-radio-2": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."], ["radiogate.early", "Opens early by", 0, 200, 10, "ms", "The radio is heard this much late, so the gate is open before the first syllable. 0 is no delay."]],
-  "in-radio-3": levellerTunes("radioin"),
+  "in-radio-2": [["radiogate.early", "Holds back", 0, 200, 10, "ms", "Longer saves more of a soft first syllable, but you hear the radio that much later. 0 is no delay."]],
+  "in-radio-3": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."]],
+  "in-radio-4": levellerTunes("radioin"),
   "out-cave-0": levellerTunes("cave", -9, -24),
   "out-cave-2": [limit("cave", "Over −6 the echo on the line comes back distorted, and the echo cancel can't remove that.")],
   "out-headset-2": [limit("headset")],
