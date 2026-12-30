@@ -27,7 +27,7 @@ const size = (v) => `${Math.abs(v).toFixed(0)} dB`;
 const lvl = (v) => (v == null || v <= -90 ? "silent" : `${v < -0.5 ? "−" : ""}${Math.abs(v).toFixed(0)} dBFS`);
 
 // ---------------------------------------------------------------- the boxes
-// f(r, level in) -> { s: state (about 13 letters fit), look, gain: dB for the bar,
+// f(r, level in, talk: some sound came in during the last second) -> { s: state (about 13 letters fit), look, gain: dB for the bar,
 // door / band / beam: what is drawn instead of it, shut: nothing gets past,
 // out: level behind it (as it came in if left out), n: the words under the drawing }
 // rests: always in the path, so it lights up only while sound goes through it
@@ -35,10 +35,13 @@ const lvl = (v) => (v == null || v <= -90 ? "silent" : `${v < -0.5 ? "−" : ""}
 // Looks as on the Audio tab: on = doing its job, warn = held back or turned
 // down, bad = a fault, off = switched off, "" = ready but idle.
 
-function leveller(on, gain, sounds, why) {
+// The mics' levellers are lit as long as their mic is open (Sam, 2026-12-29: "Just have
+// it turn on when ptt is pressed").
+const MIC_SHUT = "The mic is closed, so it holds this setting.";
+function leveller(on, gain, sounds, why, idle = "Nobody is talking, so it holds this setting.") {
   if (!on || gain == null) return { s: "Off", look: "off", n: "Switched off: the sound goes on as it is." };
   const s = gain > 0.5 ? `Boost ${db(gain)}` : gain < -0.5 ? `Down ${size(gain)}` : "As it is";
-  return { s, look: why ? "warn" : sounds ? "on" : "", gain, n: why || (sounds ? (gain > 0.5 ? "Making it louder." : gain < -0.5 ? "Making it quieter." : "Already the right level.") : "Nobody is talking, so it holds this setting.") };
+  return { s, look: why ? "warn" : sounds ? "on" : "", gain, n: why || (sounds ? (gain > 0.5 ? "Making it louder." : gain < -0.5 ? "Making it quieter." : "Already the right level.") : idle) };
 }
 const levelled = (o, level) => ({ ...o, out: level + (o.gain ?? 0) });
 function limiter(hit, gain, ceiling) {
@@ -136,7 +139,7 @@ const INPUTS = [
   { id: "headset", name: "Headset mic", who: "You (headset mic)", there: (r) => r.now.headsetIn, level: (r) => r.level.headsetRaw, state: () => "", stages: [
     [0, "Talk", "The mic only goes on while you press Talk, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.headsetMicOpen)],
     [2, "Echo cancel", "The mic hears the earpiece. This takes that out again.", (r) => ({ ...canceller(r, "headset", r.seen.headsetMicOpen, "the earpiece"), out: r.level.headsetClean ?? QUIET }), "haec"],
-    [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.headsetMicLevel, r.seen.headsetMicOpen && l > CARRIES), l), "alc"],
+    [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.headsetMicLevel, r.seen.headsetMicOpen, "", MIC_SHUT), l), "alc"],
     [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, r.now.headsetIn && r.now.micOpen, r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? r.level.micMix : QUIET }), "howl"],
   ] },
   { id: "mics", name: "Built-in mics", who: "You (built-in mics)", there: (r) => !r.now.headsetIn, away: "Headset instead", level: (r) => Math.max(r.level.micA ?? QUIET, r.level.micB ?? QUIET), state: () => "", pair: [
@@ -152,7 +155,7 @@ const INPUTS = [
       return { s: a ? `${Math.abs(a)}° ${a > 0 ? "left" : "right"}` : "Ahead", look: "on", beam: a, out: r.level.beam ?? l, n: `${r.seen.beamSteering ? "Following the talker" : "Fixed"}, pointing ${a ? `${Math.abs(a)}° to the ${a > 0 ? "left, toward mic B" : "right, toward mic A"}` : "straight ahead"}.` };
     }, "beam"],
     [2, "Echo cancel", "The mics hear the speaker. This takes that out again.", (r) => ({ ...canceller(r, "speaker", r.seen.builtInOpen, "the speaker"), out: r.level.builtInClean ?? QUIET }), "saec"],
-    [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.builtInLevel, r.seen.builtInOpen && l > CARRIES), l), "alc"],
+    [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.builtInLevel, r.seen.builtInOpen, "", MIC_SHUT), l), "alc"],
     [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, !r.now.headsetIn && r.now.micOpen, !r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? QUIET : r.level.micMix }), "howl"],
   ] },
   { id: "radio", name: "Radio", who: "The radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioRaw, state: (r) => (r.seen.radioKeyed ? "Keyed" : ""), stages: [
@@ -174,7 +177,7 @@ const INPUTS = [
 ];
 const OUTPUTS = [
   { id: "cave", name: "Cave line", to: "cave line", there: () => true, level: (r) => r.level.caveOut, state: (r) => (r.seen.ringOut ? "Ringing out" : r.seen.dataOut ? "Sending data" : ""), stages: [
-    [1, "Leveller", "Brings what we send to the loudness the line needs.", (r, l) => levelled(leveller(r.now.caveSendLevel, r.gain.caveSendLevel, l > CARRIES), l), "cavetx"],
+    [1, "Leveller", "Brings what we send to the loudness the line needs.", (r, l, talk) => levelled(leveller(r.now.caveSendLevel, r.gain.caveSendLevel, talk), l), "cavetx"],
     [2, "Voice filter", "Keeps only the part of the sound a phone line carries.", voiceBand("caveband"), "band"],
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => ({ ...limiter(r.seen.limitCave, r.gain.limitCave, "the limit"), out: r.level.caveOut ?? QUIET })],
   ] },
@@ -198,7 +201,7 @@ const OUTPUTS = [
   ] },
   { id: "radio", name: "Radio", to: "radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioOut, state: (r) => (r.now.radioBreak ? "Resting" : r.seen.radioKeyed ? "Keyed" : ""), stages: [
     [0, "Send gate", "Opens when there's something to send, and keys the radio.", (r) => ({ s: r.now.radioBreak ? "Resting" : r.seen.radioSending ? "Open" : "Shut", look: r.now.radioBreak ? "bad" : r.seen.radioSending ? "on" : "", door: r.seen.radioSending, shut: !r.seen.radioSending, out: r.seen.radioSending ? r.level.radioSum ?? QUIET : QUIET, n: r.now.radioBreak ? "It sent for 60 s, so it rests for 5 s." : r.seen.radioSending ? "There's something to send." : r.seen.radioReceiving ? "Someone is talking on the radio, so we wait." : "Nothing to send." })],
-    [1, "Leveller", "Brings what we send to the loudness the radio needs.", (r, l) => levelled(leveller(r.now.radioSendLevel, r.gain.radioSendLevel, l > CARRIES), l), "radiotx"],
+    [1, "Leveller", "Brings what we send to the loudness the radio needs.", (r, l, talk) => levelled(leveller(r.now.radioSendLevel, r.gain.radioSendLevel, talk), l), "radiotx"],
     [2, "Voice filter", "Keeps only the part of the sound a radio carries.", voiceBand("radioband"), "band"],
     [3, "Limiter", "Catches peaks, so nothing goes out distorted.", (r) => limiter(r.seen.limitRadio, r.gain.limitRadio, "the limit")],
     [4, "Wait 0.5 s", "Holds the sound back for half a second, so the radio is on the air before the first word.", (r) => ({ s: r.seen.radioKeyed ? "Radio keyed" : "Not keyed", look: r.seen.radioKeyed ? "on" : "", open: r.seen.radioKeyed, shut: !r.seen.radioKeyed, out: r.level.radioOut ?? QUIET, n: r.seen.radioKeyed ? (r.seen.radioSending ? "The radio is keyed." : "Still sending the last half second.") : "The radio isn't keyed." })],
@@ -333,6 +336,13 @@ function eased(key, v) {
   shown.set(key, now < -100 ? QUIET : now);
   return shown.get(key);
 }
+// The gaps between words are under CARRIES, so the send levellers' light blinked
+// (Sam, 2026-12-29). It stays on for a second after a sound.
+const heardAt = new Map();
+function talking(key, level) {
+  if (level > CARRIES) heardAt.set(key, Date.now());
+  return Date.now() - (heardAt.get(key) ?? 0) < 1000;
+}
 function drawWire(id, open, level) {
   const el = nodes.get("fw-" + id);
   const v = open ? eased(id, level) : (shown.set(id, QUIET), QUIET), live = open && v > CARRIES;
@@ -387,7 +397,7 @@ function drawLane(side, lane, r, start, waiting) {
   set(nodes.get(`fl-${side}-${lane.id}`), "class", `flane${there ? "" : " away"}`);
   drawWire(`${side}-${lane.id}-0`, open, level);
   lane.stages.forEach(([, , , f], k) => {
-    const d = waiting ? { s: "Waiting", look: "", n: waiting } : f(r, level ?? QUIET);
+    const d = waiting ? { s: "Waiting", look: "", n: waiting } : f(r, level ?? QUIET, talking(`${side}-${lane.id}-${k}`, level));
     if (d.rests && d.look === "on" && !(shown.get(`${side}-${lane.id}-${k}`) > CARRIES)) d.look = "";
     if (d.shut || waiting) open = false;
     if (d.open) open = there;
@@ -528,7 +538,7 @@ const TUNES = {
   "in-cave-2": levellerTunes("cavein"),
   "in-cave-3": [["cavegate.over", "Opens at", 3, 30, 1, "dB over the hiss", "Higher keeps more hiss out, but cuts quiet callers."], ["cavegate.duck", "Our echo down by", 0, 40, 1, "dB", "How far it turns the line down while it hears only our own echo."]],
   "in-headset-2": levellerTunes("headset"),
-  "in-mics-3": levellerTunes("mics"),
+  "in-mics-3": [...levellerTunes("mics"), ["mics.press", "Hold after PTT", 0, 1000, 10, "ms", "Keeps the gain still this long after you press PTT, so the button's thump doesn't turn it down."], ["mics.release", "Undo at PTT release", 0, 500, 10, "ms", "When you let go of PTT, the gain goes back to what it was this long before, so the button's pop doesn't count."]],
   "in-radio-1": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."]],
   "in-radio-2": levellerTunes("radioin"),
   "out-cave-0": levellerTunes("cave", -9, -24),
