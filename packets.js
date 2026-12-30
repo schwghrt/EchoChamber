@@ -630,6 +630,8 @@ export const LOOP_PARTS = [
   "peaks", "resampleIn", "dataIn", "ready", "squeal", "beam", "lineCanceller", "headsetCanceller", "speakerAndWait",
   "mixSetup", "mixLoop", "outputs", "resampleOut",
 ];
+// The fixed gains, on the Audio paths tab.
+const LOOP_FIXED = ["headsetMic", "builtInMics", "speaker", "prompts", "radioSend", "phoneToCave", "toPhone"];
 const LOOP_COUNTS = [
   "readErrors", "rxRestarts", "clockRebuilds", "garbage", "overLimit", "core0Late", "radioTimeouts", "sidetoneSqueals",
   "lineRestores", "headsetRestores", "speakerRestarts", "beamSwitches", "dataFrames", "dataBad",
@@ -681,5 +683,9 @@ export function decodeLoop(p) {
   r.buffer = o + 2 <= p.length ? { late: [null, "cave", "radio"][u8()] ?? null, ms: u8() * 10 } : null;
   // How late the radio is heard, so its gate opens in time. null = firmware without it.
   r.radioEarly = o + 1 <= p.length ? u8() : null;
+  // null = firmware that doesn't report them.
+  r.fixed = o + 1 <= p.length ? list(LOOP_FIXED, gainDb) : null;
+  // How far the squeal watch has the sidetone down, dB. Infinity = off until the headset is plugged in again.
+  r.sidetoneCut = o + 1 <= p.length ? ((b) => (b === 255 ? Infinity : b))(u8()) : null;
   return r;
 }
