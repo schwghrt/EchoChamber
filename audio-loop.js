@@ -72,10 +72,6 @@ const STEPS = [
       m: [["Loudest", r.level.activity, r.level.activityThreshold]],
     })],
     ["Noises to ignore", "noteActivity", (r) => ({ chips: [["Our line check", r.seen.lineCheck], ["Another unit's noise", r.seen.neighbourNoise], ["Our own data", r.seen.dataOut]] })],
-    ["Same room?", "room_guard", (r) => ({
-      s: r.now.roomSame ? warn("Yes: the caller is near us") : r.seen.roomListening ? on("Comparing") : idle("Not listening"),
-      n: list(`Score ${r.room.score.toFixed(1)}, needs ${r.room.need.toFixed(1)}`, r.room.leadMs && `their voice leads by ${r.room.leadMs} ms`, r.now.roomShift && "pitch shifted on the speaker"),
-    })],
     ["Ring", "sounds::ring", (r) => ({ s: r.seen.ringOut ? on("Ringing out") : r.seen.ringIn ? on("Ringing in") : idle("No"), n: r.seen.ringOut || r.seen.ringIn ? "The ring replaces everything, so steps 3 to 5 don't run." : "" })],
   ] },
   { id: "ready", name: "Get ready", says: "Reads the phone, opens the right mic.", parts: ["ready"], partsNote: "with step 2", rows: [
@@ -120,8 +116,8 @@ const STEPS = [
     })],
     ["Voice prompt", "prompt_player", (r) => ({ s: r.seen.promptLocal ? on("Playing here only") : r.seen.prompt ? on("Playing everywhere") : idle("None"), m: r.seen.prompt ? [["Prompt", r.level.promptMix]] : null })],
     ["Squeal suppressors", "howl.block", (r) => ({
-      s: !r.now.howlOn ? off() : r.now.caveNotch || r.now.micNotch ? warn("Cutting a squeal") : r.now.radioRoom ? warn("Radio in the room") : idle("No squeal"),
-      n: list(r.now.caveNotch && `cave line at ${r.notchHz.cave} Hz`, r.now.micNotch && `microphone at ${r.notchHz.mic} Hz`, r.now.radioRoom && (r.gain.radioRoomDuck <= -0.5 ? `our own sound back from the radio: microphone turned down ${db(-r.gain.radioRoomDuck).replace("+", "")}` : "our own sound comes back from the radio")),
+      s: !r.now.howlOn ? off() : r.now.caveNotch || r.now.micNotch ? warn("Cutting a squeal") : idle("No squeal"),
+      n: list(r.now.caveNotch && `cave line at ${r.notchHz.cave} Hz`, r.now.micNotch && `microphone at ${r.notchHz.mic} Hz`),
     })],
     ["To the cave line", "caveTx.run", (r) => ({
       s: !r.now.caveSendLevel ? off("Leveller off") : r.seen.limitCave ? warn("Limiting") : r.level.caveSum > -120 ? on("Sending") : idle("Nothing to send"),
@@ -137,7 +133,7 @@ const STEPS = [
     })],
     ["To the speaker", "mixSamples", (r) => ({
       s: r.gain.speaker <= -63 ? off("Volume at 0") : r.now.speakerMuted ? warn("Muted while we talk") : r.seen.limitSpeaker ? warn("Limiting") : on("On"),
-      n: list(`Volume and boost ${db(r.gain.speaker)}`, r.gain.roomDuck <= -0.5 && `cave line turned down ${db(-r.gain.roomDuck).replace("+", "")}: same room`, limiter(r, "limitSpeaker"), r.now.speakerBassCut && "bass cut on"),
+      n: list(`Volume and boost ${db(r.gain.speaker)}`, limiter(r, "limitSpeaker"), r.now.speakerBassCut && "bass cut on"),
     })],
     ["To the phone", "mixSamples", (r) => ({ s: !r.now.call ? idle("No call") : r.seen.limitPhone ? warn("Limiting") : on("On"), n: limiter(r, "limitPhone") })],
     ["Tests and taps", "pickSources", (r) => ({ chips: [["Self-test sound", r.now.selfTest], ["Transcript", r.now.voiceTap]] })],
@@ -208,12 +204,12 @@ function drawBudget(r) {
 // limiting, "sound over the threshold") are only in the saved file.
 const CHANGE_NAMES = {
   readFailed: "Block missed", garbage: "Garbage from the codecs", dataOut: "Sending data", settling: "Settling after a wake", lineCheck: "Line check",
-  neighbourNoise: "Another unit's noise", caveVoice: "Voice on the cave line", roomSame: "Same room", ringOut: "Ringing out", ringIn: "Ringing in",
+  neighbourNoise: "Another unit's noise", caveVoice: "Voice on the cave line", ringOut: "Ringing out", ringIn: "Ringing in",
   headsetIn: "Headset plugged in", radioIn: "Radio plugged in", ptt: "Talk pressed", call: "Cell call", headsetMicOpen: "Headset mic open", builtInOpen: "Built-in mics open",
   testTone: "Test tone", loopback: "Phone loopback", lineProbing: "Measuring the cave line delay", headsetProbing: "Measuring the headset delay", core0Late: "Core 0 late",
   caveMuted: "Cave line muted", selfTest: "Self-test sound", caveHold: "Cave leveller held", caveGateOpen: "Cave gate open", noPhones: "No phones on the line",
   speakerMuted: "Speaker muted", prompt: "Voice prompt", radioReceiving: "Radio receiving", radioSending: "Sending to the radio", radioKeyed: "Radio keyed", radioBreak: "Radio resting after 60 s",
-  radioTones: "Radio heard while keyed", caveNotch: "Squeal cut on the cave line", micNotch: "Squeal cut on the mic", radioRoom: "Radio in the room", sidetone: "Sidetone", testNoise: "Test noise", phoneTone: "Tone to the phone", overLimit: "Block over 7 ms",
+  radioTones: "Radio heard while keyed", caveNotch: "Squeal cut on the cave line", micNotch: "Squeal cut on the mic", sidetone: "Sidetone", testNoise: "Test noise", phoneTone: "Tone to the phone", overLimit: "Block over 7 ms",
 };
 const KEEP = 600, KEEP_CHANGES = 300; // reports: one minute
 let history = [], changes = [], held = false, last = null, lost = 0, lastAt = 0, demo = null, fromDemo = false, live = false;

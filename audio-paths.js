@@ -60,9 +60,6 @@ function canceller(r, k, open, whose) {
   };
 }
 const squeal = (r, notch, hz) => (!r.now.howlOn ? { s: "Off", look: "off", n: "Switched off." } : notch ? { s: `Cut ${hz} Hz`, look: "warn", n: `Cutting a squeal at ${hz} Hz.` } : { s: "No squeal", look: "", n: "Listening for a squeal." });
-const micSqueal = (r, open, notch, hz) => (!open || !r.now.radioRoom || notch ? squeal(r, notch, hz)
-  : r.gain.radioRoomDuck <= -0.5 ? { s: `Radio −${size(r.gain.radioRoomDuck)}`, look: "warn", gain: r.gain.radioRoomDuck, n: "The mic only hears our own sound from a radio in the room, so it's turned down." }
-  : { s: "Radio nearby", look: "warn", n: "A radio in the room plays our own sound back into the mic. You're louder, so you get through." });
 // As last told by the unit (TUNES); before that, the normal one.
 const cutoff = (name, normal) => tuned?.[name]?.now ?? normal;
 const bassCut = (id, on, n = "Switched off, as normal.") => ({ rests: true, s: on ? "On" : "Off", look: on ? "on" : "off", band: [on, false], n: on ? `Taking out everything below ${cutoff(`${id}.from`, 300)} Hz.` : n });
@@ -117,7 +114,6 @@ const SWITCHES = {
   band: { tune: "band.on", off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio" },
   hshp: { tune: "hsbass.on", off: "hshp off", back: () => `hshp ${cutoff("hsbass.from", 300)}`, on: (r) => r.now.headsetBassCut, normal: false },
   spkhp: { tune: "spkbass.on", off: "spkhp off", back: () => `spkhp ${cutoff("spkbass.from", 300)}`, on: (r) => r.now.speakerBassCut, normal: false },
-  room: { off: "room off", back: "room auto", on: (r) => (r.now.roomSame || r.seen.roomListening ? true : null), normal: false },
   // Back to the level on the Settings tab, not one of our own.
   sidetone: { off: "sidetone off", on: (r) => (r.now.headsetIn && r.seen.headsetMicOpen ? r.seen.sidetone : null), back: async (link) => {
     await link.send("user\r");
@@ -169,7 +165,7 @@ const INPUTS = [
     [0, "PTT", "The mic only goes on while you press PTT, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.headsetMicOpen)],
     [2, "Echo cancel", "The mic hears the earpiece. This takes that out again.", (r) => ({ ...canceller(r, "headset", r.seen.headsetMicOpen, "the earpiece"), out: r.level.headsetClean ?? QUIET }), "haec"],
     [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.headsetMicLevel, r.seen.headsetMicOpen, "", MIC_SHUT), l), "alc"],
-    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, r.now.headsetIn && r.now.micOpen, r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? r.level.micMix : QUIET }), "howl"],
+    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out.", (r) => ({ ...squeal(r, r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? r.level.micMix : QUIET }), "howl"],
   ] },
   { id: "mics", name: "Built-in mics", who: "You (built-in mics)", there: () => true, level: (r) => Math.max(r.level.micA ?? QUIET, r.level.micB ?? QUIET), state: () => "", pair: [
     // Two mics (Sam, 2026-12-28): each has its own port and wire up to where the beam adds them.
@@ -185,7 +181,7 @@ const INPUTS = [
     }, "beam"],
     [2, "Echo cancel", "The mics hear the speaker. This takes that out again.", (r) => ({ ...canceller(r, "speaker", r.seen.builtInOpen, "the speaker"), out: r.level.builtInClean ?? QUIET }), "saec"],
     [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.builtInLevel, r.seen.builtInOpen, "", MIC_SHUT), l), "alc"],
-    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, !r.now.headsetIn && r.now.micOpen, !r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? QUIET : r.level.micMix }), "howl"],
+    [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out.", (r) => ({ ...squeal(r, !r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? QUIET : r.level.micMix }), "howl"],
   ] },
   { id: "radio", name: "Radio", who: "The radio", there: (r) => r.now.radioIn, level: (r) => r.level.radioRaw, state: (r) => (r.seen.radioKeyed ? "Keyed" : ""), stages: [
     [0, "Bass cut", "Takes hum out of the radio's sound.", (r) => ({ ...bassCut("radiobass", r.now.radioBassCut), out: r.level.radioCut ?? QUIET }), "radiohp"],
@@ -219,7 +215,6 @@ const OUTPUTS = [
     [4, "Sidetone", "Adds your own voice to the earpiece, so you hear yourself talk.", (r) => ({ s: r.seen.sidetone ? `You ${db(r.gain.sidetone ?? 0)}` : "Waiting", look: r.seen.sidetone ? "on" : "", gain: r.seen.sidetone ? r.gain.sidetone : null, out: r.level.headsetOut ?? QUIET, n: r.seen.sidetone ? "Your own voice is in the earpiece." : "Comes on while the headset mic is open." }), "sidetone"],
   ] },
   { id: "speaker", name: "Speaker", to: "speaker", there: () => true, level: (r) => r.level.speakerOut, state: () => "", stages: [
-    [0, "Same room", "If the caller stands near us, the two units would squeal. This turns only the cave line down and shifts its pitch a little.", (r) => ({ s: r.now.roomSame ? `Cave −${size(r.gain.roomDuck ?? 0)}` : r.seen.roomListening ? "Comparing" : "Not needed", look: r.now.roomSame ? "warn" : "", gain: r.now.roomSame ? r.gain.roomDuck : null, n: r.now.roomSame ? "The caller is near us, so the cave line is turned down here." : r.seen.roomListening ? "Comparing the caller's voice with what our mic hears." : "The caller isn't near us." }), "room"],
     [1, "Volume", "The speaker volume from the buttons, plus a fixed boost. It mutes while you talk on the built-in mics, so it can't squeal.", (r, l) => {
       const special = r.seen.prompt ? "Prompt only" : r.seen.radioTones ? "Tones only" : "";
       const zero = r.gain.speaker <= -63;
@@ -568,7 +563,7 @@ const TUNES = {
   "in-radio-0": bass("radiobass"),
   "out-cave-1": band("caveband"),
   "out-headset-1": bass("hsbass"),
-  "out-speaker-2": bass("spkbass"),
+  "out-speaker-1": bass("spkbass"),
   "out-radio-2": band("radioband"),
   "in-cave-3": levellerTunes("cavein"),
   "in-cave-4": [["cavegate.over", "Opens at", 3, 30, 1, "dB over the hiss", "Higher keeps more hiss out, but cuts quiet callers."], ["cavegate.duck", "Our echo down by", 0, 40, 1, "dB", "How far it turns the line down while it hears only our own echo."]],
@@ -580,8 +575,7 @@ const TUNES = {
   "out-cave-0": levellerTunes("cave", -9, -24),
   "out-cave-2": [limit("cave", "Over −6 the echo on the line comes back distorted, and the echo cancel can't remove that.")],
   "out-headset-2": [limit("headset")],
-  "out-speaker-0": [["room.duck", "Cave line down by", 0, 40, 1, "dB", "While the caller stands near us."], ["room.shift", "Pitch shift", 0.5, 20, 0.5, "Hz", "Moves the caller's pitch, so a squeal can't build up."]],
-  "out-speaker-3": [limit("speaker")],
+  "out-speaker-2": [limit("speaker")],
   "out-radio-1": levellerTunes("radio", -6),
   "out-radio-3": [limit("radio")],
   "out-phone-0": [limit("phone")],

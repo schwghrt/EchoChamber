@@ -593,9 +593,10 @@ export function fromBase64(b) {
 // MSG_LOOP: what every step of the audio loop is doing (Audio tab, USB only).
 // Same lists, same order as src/audio/loop_report.h; written by
 // loopReportPayload(). A newer unit may send more at the end of each list.
+// null = its step is gone; the place stays, for older units.
 const LOOP_FLAGS = [
   "readFailed", "dataOut", "garbage", "micARead", "micBRead", "tapRead", "radioBassCut",
-  "inUse", "settling", "lineCheck", "neighbourNoise", "caveVoice", "roomListening", "roomSame", "roomShift", "ringOut", "ringIn",
+  "inUse", "settling", "lineCheck", "neighbourNoise", "caveVoice", null, null, null, "ringOut", "ringIn",
   "headsetIn", "radioIn", "ptt", "call", "headsetMicOpen", "builtInOpen", "testTone", "lineOnCore0", "loopback",
   "squealWatch", "beamOn", "beamSteering",
   "lineOn", "lineEcho", "lineLearning", "lineTalker", "lineProbing",
@@ -610,7 +611,7 @@ const LOOP_FLAGS = [
   "voiceTap",
   "sidetone", "phoneTone", "testNoise", "overLimit", "cancellersHold",
   "headsetRead", "radioRead",
-  "radioRoom",
+  null,
   "quietListen",
 ];
 const LOOP_LEVELS = [
@@ -621,9 +622,9 @@ const LOOP_LEVELS = [
 ];
 const LOOP_GAINS = [
   "caveGate", "keyedLevel", "speaker", "speakerMute", "headset", "sidetone",
-  "limitCave", "limitRadio", "limitHeadset", "limitSpeaker", "limitPhone", "roomDuck",
+  "limitCave", "limitRadio", "limitHeadset", "limitSpeaker", "limitPhone", null,
   "caveLevel", "headsetMicLevel", "builtInLevel", "radioLevel", "caveSendLevel", "radioSendLevel",
-  "radioRoomDuck",
+  null,
 ];
 export const LOOP_PARTS = [
   "peaks", "resampleIn", "dataIn", "ready", "squeal", "beam", "lineCanceller", "headsetCanceller", "speakerAndWait",
@@ -646,7 +647,7 @@ export function decodeLoop(p) {
   const gainDb = () => ((b) => (b === -128 ? null : b / 2))(i8());
   const bits = (at) => {
     const r = {};
-    LOOP_FLAGS.forEach((k, i) => (r[k] = !!((p[at + (i >> 3)] >> (i & 7)) & 1)));
+    LOOP_FLAGS.forEach((k, i) => k && (r[k] = !!((p[at + (i >> 3)] >> (i & 7)) & 1)));
     return r;
   };
   const list = (names, read) => {
@@ -667,7 +668,7 @@ export function decodeLoop(p) {
   r.speaker = canceller();
   r.echoLeft = gainDb();
   r.beam = { angle: i8(), spread: u8() / 10, match: gainDb() };
-  r.room = { score: u8() / 10, need: u8() / 10, leadMs: i8() };
+  o += 3; // free
   r.notchHz = { cave: u16(), mic: u16() };
   r.toneShare = gainDb();
   r.time = { longest: u16(), mhz: u16(), avg: u8() / 2, worst: u8() };

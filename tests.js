@@ -66,7 +66,6 @@ const GROUPS = {
   "cave gate": ["Cave line gate", "Keeps an idle line's hiss off the speaker and headset; opens on speech, even quiet speech."],
   "echo floor": ["Cave line echo floor", "Our own echo from the cave line can't turn the cave leveller up; a talker over it still does."],
   "voice band filter": ["Voice band filter", "The 300–3400 Hz send filter on the cave line and radio."],
-  "same room": ["Same room (squeal guard)", "The PA trick's shift moves voice up cleanly; the detector finds a made-up talker near us under our own loud speaker, and isn't fooled by the speaker alone."],
   modem: ["Line modem", "A data frame through 30 dB of line loss and noise."],
   "audio task load": ["Live load", "The real audio task, right now, whatever the unit is doing."],
   chips: ["Chips on I2C", "Each chip answers at its address."],
@@ -997,11 +996,6 @@ ST|dsp|check|pass|-19.16||-15.00|dB|voice band filter: 100 Hz|-19.2 dB (want bel
 ST|dsp|check|pass|-0.05|-1.00|0.50|dB|voice band filter: 1000 Hz|-0.1 dB (want -1.0 to +0.5)
 ST|dsp|check|pass|-1.81|-4.00|0.50|dB|voice band filter: 3000 Hz|-1.8 dB (want -4.0 to +0.5)
 ST|dsp|check|pass|-19.49||-8.00|dB|voice band filter: 6000 Hz|-19.5 dB (want below -8)
-ST|dsp|check|pass|-83.00||-30.00|dB|same room: shift 1000 Hz up 100|level +0.0 dB, leftover 83 dB under it (want +-1, > 30)
-ST|dsp|check|pass|-33.24||-20.00|dB|same room: shift 300 Hz up 100|level -0.2 dB, leftover 33 dB under it (want +-1, > 20)
-ST|dsp|check|pass|0.00||1.00||same room: shift turns off clean|stopped 0.5 s after off, out = in to 0.00, biggest step 524 (tone's own 518)
-ST|dsp|check|pass|15.07|4.00|||same room: finds a talker near us|yes: score 15.1, our mic 30 ms ahead (want yes, ~30 ms); speaker 0.39 at 20 ms behind
-ST|dsp|check|pass|2.06||4.00||same room: not fooled by own speaker|no: score 2.1; speaker 0.27 at 20 ms behind (want no)
 ST|dsp|check|pass|1.00|1.00|1.00|frames|modem: frame through 30 dB loss|1 frame(s) decoded, bytes match, at -54.0 dBFS
 ST|dsp|check|pass|412.00||700.00|us|modem: receive time|412 us (budget 700)
 ST|dsp|check|pass|96.00||250.00|us|modem: send time|96 us (budget 250)
@@ -1026,5 +1020,5 @@ ST|dsp|prof|block|mix/rest|187
 ST|dsp|prof|block|resample out+modem tx|649
 ST|dsp|prof|mix|squeal suppressors|304
 ST|dsp|prof|mix|out filters+limiters|425
-ST|dsp|end|0|50
+ST|dsp|end|0|45
 `;
