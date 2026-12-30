@@ -68,8 +68,8 @@ const cutoff = (name, normal) => tuned?.[name]?.now ?? normal;
 const bassCut = (id, on, n = "Switched off, as normal.") => ({ rests: true, s: on ? "On" : "Off", look: on ? "on" : "off", band: [on, false], n: on ? `Taking out everything below ${cutoff(`${id}.from`, 300)} Hz.` : n });
 const voiceBand = (id) => (r) => ({ rests: true, s: r.now.voiceBand ? `${cutoff(`${id}.from`, 300)}–${cutoff(`${id}.to`, 3400)} Hz` : "Off", look: r.now.voiceBand ? "on" : "off", band: [r.now.voiceBand, r.now.voiceBand], n: r.now.voiceBand ? "Lets only the voice band through." : "Switched off." });
 const talkDoor = (r, open, other) => ({
-  s: open ? (r.seen.ptt ? "Talk pressed" : "Hands-free") : "Shut", look: open ? "on" : "", door: open, shut: !open,
-  n: open ? (r.seen.ptt ? "Talk is pressed, so this mic is open." : "Open for the cell call without pressing Talk.") : other ? other : "Press Talk to open it.",
+  s: open ? (r.seen.ptt ? "PTT pressed" : "Hands-free") : "Shut", look: open ? "on" : "", door: open, shut: !open,
+  n: open ? (r.seen.ptt ? "PTT is pressed, so this mic is open." : "Open for the cell call without pressing PTT.") : other ? other : "Press PTT to open it.",
 });
 
 // ---------------------------------------------------------------- on and off
@@ -120,6 +120,8 @@ const isChanged = (id) => isOn(id) !== normally(id) && (!SWITCHES[id].itself || 
 const changed = () => Object.keys(SWITCHES).filter(isChanged);
 
 // ---------------------------------------------------------------- the rows
+// The built-in mics are always there, headset or not, and light up with any sound; the
+// PTT box is what stops it (Sam, 2026-12-29).
 // Stages: [column 0..4, name, what it's for, f, its switch if it has one]. A voice keeps its color all
 // the way. echo: which output comes back into this input.
 const INPUTS = [
@@ -137,17 +139,17 @@ const INPUTS = [
     [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out.", (r) => squeal(r, r.now.caveNotch, r.notchHz.cave), "howl"],
   ] },
   { id: "headset", name: "Headset mic", who: "You (headset mic)", there: (r) => r.now.headsetIn, level: (r) => r.level.headsetRaw, state: () => "", stages: [
-    [0, "Talk", "The mic only goes on while you press Talk, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.headsetMicOpen)],
+    [0, "PTT", "The mic only goes on while you press PTT, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.headsetMicOpen)],
     [2, "Echo cancel", "The mic hears the earpiece. This takes that out again.", (r) => ({ ...canceller(r, "headset", r.seen.headsetMicOpen, "the earpiece"), out: r.level.headsetClean ?? QUIET }), "haec"],
     [3, "Leveller", "Brings your voice to the right loudness.", (r, l) => levelled(leveller(r.now.levellersOn, r.gain.headsetMicLevel, r.seen.headsetMicOpen, "", MIC_SHUT), l), "alc"],
     [4, "Squeal cut", "Finds a squeal (a single steady tone) and cuts it out. Also turns the mic down when it only hears our own sound from a radio in the room.", (r) => ({ ...micSqueal(r, r.now.headsetIn && r.now.micOpen, r.now.headsetIn && r.now.micNotch, r.notchHz.mic), out: r.now.headsetIn ? r.level.micMix : QUIET }), "howl"],
   ] },
-  { id: "mics", name: "Built-in mics", who: "You (built-in mics)", there: (r) => !r.now.headsetIn, away: "Headset instead", level: (r) => Math.max(r.level.micA ?? QUIET, r.level.micB ?? QUIET), state: () => "", pair: [
+  { id: "mics", name: "Built-in mics", who: "You (built-in mics)", there: () => true, level: (r) => Math.max(r.level.micA ?? QUIET, r.level.micB ?? QUIET), state: () => "", pair: [
     // Two mics (Sam, 2026-12-28): each has its own port and wire up to where the beam adds them.
     { id: "a", name: "Mic A", level: (r) => r.level.micA, used: () => true },
     { id: "b", name: "Mic B", level: (r) => r.level.micB, used: (r) => r.seen.beamOn },
   ], stages: [
-    [0, "Talk", "The mics only go on while you press Talk, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.builtInOpen, r.now.headsetIn && "A headset is plugged in, so its mic is used.")],
+    [0, "PTT", "The mics only go on while you press PTT, or in a hands-free cell call.", (r) => talkDoor(r, r.seen.builtInOpen, r.now.headsetIn && "A headset is plugged in, so its mic is used.")],
     [1, "Mic beam", "Joins mic A and mic B into one, so that they listen in one direction, to you.", (r, l) => {
       const a = r.beam.angle;
       if (!r.seen.builtInOpen) return { s: "Waiting", look: "", n: "The mics are closed." };
@@ -244,7 +246,7 @@ const IN0 = PORT + 14, INEND = IN0 + 4 * PITCH + BOX.w, OUT0 = W - INEND;
 const midY = (row) => TOP + ROW * (row === "data" ? 1 : row ? row + 1 : 0) + ROW / 2;
 const inX = (col) => IN0 + col * PITCH, outX = (col) => OUT0 + col * PITCH;
 
-// A pair of mics: half-height ports, and a Talk box moved left to leave room for the wires to join.
+// A pair of mics: half-height ports, and a PTT box moved left to leave room for the wires to join.
 const HALF = { w: 104, h: 35, y: 19.5 }, TALK2 = IN0 - 32;
 
 let nodes = null, picked = null;
@@ -380,13 +382,13 @@ function drawPort(side, lane, r, there, level) {
   set(el, "class", `fport${there && v > CARRIES ? " live" : ""}`);
 }
 function drawPair(lane, r, waiting) {
-  const there = lane.there(r), open = there && !waiting && r.seen.builtInOpen;
+  const open = !waiting && r.seen.builtInOpen;
   for (const mic of lane.pair) {
-    const id = `in-${lane.id}-${mic.id}`, el = nodes.get("fp-" + id), v = there ? eased("p-" + id, mic.level(r)) : QUIET;
-    text(el.children[3], there ? lvl(v).replace("FS", "") : "");
+    const id = `in-${lane.id}-${mic.id}`, el = nodes.get("fp-" + id), v = eased("p-" + id, mic.level(r));
+    text(el.children[3], lvl(v).replace("FS", ""));
     set(el.children[5], "width", (Math.max(0, Math.min(1, (v + 70) / 70)) * (HALF.w - 20)).toFixed(1));
-    set(el, "class", `fport half${there && v > CARRIES ? " live" : ""}`);
-    drawWire(id + "0", there, mic.level(r));
+    set(el, "class", `fport half${v > CARRIES ? " live" : ""}`);
+    drawWire(id + "0", true, mic.level(r));
     drawWire(id + "1", open && mic.used(r), mic.level(r));
   }
 }
