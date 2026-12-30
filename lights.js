@@ -7,14 +7,14 @@ const STYLES = [
   ["levels", "Levels", "Coming in: the ring fills up with how loud it is, green, yellow, then red. Going out: the center is blue. On the cell phone icon the center is blue for the whole call."],
   ["arrows", "Arrows", "A still arrow: up is going out, down is coming in. Both ways lights the whole icon."],
   ["waves", "Waves", "A wave runs over the whole ring, up for going out and down for coming in. Both ways: the top half runs up and the bottom half down."],
-  ["center", "From the center", "The wave starts at the middle line. Going out, only the top half runs up. Coming in, only the bottom half runs down."],
+  ["center", "From the center", "The wave starts at the middle line. Going out, only the top half runs up. Coming in, only the bottom half runs down. The half that moves has no white in it, so it stands out."],
 ];
 const OUT = 1, IN = 2;
 const WAYS = [["Out", OUT], ["In", IN], ["Both", OUT | IN]];
 
 // Centre, then the ring clockwise from 12 o'clock: place, and row from the top.
 const LEDS = [[0, 0, 2], [0, -66, 0], [57, -33, 1], [57, 33, 3], [0, 66, 4], [-57, 33, 3], [-57, -33, 1]];
-const WHITE = [255, 255, 255], BLUE = [47, 123, 255], GREEN = [60, 215, 85], YELLOW = [255, 200, 40], RED = [255, 70, 50];
+const OFF = [0, 0, 0], WHITE = [255, 255, 255], BLUE = [47, 123, 255], GREEN = [60, 215, 85], YELLOW = [255, 200, 40], RED = [255, 70, 50];
 const EVERY_MS = 800, APART = 6.5, TAIL = 0.9, EDGE = 0.5;
 
 const mix = (a, b, v) => a.map((x, i) => Math.round(x * (1 - v) + b[i] * v));
@@ -42,7 +42,9 @@ export function ledColours(style, way, levelColours, ms) {
     const at = halves ? 2 * Math.abs(row - 2) : way === IN ? row : 4 - row;
     const behind = (head - at + APART) % APART;
     const v = Math.max(Math.exp(-behind / TAIL), Math.exp(-(((APART - behind) / EDGE) ** 2)));
-    return mix(WHITE, dir === IN ? inColour : BLUE, v);
+    const colour = dir === IN ? inColour : BLUE;
+    if (style === "center") return mix(OFF, colour, Math.max(v, 0.25)); // dimmer on the Bridge, but a screen shows it darker
+    return mix(WHITE, colour, v);
   });
 }
 
