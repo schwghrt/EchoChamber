@@ -75,6 +75,7 @@ const RESTS = "Quiet mode: the unit only listens, so this step rests until somet
 const bufferBox = (id) => (r) => {
   const b = r.buffer;
   if (!b) return { s: "Not in it yet", look: "off", n: "This unit's firmware has no buffer yet." };
+  if (id === "radio" && !r.now.radioIn) return { s: "Not needed", look: "", fill: 0, shut: true, n: "No radio is plugged in, so there's nothing to keep." };
   const fill = b.ms / BUFFER_MS;
   if (r.now.quietListen) return { s: "Buffering", look: "on", fill, shut: true, n: `Quiet mode: keeping the last ${b.ms} ms, so the first word isn't lost when the unit wakes.` };
   if (b.late === id) return { s: `${b.ms} ms late`, look: "warn", fill, n: "Awake: playing what it kept, from before the sound began. It catches up in the next pause." };
