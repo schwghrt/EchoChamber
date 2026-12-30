@@ -900,7 +900,7 @@ async function clearLog() {
 }
 
 // Settings tab (Sam, 2026-12-20): values the user picks, saved on the unit
-// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180 phoneawake=off quietclock=40 lights=levels").
+// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180 phoneawake=off quietclock=40 lights=levels levelcolors=off").
 const USER_RE = /^\s*USER (.*)$|unknown command/;
 // Quiet and sleep times, seconds (Sam, 2026-12-27: a logarithmic scale). Each
 // slider steps through round times that grow by about the same factor. The unit
@@ -950,6 +950,9 @@ function showUser(line) {
   $("s-qc-on").checked = kv.quietclock === "40";
   $("s-li").hidden = !kv.lights; // older firmware: only the levels
   for (const r of document.getElementsByName("s-li")) r.checked = r.value === kv.lights;
+  $("s-lc").hidden = !kv.levelcolors;
+  $("s-lc-on").checked = kv.levelcolors === "on";
+  $("s-lc-on").disabled = kv.lights === "levels"; // it has its own colors
   $("s-form").hidden = false;
 }
 async function userCmd(cmd, note) {
@@ -1003,6 +1006,7 @@ export function initMonitor(hooks) {
   $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
   $("s-ph-on").addEventListener("change", (e) => userCmd(`phoneawake ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   for (const r of document.getElementsByName("s-li")) r.addEventListener("change", () => userCmd(`lights ${r.value}`, "Saved on the unit."));
+  $("s-lc-on").addEventListener("change", (e) => userCmd(`levelcolors ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-qc-on").addEventListener("change", (e) => userCmd(`quietclock ${e.target.checked ? 40 : 80}`, "Saved on the unit."));
   $("s-cv-db").addEventListener("input", showCave);
   $("s-cv-db").addEventListener("change", (e) => userCmd(`cavedb ${e.target.value}`, "Saved on the unit."));
