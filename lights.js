@@ -4,7 +4,7 @@
 // goes here too.
 
 const STYLES = [
-  ["levels", "Levels", "Coming in: the ring fills up with how loud it is, green, yellow, then red. Going out: the center is blue. On the cell phone icon the center is blue for the whole call."],
+  ["levels", "Levels", "Coming in: the ring fills up with how loud it is, green, yellow, then red. Going out: the whole icon is blue. Both ways: the ring shows the level and the center is blue. The cell phone's center stays blue for the whole call."],
   ["arrows", "Arrows", "A still arrow: up is going out, down is coming in. Both ways lights the whole icon."],
   ["waves", "Waves", "A wave runs over the whole ring, up for going out and down for coming in. Both ways: the top half runs up and the bottom half down."],
   ["center", "From the center", "The wave starts at the middle line. Going out, only the top half runs up. Coming in, only the bottom half runs down. The half that moves has no white in it, so it stands out."],
@@ -28,7 +28,7 @@ export function ledColours(style, way, levelColours, ms) {
   const head = (APART * (ms % EVERY_MS)) / EVERY_MS;
   return LEDS.map(([, , row], k) => {
     if (style === "levels") {
-      if (!k) return way & OUT ? BLUE : WHITE;
+      if (way === OUT || (!k && way & OUT)) return BLUE;
       return way & IN && k <= steps ? meterColour(k) : WHITE;
     }
     if (style === "arrows") {
