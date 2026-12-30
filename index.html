@@ -1092,6 +1092,10 @@ svg.beamdial .mic{fill:var(--ink)}
           <div class="range"><label for="s-quiet">Quiet after</label><input type="range" id="s-quiet" min="0" step="1"><output id="s-quietv" for="s-quiet"></output></div>
           <div class="range" style="margin-top:12px"><label for="s-sleep">Sleep after</label><input type="range" id="s-sleep" min="0" step="1"><output id="s-sleepv" for="s-sleep"></output></div>
           <p class="small">Starts at 1 min and 3 min. Both count from the last use, and sleep always comes at least 30 s after quiet. <span id="s-sbnote"></span></p>
+          <div id="s-qc" hidden>
+            <label class="sw" style="margin-top:14px"><input type="checkbox" id="s-qc-on"> Save power in quiet mode (40 MHz)</label>
+            <p class="small">The processor slows down while nobody uses the Echo Bridge, so the battery lasts longer. It adds a little hiss, normally too faint to notice. Turn it off if the Echo Bridge misses words when it wakes from quiet, or if you hear the hiss: quiet then runs at 80 MHz. Starts on.</p>
+          </div>
           <div id="s-ph" hidden>
             <label class="sw" style="margin-top:14px"><input type="checkbox" id="s-ph-on"> Stay awake while a cell phone is plugged in</label>
             <p class="small">Turn this on if the Echo Bridge has to catch calls by itself. It uses far more battery. With it off, the Echo Bridge sleeps as usual: calls then ring on the phone and don't wake the Echo Bridge. Press any button on the Echo Bridge to connect the phone again, which takes a moment.</p>
