@@ -561,7 +561,7 @@ const TUNES = {
   "in-cave-4": [["cavegate.over", "Opens at", 3, 30, 1, "dB over the hiss", "Higher keeps more hiss out, but cuts quiet callers."], ["cavegate.duck", "Our echo down by", 0, 40, 1, "dB", "How far it turns the line down while it hears only our own echo."]],
   "in-headset-2": levellerTunes("headset"),
   "in-mics-3": [...levellerTunes("mics"), ["mics.press", "Hold after PTT", 0, 1000, 10, "ms", "Keeps the gain still this long after you press PTT, so the button's thump doesn't turn it down."], ["mics.release", "Undo at PTT release", 0, 500, 10, "ms", "When you let go of PTT, the gain goes back to what it was this long before, so the button's pop doesn't count."]],
-  "in-radio-2": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."]],
+  "in-radio-2": [["radiogate.opens", "Opens at", -65, -20, 1, "dBFS", "Lower lets quieter radios in, and more hiss."], ["radiogate.early", "Opens early by", 0, 200, 10, "ms", "The radio is heard this much late, so the gate is open before the first syllable. 0 is no delay."]],
   "in-radio-3": levellerTunes("radioin"),
   "out-cave-0": levellerTunes("cave", -9, -24),
   "out-cave-2": [limit("cave", "Over −6 the echo on the line comes back distorted, and the echo cancel can't remove that.")],
