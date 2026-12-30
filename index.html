@@ -56,6 +56,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .opt:has(input:checked){border-color:var(--teal)}
 .opt input{margin:4px 0 0;width:18px;height:18px;accent-color:var(--teal)}
 .opt small{display:block;color:var(--mute);font-size:14px}
+.opt.li{grid-template-columns:22px minmax(0,1fr) auto;align-items:center}.opt.li>input{margin:0}
+.lipics{display:flex;gap:6px;padding:6px 8px;border-radius:8px;background:#0b0d0e}.lipic{display:grid;justify-items:center;font-size:12px;color:var(--mute)}.lipic svg{width:62px;height:68px}
+@media(max-width:640px){.lipics{grid-column:2;justify-self:start}}
 input[type=file]{font:14px Inter,sans-serif;color:var(--mute);margin-top:10px;max-width:100%}
 input[type=file]::file-selector-button{font:600 15px Inter,sans-serif;border-radius:8px;padding:8px 14px;margin-right:12px;border:1px solid var(--line);background:var(--rock3);color:var(--ink);cursor:pointer}
 .msg{font-size:15px;margin-top:10px}
@@ -1103,13 +1106,10 @@ svg.beamdial .mic{fill:var(--ink)}
         </section>
         <section class="setting" id="s-li" style="margin-top:14px" hidden>
           <h3>Icon lights</h3>
-          <p class="sub">What the icons on the front show while sound is on. The battery and the volume lights stay the same.</p>
-          <label class="sw"><input type="radio" name="s-li" value="levels"> Levels: how loud it comes in, round the icon</label>
-          <label class="sw"><input type="radio" name="s-li" value="arrows"> Arrows: a blue arrow for which way it goes</label>
-          <label class="sw"><input type="radio" name="s-li" value="waves"> Waves: a blue wave running the way it goes, over the whole icon</label>
-          <label class="sw"><input type="radio" name="s-li" value="center"> From the center: the same, but only the top half runs up, or the bottom half down</label>
+          <p class="sub">What the icons on the front show while sound is on. Out is sound going from the Echo Bridge to that port, in is sound coming from it. An icon is white while it's quiet.</p>
+          <div class="choice" id="s-lights" role="radiogroup" aria-label="Icon lights"></div>
           <label class="sw" id="s-lc" style="margin-top:14px"><input type="checkbox" id="s-lc-on"> Color incoming sound by its level: green, yellow, red</label>
-          <p class="small">Up is sound going out from the Echo Bridge to that port, down is sound coming in from it. When it goes both ways, the top half runs up and the bottom half down, or with Arrows the whole icon lights. The level colors work with the last three; sound going out stays blue. Starts with Levels, colors off.</p>
+          <p class="small">Works with the last three; sound going out stays blue. Starts with Levels, colors off.</p>
         </section>
         <div class="tools" style="margin-top:14px"><button id="s-reset">Back to the defaults</button></div>
       </div>

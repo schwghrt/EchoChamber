@@ -20,6 +20,7 @@ import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSle
 import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
 import { mapVoice, drawMap, clearMap } from "./map.js";
+import { initLights } from "./lights.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
 import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, DEV, MSG } from "./packets.js";
@@ -1005,6 +1006,7 @@ export function initMonitor(hooks) {
   $("s-st-db").addEventListener("input", (e) => ($("s-st-dbv").textContent = `${e.target.value} dB`));
   $("s-st-db").addEventListener("change", (e) => userCmd(`sidetonedb ${e.target.value}`, "Saved on the unit."));
   $("s-ph-on").addEventListener("change", (e) => userCmd(`phoneawake ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
+  initLights($("s-lights"), () => $("s-lc-on").checked);
   for (const r of document.getElementsByName("s-li")) r.addEventListener("change", () => userCmd(`lights ${r.value}`, "Saved on the unit."));
   $("s-lc-on").addEventListener("change", (e) => userCmd(`levelcolors ${e.target.checked ? "on" : "off"}`, "Saved on the unit."));
   $("s-qc-on").addEventListener("change", (e) => userCmd(`quietclock ${e.target.checked ? 40 : 80}`, "Saved on the unit."));
