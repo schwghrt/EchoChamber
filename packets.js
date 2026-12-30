@@ -611,6 +611,7 @@ const LOOP_FLAGS = [
   "sidetone", "phoneTone", "testNoise", "overLimit", "cancellersHold",
   "headsetRead", "radioRead",
   "radioRoom",
+  "quietListen",
 ];
 const LOOP_LEVELS = [
   "caveRaw", "caveIn", "caveClean", "caveMix", "headsetRaw", "headsetClean", "micA", "micB", "speakerTap", "beam", "builtInClean",
@@ -675,5 +676,7 @@ export function decodeLoop(p) {
   r.count = {};
   for (const k of LOOP_COUNTS) r.count[k] = u16();
   r.dataBand = levelDb();
+  // Quiet mode's buffer (src/audio/quiet_buffer.h). null = firmware without it.
+  r.buffer = o + 2 <= p.length ? { late: [null, "cave", "radio"][u8()] ?? null, ms: u8() * 10 } : null;
   return r;
 }

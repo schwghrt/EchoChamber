@@ -241,10 +241,11 @@ function draw(r) {
   build();
   const ringing = r.level.caveClean == null && (r.seen.ringOut || r.seen.ringIn);
   for (const s of STEPS) {
-    const skip = ringing && !s.ring;
+    const quiet = r.now.quietListen, skip = (ringing || quiet) && !s.ring;
     const el = $("a-" + s.id);
     el.classList.toggle("skip", skip);
     el.querySelector(".askip").hidden = !skip;
+    if (skip) el.querySelector(".askip").textContent = quiet ? "Rests in quiet mode: the unit only listens." : "Skipped while it rings.";
     if (!skip) s.rows.forEach(([, , f], k) => drawRow(cells.get(`${s.id}-${k}`), f(r)));
   }
   drawBudget(r);
