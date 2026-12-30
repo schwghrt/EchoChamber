@@ -841,8 +841,8 @@ svg.beamdial .mic{fill:var(--ink)}
         <section class="panel card" aria-labelledby="h-znow"><h3 id="h-znow">Right now</h3>
           <div id="z-state"></div>
           <div class="zcount" id="z-count"><div class="zbar"><i id="z-bar"></i><b id="z-barq"></b></div><div class="zmarks" aria-hidden="true"><span id="z-q"></span><span id="z-s"></span></div><p id="z-unused"></p></div>
-          <label class="zusb" id="z-usbrow"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
-          <label class="zusb" id="z-fastrow"><input type="checkbox" id="z-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
+          <label class="zusb"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
+          <label class="zusb"><input type="checkbox" id="z-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
         </section>
         <div id="z-lists"></div>
         <section class="panel card" aria-labelledby="h-zlog"><h3 id="h-zlog">The last sleeps and wakes</h3>
@@ -880,6 +880,8 @@ svg.beamdial .mic{fill:var(--ink)}
         <div class="batt" id="w-gauge" aria-hidden="true"><i></i></div>
         <div class="wtop" id="w-cellt"></div>
         <div id="w-pst" hidden></div>
+        <label class="zusb" hidden><input type="checkbox" id="w-sleepusb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
+        <label class="zusb" hidden><input type="checkbox" id="w-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
       </section>
       <section class="panel card" aria-labelledby="h-wrun"><h3 id="h-wrun">Battery use</h3>
         <div class="wbat" id="w-bat" hidden><button id="w-onbat"></button><p id="w-batp"></p></div>

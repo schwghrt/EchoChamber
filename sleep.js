@@ -218,15 +218,18 @@ function save() {
 
 // ---------------------------------------------------------------- in and out
 let sample = false, api = null;
+// The two tick boxes are on this tab and on the Power tab (Sam, 2026-12-30).
+// Both pairs show what the unit reports, whichever one was clicked.
+const usbBoxes = () => [$("z-usb"), $("w-sleepusb")], fastBoxes = () => [$("z-fast"), $("w-fast")];
+function drawTicks() {
+  for (const b of usbBoxes()) (b.checked = !!power?.sleepOnUsb), (b.closest("label").hidden = !power || (power.onBattery && !power.sleepOnUsb));
+  for (const b of fastBoxes()) (b.checked = !!rep?.fast), (b.closest("label").hidden = rep?.fast == null);
+}
 function draw() {
   if (!rep || $("p-sleep").hidden) return;
   build();
   $("z-body").hidden = false;
   if (power) $("z-state").innerHTML = powerHtml(power);
-  $("z-usb").checked = !!power?.sleepOnUsb;
-  $("z-usbrow").hidden = !power || (power.onBattery && !power.sleepOnUsb);
-  $("z-fast").checked = !!rep.fast;
-  $("z-fastrow").hidden = rep.fast == null;
   drawBar();
   drawLists();
   drawHistory();
@@ -236,6 +239,7 @@ export function takeSleep(r) {
   if (rep && r.nowMs < rep.nowMs) entries.clear();
   rep = r;
   repAt = Date.now();
+  drawTicks();
   draw();
 }
 export function takeSleepLog(e) {
@@ -245,6 +249,7 @@ export function takeSleepLog(e) {
 }
 export function takeSleepPower(p) {
   power = p;
+  drawTicks();
   draw();
 }
 export function clearSleep(isSample = false) {
@@ -252,6 +257,7 @@ export function clearSleep(isSample = false) {
   rep = power = null;
   entries.clear();
   drawnKey = "";
+  drawTicks();
   $("z-body").hidden = true;
   $("z-msg").textContent = "";
 }
@@ -288,8 +294,8 @@ export function initSleep(hooks) {
   api = hooks;
   $("z-save").addEventListener("click", save);
   $("z-false").addEventListener("change", (e) => ((onlyFalse = e.target.checked), draw()));
-  $("z-usb").addEventListener("change", (e) => standby(e.target.checked ? "usb" : "usb off"));
-  $("z-fast").addEventListener("change", (e) => standby(e.target.checked ? "fast" : "fast off"));
+  for (const b of usbBoxes()) b.addEventListener("change", () => standby(b.checked ? "usb" : "usb off"));
+  for (const b of fastBoxes()) b.addEventListener("change", () => standby(b.checked ? "fast" : "fast off"));
   setInterval(() => {
     if (!rep || $("p-sleep").hidden) return;
     drawBar();
