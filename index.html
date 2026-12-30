@@ -24,7 +24,7 @@
 html,body{margin:0;background:var(--rock);color:var(--ink)}
 body{font:16px/1.55 Inter,system-ui,sans-serif;min-height:100svh;overflow-x:clip}
 #cave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-main{position:relative;z-index:1;max-width:3200px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(2vw,16px,env(safe-area-inset-right)) 64px max(2vw,16px,env(safe-area-inset-left))}
+main{position:relative;z-index:1;max-width:1640px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 64px max(5vw,16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 header img{height:64px;width:auto}
 .lang{font-size:13px;color:var(--mute)}
@@ -171,10 +171,11 @@ table.tasks .warnc{color:var(--red)}
 @media(max-width:620px){.pst{grid-template-columns:1fr}.pst li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 10px}}
 /* Audio loop: one panel per step, a row per piece of it */
 /* Every tab starts at the same left edge, under the same header (Sam, 2026-12-27).
-   The ones that are mostly text stay narrow enough to read; .wide ones fill the page,
-   which uses nearly the whole monitor (Sam, 2026-12-30). The audio paths drawing also stops
-   at the window's height, so all of it stays in view. */
-@media screen{main:not(.wide)>[role=tabpanel],main>header,#nosupport,#unitbar,main>details,main>footer{max-width:1200px}}
+   The ones that are mostly text stay narrow enough to read; .wide ones fill the page. */
+@media screen{main:not(.wide)>[role=tabpanel],main>header,#nosupport,#unitbar,main>details,main>footer{max-width:760px}}
+/* Only the audio paths use the whole monitor, past the page's edges on both sides (Sam, 2026-12-30:
+   "the other ones were nice as is"), but no taller than the window, so all of it stays in view. */
+@media screen and (min-width:800px){#p-paths{margin-inline:calc((100% - min(96vw,3200px))/2)}}
 #a-body>*,#z-body>*{margin-top:14px}
 #a-steps{columns:3 440px;column-gap:14px;margin-bottom:0}
 .astep{padding:14px 18px 4px;break-inside:avoid;margin-bottom:14px}
