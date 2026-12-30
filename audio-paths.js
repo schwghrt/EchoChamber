@@ -88,7 +88,9 @@ const gateBuffer = (r) => {
   const ms = r.radioEarly;
   if (ms == null) return { s: "Not in it yet", look: "off", n: "This unit's firmware has no gate buffer yet." };
   if (!ms) return { s: "Off", look: "off", n: "Set to 0, so the gate can cut the start of the first word." };
-  return { rests: true, s: `${ms} ms late`, look: "on", fill: ms / EARLY_MAX, n: `Always holding the last ${ms} ms. The gate listens ahead of it, so it's open before the word gets there.` };
+  // Lit with the radio's port, and on until the gate shuts (Sam, 2026-12-30).
+  const lit = shown.get("p-in-radio") > CARRIES || r.seen.radioReceiving || r.seen.radioTones;
+  return { s: `${ms} ms late`, look: lit ? "on" : "", fill: ms / EARLY_MAX, n: `Always holding the last ${ms} ms. The gate listens ahead of it, so it's open before the word gets there.` };
 };
 const talkDoor = (r, open, other) => ({
   s: open ? (r.seen.ptt ? "PTT pressed" : "Hands-free") : "Shut", look: open ? "on" : "", door: open, shut: !open,
