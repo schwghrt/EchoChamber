@@ -420,7 +420,7 @@ table.logt td:last-child{text-align:left;color:var(--mute)}
 table.logt .lv{font:600 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
 table.logt .lv.warning{color:var(--clay)}table.logt .lv.error{color:var(--red)}table.logt .lv.info{color:var(--mute)}
 table.logt small{display:block;color:var(--mute)}
-/* Map tab: icons on a line, across the page or, where that's too narrow, down it */
+/* The map on the Cave Network tab: icons on a line, across the page or, where that's too narrow, down it */
 .ghead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .ghead button{min-height:40px;padding:8px 14px;font-size:14px}
 .gsay{margin:0;font-size:26px}.gsay.on{color:var(--teal)}.gsay.bad{color:var(--red)}
@@ -635,8 +635,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <div role="presentation">
       <button role="tab" id="t-home" aria-controls="p-home" aria-selected="true">Home</button>
       <button role="tab" id="t-update" aria-controls="p-update" aria-selected="false">Update</button>
-      <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Network</button>
-      <button role="tab" id="t-map" aria-controls="p-map" aria-selected="false">Map</button>
+      <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Cave Network</button>
       <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
       <button role="tab" id="t-transcript" aria-controls="p-transcript" aria-selected="false">Transcript</button>
       <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
@@ -684,8 +683,7 @@ svg.beamdial .mic{fill:var(--ink)}
         </ol>
         <div class="go2">
           <button data-tab="update"><b>Update</b><span>Put new firmware on it</span></button>
-          <button data-tab="network"><b>Network</b><span>See every unit on the cave line</span></button>
-          <button data-tab="map"><b>Map</b><span>See who's talking, as a picture</span></button>
+          <button data-tab="network"><b>Cave Network</b><span>See who's on the line and who's talking</span></button>
           <button data-tab="settings"><b>Settings</b><span>Give it a name, change how it works</span></button>
           <button data-tab="transcript"><b>Transcript</b><span>Write down what's said</span></button>
           <button data-tab="tests"><b>Self-test</b><span>Check that everything works</span></button>
@@ -1024,46 +1022,29 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
   </div>
 
+  <!-- The map on top, then the units and their messages (Sam, 2026-12-31: one tab). The map is map.js. -->
   <div role="tabpanel" id="p-network" aria-labelledby="t-network" hidden>
     <div class="panel connectbox" id="n-connect">
-      <h2>Network</h2>
-      <p class="sub" style="margin:0 0 14px">Every unit on the cave line, and every message that crosses it. Each unit passes on the messages it hears, so plugging into any one of them shows the whole line. Until the cave network is built this shows only the unit on the cable.</p>
-      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: the network view starts by itself.</p>
+      <h2>Cave Network</h2>
+      <p class="sub" style="margin:0 0 14px">The cave line as a picture, lit up while someone talks or rings. Below it, what each unit reports and every message on the line. Plugging into any one unit shows them all.</p>
+      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="n-demo">Show sample data</button></div>
       <div class="msg" id="n-msg" role="status"></div>
     </div>
     <div id="n-live" hidden>
-      <div class="panel mbar">
-        <span class="who" id="n-who"></span>
-        <span style="flex:1"></span>
-        <button id="n-stop" class="small" hidden>Stop sample data</button>
-      </div>
+      <section class="panel card" aria-labelledby="g-say">
+        <div class="ghead"><h2 class="gsay" id="g-say"></h2><span class="sample" id="n-sample" hidden>SAMPLE DATA</span><span style="flex:1"></span><span class="msg" id="n-pingmsg" role="status" style="margin:0"></span><button id="n-ping" class="small" title="Every awake device on the line checks in at once" disabled>Ping</button><button id="n-stop" class="small" hidden>Stop sample data</button></div>
+        <p class="stale" id="n-stale" style="margin:0"></p>
+        <div id="g-line" class="gmap" role="list"></div>
+        <p class="empty" style="margin:0">Not to scale: phones appear in the order they were heard, until they can measure distances.</p>
+      </section>
       <div class="grid">
-        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">Units heard on the line <span class="sample" id="n-sample" hidden>SAMPLE DATA</span></h3><div class="tools" style="margin:0 0 12px"><button id="n-ping" title="Every awake device on the line checks in at once" disabled>Ping</button><span class="msg" id="n-pingmsg" role="status" style="margin:0"></span></div><div class="ucards" id="n-cards"></div><p class="empty" id="n-none" style="margin:0">No other unit heard yet. Each awake unit sends its status every 30 s and its battery every minute, and its audio levels while someone talks into it.</p><p class="empty" style="margin:0">Distances come from the Echo Monitor's ranging once it exists.</p></section>
+        <section class="panel card" aria-labelledby="h-heard" style="grid-column:1/-1"><h3 id="h-heard">What each unit reports</h3><div class="ucards" id="n-cards"></div><p class="empty" id="n-none" style="margin:0">No other unit heard yet. Each awake unit sends its status every 30 s and its battery every minute, and its audio levels while someone talks into it.</p><p class="empty" style="margin:0">Phones that send no data are only on the map.</p></section>
         <section class="panel card" aria-labelledby="h-bus" style="grid-column:1/-1"><h3 id="h-bus">Echo Bus console</h3>
           <div class="tools"><input type="search" id="n-filter" placeholder="Filter by unit or message type" aria-label="Filter messages"><label><input type="checkbox" id="n-pause"> Pause</label><label title="The unit on the USB cable reports about 4 times a second. Status from other units always shows."><input type="checkbox" id="n-status"> This device's status</label><label title="Debug: each frame's bytes as received, in hex"><input type="checkbox" id="n-raw"> Raw bytes</label><button id="n-clear">Clear</button><button id="n-save">Save</button></div>
           <pre class="evlog" id="n-bus" style="height:320px" aria-live="off"></pre>
           <form class="tools" id="n-send" style="margin:10px 0 0"><input type="search" id="n-hex" placeholder="Send a frame to the cave network (hex, debug)" aria-label="Frame to send, hex" spellcheck="false" autocomplete="off"><button type="submit">Send</button></form></section>
       </div>
-    </div>
-  </div>
-
-  <!-- The cave line as a picture (Sam, 2026-12-28): map.js. -->
-  <div role="tabpanel" id="p-map" aria-labelledby="t-map" hidden>
-    <div class="panel connectbox" id="g-connect">
-      <h2>Map</h2>
-      <p class="sub" style="margin:0 0 14px">The cave line as a picture: this device and every phone heard on it, lit up while it talks or rings.</p>
-      <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: the map starts by itself.</p>
-      <div class="row"><button id="g-demo">Show sample data</button></div>
-      <div class="msg" id="g-msg" role="status"></div>
-    </div>
-    <div id="g-live" hidden>
-      <section class="panel card" aria-labelledby="g-say">
-        <div class="ghead"><h2 class="gsay" id="g-say"></h2><span class="sample" id="g-sample" hidden>SAMPLE DATA</span><span style="flex:1"></span><span class="msg" id="g-pingmsg" role="status" style="margin:0"></span><button id="g-ping" class="small" title="Every awake device on the line checks in at once" disabled>Ping</button><button id="g-stop" class="small" hidden>Stop sample data</button></div>
-        <p class="stale" id="g-stale" style="margin:0"></p>
-        <div id="g-line" class="gmap" role="list"></div>
-        <p class="empty" style="margin:0">Not to scale: phones appear in the order they were heard, until they can measure distances.</p>
-      </section>
     </div>
   </div>
 

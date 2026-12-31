@@ -1,4 +1,4 @@
-// The devices as small pictures, for the Map tab and the Update tab (Sam, 2026-12-31:
+// The devices as small pictures, for the map and the Update tab (Sam, 2026-12-31:
 // "more recognizable"). Drawn from the real front panels, so they stay in step with the
 // case: ports, buttons and logo sit where they do on the unit. Drawn for
 // 96 x 80 px, where one unit is one pixel. Colours are in index.html (.devicon):

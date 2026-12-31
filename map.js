@@ -1,7 +1,7 @@
-// Map tab (Sam, 2026-12-28): the cave line as a picture. The unit on the cable, a
+// The map on the Cave Network tab (Sam, 2026-12-28): the cave line as a picture. The unit on the cable, a
 // line, and an icon for every other unit heard, lit up while it talks or rings.
 // Evenly spaced, in the order they were heard, until the units can measure
-// distances. The words and figures come from monitor.js (mapUnits()).
+// distances. The words and figures come from monitor.js (mapState()).
 //
 // A unit that talks says so on the line (MSG_AUDIO: at the start, every 2 s, at
 // the end). A legacy phone sends no data, so it's only known by its voice: speech
@@ -91,7 +91,7 @@ const look = (el, c) => el.className !== c && (el.className = c); // 4 times a s
 
 // s: { units, line, watching }, units[0] = the one on the cable.
 export function drawMap(s) {
-  if ($("p-map").hidden) return;
+  if ($("p-network").hidden) return;
   const box = $("g-line"), now = Date.now(), here = s.units[0];
   if (!here) return;
   const units = legacyAt ? [...s.units, { id: "legacy", dev: "legacy", talk: {} }] : s.units;

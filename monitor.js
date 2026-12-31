@@ -46,10 +46,10 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["home", "update", "network", "map", "settings", "transcript", "tests", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal"];
+const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
-const LIVE = { monitor: "m", network: "n", map: "g", audio: "a", paths: "f", sleep: "z", power: "w", line: "c", loop: "j" };
-const WIDE = ["map", "audio", "paths", "sleep", "power", "line", "loop", "terminal"];
+const LIVE = { monitor: "m", network: "n", audio: "a", paths: "f", sleep: "z", power: "w", line: "c", loop: "j" };
+const WIDE = ["network", "audio", "paths", "sleep", "power", "line", "loop", "terminal"];
 const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(Boolean);
 const staleMsgs = () => each("stale").filter((e) => !["a-stale", "f-stale"].includes(e.id)); // the audio tabs have their own
 // Where each tab says how starting it went.
@@ -61,7 +61,7 @@ let localLabel = ""; // this unit's custom name (`name`), "" = none
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
 let power = null; // this unit's last MSG_POWER, plus since / slept (ms); null = none (Echo Phone, older firmware)
 let keepTimer = null, staleTimer = null, demoTimer = null;
-const units = new Map(); // id -> { rec, at, dist }: the last STATUS
+const units = new Map(); // id -> { rec, at }: the last STATUS
 // Units heard on the cave line (BATTERY / AUDIO / HELLO broadcasts, Sam
 // 2026-12-18: a graphical card per unit): id -> { dev, at, bat, audio, hello, db, n }
 const heard = new Map();
@@ -161,7 +161,7 @@ function chip(text, cls = "") {
 function render(r) {
   const dev = DEV_NAME[r.dev] || r.dev;
   const clk = r.utc ? `clock ${clock(new Date(r.utc * 1000))}` : r.utc === null ? "clock not set" : "";
-  $("n-who").innerHTML = $("z-who").innerHTML = $("a-who").innerHTML = $("f-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
+  $("z-who").innerHTML = $("a-who").innerHTML = $("f-who").innerHTML = $("m-who").innerHTML = `${esc(localLabel || dev)}<small>${localLabel ? esc(dev) + " · " : ""}${esc(r.id)} · up ${esc(uptime(r.t))}${clk ? " · " + esc(clk) : ""}</small>`;
 
   // Power
   const b = r.bat || {};
@@ -354,9 +354,7 @@ function heardAgo(ms) {
 function drawCards() {
   if ($("p-network").hidden) return;
   const now = Date.now(), here = localId && units.get(localId);
-  const ids = [...new Set([...(here ? [localId] : []), ...units.keys(), ...heard.keys()])].filter((id) => id === localId ? here : heard.has(id));
-  const far = (id) => units.get(id)?.dist ?? 1e9;
-  ids.sort((a, b) => (b === localId) - (a === localId) || far(a) - far(b) || a.localeCompare(b));
+  const ids = [...(here ? [localId] : []), ...[...heard.keys()].filter((id) => id !== localId)]; // the map's order
   $("n-cards").innerHTML = ids.map((id) => card(id, now)).join("") || `<div class="empty">Waiting for the unit…</div>`;
   $("n-none").hidden = ids.some((id) => id !== localId);
 }
@@ -387,7 +385,6 @@ function card(id, now) {
     const bits = [st.pwr, st.line ? "line " + st.line : "", st.ring ? "ringing " + st.ring : "", talk ? "talking: " + talk : "", st.cpu ? "CPU " + st.cpu + " %" : "", "up " + heardAgo(st.t).replace(" ago", "")].filter(Boolean);
     h += `<div class="foot">${esc(bits.join(" · "))}</div>`;
   }
-  if (at?.dist != null) h += `<div class="foot">${at.dist} m along the line</div>`;
   if (u.hello) h += `<div class="foot">Firmware ${esc(u.hello.fw)} · bus v${u.hello.busVer}</div>`;
   if (local) h += api.current()?.info.version ? `<div class="foot">Firmware ${esc(api.current().info.version)}</div>` : "";
   else h += `<div class="foot">${u.n} message${u.n === 1 ? "" : "s"}</div>`;
@@ -395,7 +392,7 @@ function card(id, now) {
 }
 
 // ---------------------------------------------------------------- map
-// What the Map tab draws: the unit on the cable, then the others in the order they
+// What the map draws: the unit on the cable, then the others in the order they
 // were first heard. Their talk comes from AUDIO alone (every 2 s while it lasts, and
 // at the end): STATUS is 30 s old by the time the next one comes.
 const AUDIO_LATE_MS = 5000;
@@ -436,25 +433,21 @@ function mapState() {
 }
 
 // ---------------------------------------------------------------- ping
-// Every awake unit on the line checks in at once (Sam, 2026-12-28: when the Network
-// tab opens, and a button). The unit on the cable asks, and says when all have had
+// Every awake unit on the line checks in at once (Sam, 2026-12-28: when the Cave
+// Network tab opens, and a button). The unit on the cable asks, and says when all have had
 // their chance (src/line/ping.h): "PING sent", then "PING done, 3 answered".
 let pingAt = 0; // when it was asked, 0 = not now
-let pingedAt = 0; // the last time: going between Network and Map needn't ask again
-const pingsOnOpen = (t) => t === "network" || (t === "map" && Date.now() - pingedAt > 60000);
 const pingHeard = new Set();
 function pingSay(text, kind = "") {
-  for (const p of ["n", "g"]) { // on the Network and the Map tab
-    msg($(p + "-pingmsg"), text, kind);
-    $(p + "-ping").disabled = !!pingAt || mode !== "live";
-  }
+  msg($("n-pingmsg"), text, kind);
+  $("n-ping").disabled = !!pingAt || mode !== "live";
 }
 async function ping(byHand) {
   const link = api.current()?.link;
   if (!link || mode !== "live" || pingAt) return;
   const asleep = power?.state === "asleep" || power?.state === "ready";
   if (asleep && !byHand) return pingSay("This device is asleep, so nobody was asked. Ping wakes it.", "note");
-  pingAt = pingedAt = Date.now();
+  pingAt = Date.now();
   pingHeard.clear();
   pingSay("Asking who's there…");
   try {
@@ -625,7 +618,7 @@ function frame(f, hex) {
     if (!r) return busLine("bad", h.id, h.type, "status too short" + raw);
     if (local) take(r);
     else {
-      units.set(h.id, { rec: r, at: Date.now(), dist: units.get(h.id)?.dist ?? null });
+      units.set(h.id, { rec: r, at: Date.now() });
       heardFrame(h);
     }
     busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
@@ -637,11 +630,11 @@ function frame(f, hex) {
 function take(r) {
   rec = r;
   lastAt = Date.now();
-  units.set(r.id, { rec: r, at: lastAt, dist: null });
+  units.set(r.id, { rec: r, at: lastAt });
   $("m-stale").textContent = "";
   feedMeters(r);
   takeCell(r.bat);
-  render(r); // its card on the Network tab follows once a second
+  render(r); // its card on the Cave Network tab follows once a second
   mapVoice(r, mapOthers());
   drawMap(mapState());
 }
@@ -700,7 +693,7 @@ async function startLive() {
   await jobsLive(link);
   if (onAudio()) loopLive(link, true);
   pingStop();
-  if (pingsOnOpen(tab)) ping();
+  if (tab === "network") ping();
   drawBus();
   clearInterval(keepTimer);
   // Not while it sleeps or is about to: anything typed wakes it. It keeps streaming by itself then.
@@ -1043,7 +1036,7 @@ export function initMonitor(hooks) {
   $("n-filter").addEventListener("input", drawBus);
   $("n-status").addEventListener("change", drawBus);
   $("n-raw").addEventListener("change", drawBus);
-  for (const id of ["n-ping", "g-ping"]) $(id).addEventListener("click", () => ping(true));
+  $("n-ping").addEventListener("click", () => ping(true));
   addEventListener("resize", () => drawMap(mapState()));
   $("n-send").addEventListener("submit", sendFrame);
   $("n-clear").addEventListener("click", () => ((bus.length = 0), drawBus()));
@@ -1060,10 +1053,11 @@ export function initMonitor(hooks) {
     drawMap(mapState());
   }, 1000);
   requestAnimationFrame(animate);
+  const asked = location.hash.slice(1).replace(/^map$/, "network"); // a link to a tab; the map had its own
   if (/[?&]demo\b/.test(location.search)) {
-    selectTab(location.hash.slice(1) in LIVE ? location.hash.slice(1) : "monitor");
+    selectTab(asked in LIVE ? asked : "monitor");
     startDemo();
-  } else if (TABS.includes(location.hash.slice(1))) selectTab(location.hash.slice(1)); // a link to a tab
+  } else if (TABS.includes(asked)) selectTab(asked);
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
   return { onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
 }
@@ -1078,15 +1072,14 @@ async function selectTab(t) {
   document.querySelector("main").classList.toggle("wide", WIDE.includes(t));
   if (mode === "live" && api.current()) {
     followTab();
-    if (pingsOnOpen(t)) ping();
+    if (t === "network") ping();
   } else if (wanted() && !mode && api.current()) await startLive();
   if (t === "settings") loadSettings();
   if (t === "sleep") drawSleep();
   if (t === "power") drawPowerTab();
   if (t === "line") drawCave();
   if (t === "loop") drawJobs();
-  if (t === "network") drawCards();
-  if (t === "map") drawMap(mapState());
+  if (t === "network") drawCards(), drawMap(mapState());
   if (t === "terminal") drawTerminal(), $("k-in").focus();
 }
 function onConnected() {
@@ -1111,7 +1104,11 @@ function onDisconnected() {
 
 // ---------------------------------------------------------------- sample data
 // A made-up Echo Bridge going through a ring, a PTT exchange, a radio call
-// and a cell call, plus three other units and a legacy phone "on the line".
+// and a cell call, plus three other units, an Echo Phone V1 and a legacy phone "on the
+// line". The others send what real ones do, when they do, so the Cave Network tab's
+// map, units and messages tell one story (Sam, 2026-12-31): all three check in at the
+// start, then STATUS every 30 s and BATTERY every minute, AUDIO only while they talk,
+// RING around a ring. Each of them has its turn to talk.
 function startDemo() {
   stopLive();
   stopDemo();
@@ -1136,15 +1133,31 @@ function startDemo() {
   startLoopDemo(onLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
-    { id: "EP-51C0", dev: "EchoPhoneV2", dist: 420, pct: 64, name: "Main shaft" },
-    { id: "EP-7A12", dev: "EchoPhoneV2", dist: 1180, pct: 38 },
-    { id: "EB-90D4", dev: "EchoBridgeV2", dist: 2350, pct: 91 },
+    { id: "EP-51C0", dev: "EchoPhoneV2", db: -44, pct: 64, name: "Main shaft" },
+    { id: "EP-7A12", dev: "EchoPhoneV2", db: -52, pct: 38 },
+    { id: "EB-90D4", dev: "EchoBridgeV2", db: -63, pct: 91 },
   ];
   const zz = sleepSample();
   const ww = powerSample((msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
   const ff = (msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
   const cc = caveSample(ff), jj = jobsSample(ff);
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
+  // A message from another unit, and how loud it arrived.
+  const from = (o, type, p) => {
+    o.seq = ((o.seq ?? 40) + 1) & 255;
+    onLine("BUS " + toHex(typeof p === "function" ? p(o.seq) : encodeFrame(type, p, o.id, o.dev, o.seq)));
+    onLine(`[line] ${o.id} #${o.seq} ${Object.keys(MSG).find((k) => MSG[k] === type)}, ${typeof p === "function" ? 49 : 9 + p.length} bytes, ${(o.db + Math.random() * 2).toFixed(1)} dBFS: sample`);
+  };
+  const hello = (o) => { // as decodeHello() reads it
+    const p = new Uint8Array(49), v = new DataView(p.buffer), put = (at, s) => [...s].forEach((c, i) => (p[at + i] = c.charCodeAt(0)));
+    p[0] = 1;
+    put(5, "2.0.0");
+    v.setUint32(25, Math.floor(Date.now() / 1000) - 5 * 86400, true);
+    put(29, o.name || "");
+    return p;
+  };
+  let lastS = -1;
+  const comes = (s, at, every) => Math.floor((s - at) / every) > Math.floor((lastS - at) / every); // once each time
   // AUDIO as the units send it: talk 1 = its own Talk button, 4 = it hears the cave line.
   const audioFrom = (o, talk) => {
     const own = talk & 1, cav = talk & 4, ap = new Uint8Array(15);
@@ -1153,7 +1166,7 @@ function startDemo() {
     [cav ? -24 : -70, -128, own ? -22 : -60, -128, -128].forEach((d, k) => (ap[4 + k] = d & 255));
     [own ? -14 : -128, -128, cav ? -14 : -99, -128, -128].forEach((d, k) => (ap[9 + k] = d & 255));
     ap[14] = (5 << 4) | 5;
-    onLine("BUS " + toHex(encodeFrame(MSG.AUDIO, ap, o.id, o.dev, step & 255)));
+    from(o, MSG.AUDIO, ap);
   };
   let talker = null; // the other unit that's talking; the rest of what the cave says is a legacy phone
   demoTimer = setInterval(() => {
@@ -1173,8 +1186,8 @@ function startDemo() {
       }[phase];
       for (const e of ev) addEvent(e);
       // Main shaft and the V1 phone, which can't announce it, take turns to ring.
-      if (phase === "ringin" && s % 120 < 60 && heard.has(others[0].id)) onLine("BUS " + toHex(encodeFrame(MSG.RING, new Uint8Array([0x88, 0x13]), others[0].id, others[0].dev, step & 255)));
-      if (phase === "ptt" && s % 120 < 60 && heard.has(others[0].id)) onLine("BUS " + toHex(encodeFrame(MSG.RING, new Uint8Array(2), others[0].id, others[0].dev, step & 255)));
+      if (phase === "ringin" && s % 120 < 60) from(others[0], MSG.RING, new Uint8Array([0x88, 0x13]));
+      if (phase === "ptt" && s % 120 < 60) from(others[0], MSG.RING, new Uint8Array(2));
       lastPhase = phase;
     }
     const pow = {
@@ -1232,35 +1245,33 @@ function startDemo() {
       tasks.sort((a, b) => b.load - a.load);
       onLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
     }
-    const says = phase === "cave" && cyc < 22.5 && heard.has(others[0].id) ? others[0] : null;
+    const says = phase === "cave" && cyc < 22.5 ? others[0] : phase === "call" && talk.cave ? others[cyc < 40 ? 1 : 2] : null;
     if (says !== talker || (says && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
     talker = says;
-    if (step % 8 === 0) {
-      const o = others[(step / 8) % others.length];
-      const b = {
-        id: o.id, dev: o.dev, t: r.t - 500000, utc: r.utc, line: "phones", pwr: "active", ring: phase === "ringin" ? "in" : "",
-        bat: { in: 1, pct: o.pct, mv: 3800, chg: "battery" }, talk: { ptt: 0, cave: talk.cave },
-        in: { cave: talk.cave ? -26 : -70 }, out: { spk: talk.cave ? -14 : -99 }, alc: { cave: 5 }, erle: { spk: 20 }, vol: [5, 5], plug: { hs: 0 },
-        beam: o.dev === "EchoPhoneV2" ? { on: 1, az: 90, spread: 1.6, sw: 3 } : undefined,
-      };
-      onLine("BUS " + toHex(encodeStatus(b, step / 8)));
-      const u = units.get(o.id);
-      if (o.name) heard.get(o.id).hello = { fw: "2.0.0", busVer: 1, label: o.name };
-      if (u) u.dist = o.dist; // made up: the Echo Monitor's ranging doesn't exist yet
-      // What the cave line really carries today: BATTERY and AUDIO broadcasts.
-      const bp = new Uint8Array(13), bv = new DataView(bp.buffer);
-      bv.setInt8(0, o.pct);
-      bv.setUint16(1, 3600 + o.pct * 6, true);
-      bv.setInt16(3, -120, true);
-      bp[5] = 1 | 128 | (o.pct < 40 ? 16 : 0);
-      bv.setInt8(6, 14);
-      bp[7] = 0;
-      bv.setUint16(9, Math.round(o.pct * 34.5), true);
-      bv.setUint16(11, 3450, true);
-      onLine("BUS " + toHex(encodeFrame(MSG.BATTERY, bp, o.id, o.dev, step / 8)));
-      onLine(`[line] ${o.id} #${step / 8} BATTERY, 22 bytes, ${(-40 - o.dist / 100).toFixed(1)} dBFS: sample`);
-      audioFrom(o, o === talker ? 1 : talk.cave ? 4 : 0);
-    }
+    others.forEach((o, i) => {
+      if (comes(s, 0.3 + i, 30)) {
+        const b = {
+          id: o.id, dev: o.dev, t: r.t - 500000, utc: r.utc, line: "phones", pwr: phase === "idle" ? "quiet" : "active", ring: "",
+          bat: { in: 1, pct: o.pct, mv: 3600 + o.pct * 6, ma: -120, chg: "battery" }, talk: { ptt: 0, cave: talk.radio },
+          in: { cave: talk.radio ? -26 : -70 }, out: { spk: talk.radio ? -14 : -99 }, alc: { cave: 5 }, erle: { spk: 20 }, vol: [5, 5], plug: { hs: 0 }, cpu: 24,
+          beam: o.dev === "EchoPhoneV2" ? { on: 1, az: 90, spread: 1.6, sw: 3 } : undefined,
+        };
+        from(o, MSG.STATUS, (seq) => encodeStatus(b, seq));
+      }
+      if (comes(s, 0.8 + i, 600)) from(o, MSG.HELLO, hello(o));
+      if (comes(s, 3.5 + i / 2, 60)) {
+        const bp = new Uint8Array(13), bv = new DataView(bp.buffer);
+        bv.setInt8(0, o.pct);
+        bv.setUint16(1, 3600 + o.pct * 6, true);
+        bv.setInt16(3, -120, true);
+        bp[5] = 1 | 128 | (o.pct < 20 ? 16 : 0);
+        bv.setInt8(6, 14);
+        bv.setUint16(9, Math.round(o.pct * 34.5), true);
+        bv.setUint16(11, 3450, true);
+        from(o, MSG.BATTERY, bp);
+      }
+    });
+    lastS = s;
     step++;
   }, 250);
 }
