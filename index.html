@@ -115,7 +115,11 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .bar i.busy{width:30%!important;animation:slide 1.2s ease-in-out infinite alternate}
 @keyframes slide{from{margin-left:0}to{margin-left:70%}}
 @media (prefers-reduced-motion:reduce){.bar i.busy{animation:none;width:100%!important;opacity:.5}}
-.unitbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:0 0 14px;background:rgba(20,24,27,.95)}
+/* Stuck at the top it's a strip over the whole page: as a card it got lost among the
+   cards sliding under it (Sam, 2026-12-31). */
+.unitbar.stuck{border-color:transparent}
+.unitbar.stuck::before{content:"";position:absolute;z-index:-1;inset:-1px;border-image:linear-gradient(#26312f calc(100% - 2px),var(--teal) 0) fill 0/0/0 100vw;filter:drop-shadow(0 8px 10px rgba(0,0,0,.6))}
+.unitbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:0 0 14px;background:rgba(20,24,27,.95)}
 .unitbar .dot{width:12px;height:12px;border-radius:50%;background:#5d6662;flex:none}
 .unitbar.on .dot{background:var(--teal);box-shadow:0 0 0 4px rgba(108,195,181,.18)}
 .unitbar .ut{flex:1 1 220px;min-width:0;font-size:15px}

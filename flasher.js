@@ -674,4 +674,8 @@ mon = initMonitor({
   named: (name) => ((unitName = name), drawUnitBar()),
   current: () => (connected && link?.alive && info ? { link, info } : null),
 });
+// The connect bar looks different while it's stuck at the top (.unitbar.stuck).
+const barStuck = () => $("unitbar").classList.toggle("stuck", scrollY > 0 && $("unitbar").getBoundingClientRect().top <= 0);
+addEventListener("scroll", barStuck, { passive: true });
+addEventListener("resize", barStuck);
 loadManifest();
