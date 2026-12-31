@@ -65,8 +65,7 @@ const RANG_MS = 60000; // who rang stays readable for a minute
 function doing(u, now) {
   if (u.dev === "legacy") return legacyOn ? ["Talking", "talk"] : [`Heard ${ago(now - legacyAt)} ago`, ""];
   if (u.asleep) return ["Asleep", "gone"];
-  if (u.ring === "out") return ["Ringing the line", "ring"];
-  if (u.ring === "in") return ["Being rung", "rung"];
+  if (u.ring === "out") return ["Ringing", "ring"];
   if (u.talk.ptt) return [u.talk.hs ? "Talking on the headset" : "Talking", "talk"];
   if (u.talk.radio) return ["Radio is talking", "talk"];
   if (u.talk.call) return u.talk.caller ? ["Cell phone is talking", "talk"] : ["On a cell call", ""];

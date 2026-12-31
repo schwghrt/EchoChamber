@@ -440,14 +440,14 @@ table.logt small{display:block;color:var(--mute)}
 .devicon :is(.g,.v){fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round}
 .devicon .v{stroke:#6f7b78;stroke-width:2;stroke-linejoin:round}
 /* Talking and ringing are both the page's green (Sam, 2026-12-31): amber is for the icons' buttons and logo */
-.gnode:is(.talk,.ring,.rung){--k:var(--teal)}
+.gnode:is(.talk,.ring){--k:var(--teal)}
 .gnode.gone{--k:#3a4442}.gnode.gone .devicon :not(.box,g){opacity:.3}
-.gnode:is(.talk,.ring,.rung) .gicon::before{content:"";position:absolute;inset:-14px;border-radius:24px;background:var(--k);opacity:.2;animation:gpulse 1.4s ease-in-out infinite}
+.gnode:is(.talk,.ring) .gicon::before{content:"";position:absolute;inset:-14px;border-radius:24px;background:var(--k);opacity:.2;animation:gpulse 1.4s ease-in-out infinite}
 @keyframes gpulse{50%{opacity:.42}}
-/* Ringing is wilder than talking (Sam, 2026-12-31): the phone shakes under a quick, brighter glow, and whoever rings sends out waves */
-.gnode:is(.ring,.rung) .gicon::before{opacity:.3;animation:gring .5s ease-in-out infinite}
+/* Ringing is wilder than talking (Sam, 2026-12-31): the phone shakes under a quick, brighter glow and sends out waves */
+.gnode.ring .gicon::before{opacity:.3;animation:gring .5s ease-in-out infinite}
 @keyframes gring{50%{opacity:.7}}
-.gnode:is(.ring,.rung) .gicon svg{animation:gshake 1s linear infinite}
+.gnode.ring .gicon svg{animation:gshake 1s linear infinite}
 @keyframes gshake{0%,64%,100%{transform:none}4%,20%,36%,52%{transform:rotate(-7deg)}12%,28%,44%,60%{transform:rotate(7deg)}}
 .gnode.ring .gicon::after{content:"";position:absolute;inset:-14px;border-radius:24px;box-shadow:0 0 0 3px var(--k);pointer-events:none;animation:gwave 1s ease-out infinite}
 @keyframes gwave{from{transform:scale(.9);opacity:1}to{transform:scale(1.4);opacity:0}}
@@ -455,7 +455,7 @@ table.logt small{display:block;color:var(--mute)}
 .gtext b{font:800 18px/1.2 Archivo,sans-serif;overflow-wrap:anywhere}
 .gtext small{color:var(--mute);font-size:13px;line-height:1.4}
 .gdo{font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 11px;margin:3px 0;font-variant-numeric:tabular-nums}
-.gnode:is(.talk,.ring,.rung) .gdo{background:var(--k);border-color:var(--k);color:var(--tealink);font-weight:600}
+.gnode:is(.talk,.ring) .gdo{background:var(--k);border-color:var(--k);color:var(--tealink);font-weight:600}
 .gfacts{display:grid;gap:5px;justify-items:center}
 .gbat{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .gbat i{width:30px;height:12px;border:1.5px solid var(--mute);border-radius:3px;padding:1.5px}
