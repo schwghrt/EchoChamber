@@ -111,9 +111,8 @@ export function drawMap(s) {
   });
   // Away from whoever sends. Someone rings or speaks and nobody knows who: the whole line glows.
   const from = states.flatMap(([, how], i) => (how === "talk" || how === "ring" ? [i] : []));
-  const ringing = states.some(([, how]) => how === "ring" || how === "rung");
   const unknown = !from.length && (here.ring === "in" || voiceOn);
-  segs.forEach((el, i) => look(el, ["gseg", alone && "open", s.line === "shorted" && "short", ringing && "ringing", from.some((k) => k <= i) && "fwd", from.some((k) => k > i) && "back", unknown && "glow"].filter(Boolean).join(" ")));
+  segs.forEach((el, i) => look(el, ["gseg", alone && "open", s.line === "shorted" && "short", from.some((k) => k <= i) && "fwd", from.some((k) => k > i) && "back", unknown && "glow"].filter(Boolean).join(" ")));
 
   // Down the page the text sets how far apart the icons are, so the line is laid between them.
   if (down) {
@@ -131,5 +130,5 @@ export function drawMap(s) {
     : alone ? (s.line === "phones" ? "Something is on the line, but nobody has been heard yet." : "Nobody else heard yet.")
     : "Nobody is talking.";
   put($("g-say"), esc(say[0].toUpperCase() + say.slice(1)));
-  look($("g-say"), s.line === "shorted" && !talkers.length ? "gsay bad" : here.ring ? "gsay ring" : talkers.length || voiceOn ? "gsay on" : "gsay");
+  look($("g-say"), s.line === "shorted" && !talkers.length ? "gsay bad" : here.ring || talkers.length || voiceOn ? "gsay on" : "gsay");
 }

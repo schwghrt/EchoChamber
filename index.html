@@ -423,7 +423,7 @@ table.logt small{display:block;color:var(--mute)}
 /* Map tab: icons on a line, across the page or, where that's too narrow, down it */
 .ghead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .ghead button{min-height:40px;padding:8px 14px;font-size:14px}
-.gsay{margin:0;font-size:26px}.gsay.on{color:var(--teal)}.gsay.ring{color:var(--clay)}.gsay.bad{color:var(--red)}
+.gsay{margin:0;font-size:26px}.gsay.on{color:var(--teal)}.gsay.bad{color:var(--red)}
 .gmap{display:flex;align-items:flex-start;padding:44px 0 36px}
 .gnode{--k:#5d6b68;flex:none;width:156px;position:relative;z-index:1;text-align:center}
 .gicon{width:96px;height:80px;margin:0 auto 14px;position:relative}
@@ -436,7 +436,8 @@ table.logt small{display:block;color:var(--mute)}
 .devicon .l{fill:var(--ink)}.devicon .g2{fill:#6f7b78}.devicon .a{fill:#e0a21b}
 .devicon :is(.g,.v){fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round}
 .devicon .v{stroke:#6f7b78;stroke-width:2;stroke-linejoin:round}
-.gnode.talk{--k:var(--teal)}.gnode:is(.ring,.rung){--k:var(--clay)}
+/* Talking and ringing are both the page's green (Sam, 2026-12-31): amber is for the icons' buttons and logo */
+.gnode:is(.talk,.ring,.rung){--k:var(--teal)}
 .gnode.gone{--k:#3a4442}.gnode.gone .devicon :not(.box){opacity:.3}
 .gnode:is(.talk,.ring,.rung) .gicon::before{content:"";position:absolute;inset:-14px;border-radius:24px;background:var(--k);opacity:.2;animation:gpulse 1.4s ease-in-out infinite}
 @keyframes gpulse{50%{opacity:.42}}
@@ -451,7 +452,6 @@ table.logt small{display:block;color:var(--mute)}
 .gbat u{display:block;height:100%;border-radius:1px;background:var(--teal)}
 .gbat.low u{background:var(--clay)}.gbat.crit u{background:var(--red)}
 .gseg{--c:var(--teal);flex:1 1 40px;height:14px;margin:38px -78px 0;position:relative;background:linear-gradient(#46524f,#46524f) center/100% 4px no-repeat}
-.gseg.ringing{--c:var(--clay)}
 .gseg:is(.fwd,.back,.glow){background-image:linear-gradient(var(--c),var(--c))}
 .gseg.short{background-image:linear-gradient(var(--red),var(--red))}
 .gseg.open{flex:0 1 300px;margin-right:0;background-image:repeating-linear-gradient(90deg,#46524f 0 10px,transparent 10px 20px)}
