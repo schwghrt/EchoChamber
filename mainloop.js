@@ -118,6 +118,8 @@ function drawSpeed() {
   if (!rep.mhz) return;
   drawClock(rep.mhz, $("j-clock"));
   const why = speedWhy(rep.mhzWhy);
+  // Asleep it's only up for a few ms at every blink, and tells every 12 s.
+  if (rep.sleptMs) return void ($("j-clockn").textContent = "Asleep, up for a moment at each blink. New figures every 12 s");
   $("j-clockn").textContent = rep.mhzTop > rep.mhz ? `Up to ${rep.mhzTop} MHz in the last second${why ? `: ${why.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())}` : ""}` : why;
 }
 const H = 190, L = 58, B = 26, T = 10;
