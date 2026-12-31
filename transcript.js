@@ -198,8 +198,7 @@ function sources() {
 
 async function start() {
   const cur = api.current();
-  if (!cur) return msg("Connect an Echo Bridge first (Connect, at the top).", "note");
-  if (cur.info.device !== "EchoBridgeV2") return msg("Transcripts need an Echo Bridge on the cable.", "note");
+  if (!cur) return msg("Connect a unit first (Connect, at the top).", "note");
   ensureWorker();
   try {
     await cur.link.send(`vox on ${sources()}\r`);
