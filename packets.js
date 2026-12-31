@@ -85,11 +85,14 @@ export function decodeStatus(p, head) {
     r.plug.phone = (plug >> 3) & 1;
     r.plug.usb = (plug >> 4) & 1;
   }
-  IN_KEYS.forEach((k, i) => lvl(i8(18 + i)) !== undefined && (r.in[k] = i8(18 + i)));
-  OUT_KEYS.forEach((k, i) => lvl(i8(23 + i)) !== undefined && (r.out[k] = i8(23 + i)));
-  ALC_KEYS.forEach((k, i) => i8(28 + i) !== NA8 && (r.alc[k] = i8(28 + i) / 2));
+  // Without the port, its level and gain mean nothing (a Phone's radio, Sam, 2026-12-31).
+  const has = (k) => (k !== "radio" || caps & 1) && (k !== "cell" || caps & 2);
+  IN_KEYS.forEach((k, i) => has(k) && lvl(i8(18 + i)) !== undefined && (r.in[k] = i8(18 + i)));
+  OUT_KEYS.forEach((k, i) => has(k) && lvl(i8(23 + i)) !== undefined && (r.out[k] = i8(23 + i)));
+  ALC_KEYS.forEach((k, i) => has(k) && i8(28 + i) !== NA8 && (r.alc[k] = i8(28 + i) / 2));
   ERLE_KEYS.forEach((k, i) => {
     const e = u8(32 + i);
+    if (k === "spk" && e === 255 && !(caps & 3)) return; // a Phone has none
     if (e !== 254) r.erle[k] = e === 255 ? null : e / 2;
   });
   if (caps & 8 && u8(35) !== 0xff) r.beam = { on: u8(35) >> 7, az: (u8(35) & 7) * 45, spread: u8(36) / 10, sw: u8(37) };
