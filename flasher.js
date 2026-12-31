@@ -9,12 +9,9 @@
 import { ESPLoader, Transport } from "./vendor/esptool-js-0.5.7.js";
 import { initMonitor } from "./monitor.js";
 import { deviceIcon } from "./icons.js";
+import { EFUSE_PSRAM, EFUSE_USER_DATA, FILES as DEVICES, decodeId, fileFor, idName, idOf, psramMb } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
-const DEVICES = {
-  EchoBridgeV2: { name: "Echo Bridge V2", flashKb: 4096 },
-  EchoPhoneV2: { name: "Echo Phone V2", flashKb: 16384 },
-};
 // CP2102N (Echo Bridge computer port) and the ESP32-S3's own USB (Echo Phone).
 const FILTERS = [
   { usbVendorId: 0x10c4, usbProductId: 0xea60 },
@@ -22,6 +19,11 @@ const FILTERS = [
   // USB-serial adapters on the Echo Phone's debug header, for us: FTDI, CH340, Prolific.
   { usbVendorId: 0x0403 }, { usbVendorId: 0x1a86 }, { usbVendorId: 0x067b },
 ];
+// The firmware file the board needs: from its burned-in ID, and without one the same as
+// what's on it. "" = this page has none for that board.
+const boardOf = (i) => (idOf(i) ? fileFor(idOf(i)) || "" : i.hwwait ? "" : i.device);
+const devName = (tag) => DEVICES[tag]?.name || tag;
+const unitTitle = (i) => (idOf(i) ? idName(idOf(i)) : devName(i.device));
 const CONFIRM_S = 20; // fw_update.cpp CONFIRM_MS
 const PROMPTS_ADDR = 0x2d0000; // partitions.csv "prompts"
 
@@ -298,10 +300,10 @@ function setStep(n, doneUpTo) {
 }
 
 function showDevice() {
-  const d = DEVICES[info.device] || { name: info.device };
+  const dev = boardOf(info), d = { name: unitTitle(info) };
   const pend = info.state === "pending";
-  $("devbox").innerHTML = `<div class="dev">${deviceIcon(info.device)}<div><b>${esc(d.name)}</b>
-    <div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
+  $("devbox").innerHTML = `<div class="dev">${deviceIcon(dev)}<div><b>${esc(d.name)}</b>
+    <div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span>${info.hwserial ? `<span>Serial <b>${esc(info.hwserial)}</b></span>` : ""}</div>${info.hwwait ? `<p class="msg bad">The firmware on it (${esc(devName(info.device))}) isn't for this board, so it hasn't started. Install the right one below.</p>` : ""}</div></div>`;
   drawUnitBar();
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -315,7 +317,7 @@ function msg1(text, kind) {
 }
 function drawUnitBar() {
   const on = !!(link?.alive && info);
-  const d = on ? DEVICES[info.device] || { name: info.device } : null;
+  const d = on ? { name: unitTitle(info) } : null;
   $("unitbar").classList.toggle("on", on);
   $("u-txt").innerHTML = on
     ? `<b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><small>Firmware ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
@@ -349,8 +351,8 @@ async function connect() {
       msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
       return;
     }
-    if (!DEVICES[info.device]) {
-      msg1(`This unit reports "${info.device}", which this page doesn't know.`, "bad");
+    if (!DEVICES[boardOf(info)]) {
+      msg1(idOf(info) ? `This is an ${idName(idOf(info))}. This page has no firmware for it yet.` : info.hwwait ? "The firmware on this unit is for a different ESP32 module, and the board has no hardware ID that says which one it needs. Use the Recovery install on the Update tab." : `This unit reports "${info.device}", which this page doesn't know.`, "bad");
       return;
     }
     await setClock(link);
@@ -399,13 +401,13 @@ async function dropped() {
 
 // ---------------------------------------------------------------- step 2
 function buildChoices() {
-  const latest = latestFor(info.device), beta = betaFor(info.device);
+  const dev = boardOf(info), latest = latestFor(dev), beta = betaFor(dev);
   let h = "";
   if (latest)
     h += `<label class="opt"><input type="radio" name="src" value="latest" checked><span><b>Latest: ${esc(latest.version)}</b><small>${esc(latest.notes || "")}</small></span></label>`;
   if (beta)
     h += `<label class="opt"><input type="radio" name="src" value="beta" ${latest ? "" : "checked"}><span><b>${/-alpha/.test(beta.version) ? "Alpha" : "Beta"}: ${esc(beta.version)}</b><small>For testing. ${esc(beta.notes || "")}</small></span></label>`;
-  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest || beta ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${info.device === "EchoPhoneV2" ? "EchoPhoneV2" : "EchoBridgeV2"}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
+  h += `<label class="opt"><input type="radio" name="src" value="file" ${latest || beta ? "" : "checked"}><span><b>A file from this computer</b><small>The firmware.bin from a PlatformIO build (.pio/build/${esc(dev)}/firmware.bin).</small><input type="file" id="file" accept=".bin"></span></label>`;
   $("choices").innerHTML = h;
   for (const r of document.querySelectorAll("input[name=src]")) r.addEventListener("change", pick);
   $("file").addEventListener("change", pick);
@@ -419,7 +421,7 @@ async function pick() {
   let data;
   try {
     if (src === "latest" || src === "beta") {
-      const rel = src === "beta" ? betaFor(info.device) : latestFor(info.device);
+      const rel = src === "beta" ? betaFor(boardOf(info)) : latestFor(boardOf(info));
       if (rel.prompts && !+info.promptsmax)
         return msg($("s2msg"), "This release keeps the voice prompts in their own flash area, which this unit doesn't have yet (its flash layout is older). Use \"Recovery: full install\" below once; after that normal updates work.", "bad");
       msg($("s2msg"), "Downloading…");
@@ -437,8 +439,8 @@ async function pick() {
   const p = parseImage(data);
   if (p.error) return msg($("s2msg"), p.error, "bad");
   if (!p.device) return msg($("s2msg"), "This firmware has no device tag, so it's from before the updater existed. Use a newer build.", "bad");
-  if (p.device !== info.device)
-    return msg($("s2msg"), `This firmware is for the ${DEVICES[p.device]?.name || p.device}, but the connected unit is an ${DEVICES[info.device].name}.`, "bad");
+  if (p.device !== boardOf(info))
+    return msg($("s2msg"), `This firmware is for the ${DEVICES[p.device]?.name || p.device}, but the connected unit is an ${devName(boardOf(info))}.`, "bad");
   if (p.size > +info.max) return msg($("s2msg"), `Too big: ${kb(p.size)}, the slot holds ${kb(+info.max)}.`, "bad");
   image = data;
   imageInfo = p;
@@ -511,7 +513,7 @@ async function install() {
     if (after) info = after;
     showDevice();
     if (info.slot === target && info.state === "valid") {
-      msg($("s3msg"), `Done. The ${DEVICES[info.device].name} is running firmware ${fwName(info)}. You can unplug it.`, "ok");
+      msg($("s3msg"), `Done. The ${devName(info.device)} is running firmware ${fwName(info)}. You can unplug it.`, "ok");
       setStep(3, 3);
     } else if (info.slot === prevSlot) {
       msg($("s3msg"), "The new firmware stopped during its first run, so the unit went back to the previous firmware. Nothing is broken; the log below shows what happened.", "bad");
@@ -563,7 +565,7 @@ async function reconnect() {
 }
 
 // ---------------------------------------------------------------- recovery
-let rloader = null, rtransport = null, rguess = "";
+let rloader = null, rtransport = null, rguess = "", rknown = false; // rknown: the board's own ID said so
 async function rconnect() {
   if (busy) return;
   let port;
@@ -588,8 +590,22 @@ async function rconnect() {
     const flashKb = await rloader.getFlashSize();
     const usb = port.getInfo();
     rguess = usb.usbVendorId === 0x10c4 || flashKb === 4096 ? "EchoBridgeV2" : flashKb === 16384 ? "EchoPhoneV2" : "";
+    // The chip's loader can read the burned-in ID with no working firmware at all.
+    const bytes = [];
+    for (let i = 0; i < 8; i++) {
+      const w = await rloader.readReg(EFUSE_USER_DATA + 4 * i);
+      for (let k = 0; k < 4; k++) bytes.push((w >>> (8 * k)) & 255);
+    }
+    const id = decodeId(bytes), mb = psramMb(await rloader.readReg(EFUSE_PSRAM));
+    rknown = id.state === "ok";
+    if (rknown) {
+      rguess = fileFor(id);
+      if (!rguess) throw new Error(`this is an ${idName(id)}, and this page has no firmware for it yet`);
+      if (mb && mb !== DEVICES[rguess].psramMb) throw new Error(`its ID says ${idName(id)}, but it has a different ESP32 module than that board`);
+      $("rdevice").value = rguess;
+    }
     if (!$("rdevice").value && rguess) $("rdevice").value = rguess;
-    msg($("rmsg"), `Found an ESP32-S3 with ${flashKb / 1024} MB flash` + (rguess ? `: looks like an ${DEVICES[rguess].name}.` : ". Pick the device."), "ok");
+    msg($("rmsg"), `Found an ESP32-S3 with ${flashKb / 1024} MB flash` + (rknown ? `. Its hardware ID says ${idName(id)}, serial ${id.serial}.` : rguess ? `: looks like an ${DEVICES[rguess].name}.` : ". Pick the device."), "ok");
     $("rinstall").disabled = false;
   } catch (e) {
     msg($("rmsg"), "Couldn't start the loader: " + e.message + ". Echo Phone: unplug, hold Talk, plug in, let go, try again.", "bad");
@@ -605,7 +621,7 @@ async function rinstall() {
   const dev = $("rdevice").value || rguess;
   if (!dev) return msg($("rmsg"), "Pick the device first.", "bad");
   if (rguess && dev !== rguess)
-    return msg($("rmsg"), `This unit looks like an ${DEVICES[rguess].name} (USB chip and flash size), not an ${DEVICES[dev].name}. Pick ${DEVICES[rguess].name}.`, "bad");
+    return msg($("rmsg"), `This unit ${rknown ? "is" : "looks like"} an ${DEVICES[rguess].name} (${rknown ? "its hardware ID" : "USB chip and flash size"}), not an ${DEVICES[dev].name}. Pick ${DEVICES[rguess].name}.`, "bad");
   const rel = latestFor(dev) || releasesFor(dev)[0];
   if (!rel?.bootloader || !rel?.partitions) return msg($("rmsg"), `No recovery files for the ${DEVICES[dev].name} on this site yet.`, "bad");
   busy = true;

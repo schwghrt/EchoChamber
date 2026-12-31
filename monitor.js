@@ -13,6 +13,7 @@
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
 import { initTests, testsOnLine } from "./tests.js";
+import { boardGone, initBoards } from "./boards.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
 import { initPaths, takePaths, clearPaths, pathsRestarted } from "./audio-paths.js";
@@ -822,7 +823,7 @@ async function sendFrame(e) {
 // "LOG END <count> boot <current boot>" (src/telemetry/elog.cpp).
 const CODE_NAMES = {
   0x0001: "Start", 0x0002: "Log cleared",
-  0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back", 0x0013: "No voice prompts", 0x0014: "Voice prompts written", 0x0015: "Low memory",
+  0x0010: "Update written", 0x0011: "Update confirmed", 0x0012: "Update went back", 0x0013: "No voice prompts", 0x0014: "Voice prompts written", 0x0015: "Low memory", 0x0016: "Hardware ID",
   0x0100: "Ship mode", 0x0101: "Battery low", 0x0102: "Off while on USB", 0x0103: "Battery cut (power lost)", 0x0104: "Standby got stuck", 0x0105: "Not going to sleep",
   0x0200: "Codec set up again", 0x0201: "Codec gave up", 0x0202: "Audio trouble", 0x0203: "Audio clock wrong", 0x0204: "Codec clock changed",
   0x0300: "PTT stuck", 0x0301: "Radio send limit",
@@ -877,6 +878,7 @@ function details(e) {
     case 0x0002: return `${p[0]} entries erased`;
     case 0x0010: return `${(p[0] / 1024).toFixed(0)} KB`;
     case 0x0015: return `${Math.floor(p[0] / 1024)} KB free at the lowest, ${Math.floor(p[1] / 1024)} KB when it was noticed, biggest piece ${Math.floor(p[2] / 1024)} KB`;
+    case 0x0016: return p[0] ? `serial ${p[0]}` : "";
     case 0x0100: return ["", "power button", "idle on battery", "battery critical", "USB unplugged while off"][p[0]] || "";
     case 0x0101: return `${p[0]} %, ${(p[1] / 1000).toFixed(2)} V`;
     case 0x0105: return `unused for ${p[0]} min`;
@@ -1016,6 +1018,7 @@ function loadSettings() {
 export function initMonitor(hooks) {
   api = hooks;
   initTests(hooks);
+  initBoards(hooks);
   initLoop();
   initPaths(() => (mode === "demo" ? null : api.current()?.link), () => dozing());
   initSleep(hooks);
@@ -1113,6 +1116,7 @@ function onConnected() {
   if (tab === "settings") loadSettings();
 }
 function onDisconnected() {
+  boardGone();
   terminalConnected(false);
   localId = null; // the next unit on the cable may be another one
   clearInterval(keepTimer);

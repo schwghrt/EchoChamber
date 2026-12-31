@@ -756,7 +756,7 @@ function saveReport() {
 function savePdf() {
   if (!run) return;
   const when = run.ended || run.started;
-  $("x-printline").textContent = `${run.unit?.device || "unit"}${run.unit?.date ? ", firmware " + run.unit.date + " " + (run.unit.time || "") : ""} · tested ${when.toLocaleString()}${run.demo ? " · SAMPLE DATA" : ""}`;
+  $("x-printline").textContent = `${run.unit?.device || "unit"}${run.unit?.hwserial ? `, Rev ${run.unit.hwrev}, serial ${run.unit.hwserial}` : ""}${run.unit?.date ? ", firmware " + run.unit.date + " " + (run.unit.time || "") : ""} · tested ${when.toLocaleString()}${run.demo ? " · SAMPLE DATA" : ""}`;
   const title = document.title;
   document.title = `echo-test-${run.unit?.device || "unit"}-${stamp()}`;  // the PDF's file name
   window.print();

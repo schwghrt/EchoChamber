@@ -35,6 +35,8 @@ const SHELL = [
   "mainloop.js",
   "packets.js",
   "tests.js",
+  "hwid.js",
+  "boards.js",
   "terminal.js",
   "transcript.js",
   "transcribe-worker.js",

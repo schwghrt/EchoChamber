@@ -40,6 +40,12 @@ layout, or a unit whose firmware can't answer. It guesses the device from the
 USB chip and flash size (Bridge: CP2102N, 4 MB; Phone: ESP32-S3 USB, 16 MB).
 Echo Phone: hold Talk while plugging in. Recovery erases saved settings.
 
+## Hardware ID
+
+A board with a burned-in ID gets the firmware its ID asks for (type, version, PCB revision: `FILES` in
+`hwid.js`), not the one that matches what's on it. The Hardware ID card on the Self-test tab (`boards.js`)
+shows the ID, burns one, and keeps the serial list. All about it: [docs/hardware-id.md](../../docs/hardware-id.md).
+
 ## Self-test
 
 The Self-test tab tests the whole unit (Echo Bridge; the Echo Phone has no
