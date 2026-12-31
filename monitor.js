@@ -551,6 +551,9 @@ function onLine(line, sample = false) {
   }
   if (!mode && !logReading) return;
   if (mode === "live") pingLine(line);
+  // After 3 min asleep without a keepalive a unit on battery stops its reports, so we'd
+  // never hear that it woke. It still says so in words.
+  if (mode === "live" && dozing() && Date.now() - lastAt > 3000 && /\[power\] awake \(/.test(line)) resume();
   if (logReading && (m = line.match(/LOG START (\d+)/))) {
     logTotal = +m[1];
     logProgress();
