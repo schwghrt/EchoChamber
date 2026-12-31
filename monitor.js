@@ -582,7 +582,7 @@ function frame(f, hex) {
     const r = decodeLoop(h.payload);
     if (local && r) {
       lastAt = Date.now();
-      takeLoop(mode === "demo" ? sampleTimes(r) : r);
+      takeLoop(mode === "demo" ? sampleTimes(r) : r, DEV[h.dev]);
       takePaths(r, DEV[h.dev]);
     }
     return;

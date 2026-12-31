@@ -58,7 +58,7 @@ const STEPS = [
     ["Measured", "codec_bus::range", (r) => ({ m: [["Cave line", r.level.caveRaw], ["Headset mic", r.level.headsetRaw], ["Mic A", r.level.micA], ["Mic B", r.level.micB], ["Speaker tap", r.level.speakerTap], ["Radio", r.level.radioRaw]] })],
     ["Passed on", "readInputs", (r) => ({
       chips: [["Cave line", true], ["Radio", r.seen.radioRead], ["Headset mic", r.seen.headsetRead], ["Mic A", r.seen.micARead], ["Mic B", r.seen.micBRead], ["Speaker tap", r.seen.tapRead]],
-      n: "Goes on to the next steps. To save time, the radio and headset mic only do when plugged in, and the last three when something needs them, like Talk with the built-in mics.",
+      n: `Goes on to the next steps. To save time, the ${isPhone ? "headset mic only does" : "radio and headset mic only do"} when plugged in, and the last three when something needs them, like Talk with the built-in mics.`,
     })],
     ["Data on the cave line", "modem", (r) => ({
       s: r.seen.dataOut ? on("Sending") : idle("Listening"),
@@ -154,6 +154,16 @@ const STEPS = [
 const FLOOR = -90;
 const pos = (v) => Math.max(0, Math.min(100, ((v - FLOOR) / -FLOOR) * 100));
 let built = false;
+// An Echo Phone shows nothing about a radio or a cell phone (Sam, 2026-12-31): these rows,
+// and what is named so inside the others, stay away.
+let isPhone = false;
+const BRIDGE_ROWS = ["Radio bass cut", "Radio", "To the radio", "Phone", "To the phone"];
+const BRIDGE_PARTS = ["Radio", "Phone", "Cell call", "Tone to the phone"];
+const shows = ([name]) => !isPhone || !BRIDGE_PARTS.includes(name);
+function fitDevice() {
+  for (const s of STEPS) s.rows.forEach(([name], k) => ($(`ar-${s.id}-${k}`).style.display = isPhone && BRIDGE_ROWS.includes(name) ? "none" : ""));
+  $("a-ready").querySelector(".ahead p").textContent = isPhone ? "Opens the right mic." : STEPS.find((s) => s.id === "ready").says;
+}
 const cells = new Map(); // row key -> { state, note, meters, last html }
 function build() {
   if (built) return;
@@ -167,14 +177,15 @@ function build() {
     const el = $(`ar-${s.id}-${k}`);
     cells.set(`${s.id}-${k}`, { state: el.children[1], meters: el.children[2], sHtml: "", keys: "" });
   });
+  fitDevice();
 }
 function drawRow(cell, d) {
   let h = "";
   if (d.s) h += `<span class="chip ${d.s[1]}">${esc(d.s[0])}</span>`;
-  if (d.chips) h += `<span class="chips">${d.chips.map(([t, yes]) => `<span class="chip ${yes ? "on" : ""}">${esc(t)}</span>`).join("")}</span>`;
+  if (d.chips) h += `<span class="chips">${d.chips.filter(shows).map(([t, yes]) => `<span class="chip ${yes ? "on" : ""}">${esc(t)}</span>`).join("")}</span>`;
   if (d.n) h += `<small>${esc(d.n)}</small>`;
   if (h !== cell.sHtml) cell.state.innerHTML = cell.sHtml = h;
-  const m = d.m || [], keys = m.map((x) => x[0]).join();
+  const m = (d.m || []).filter(shows), keys = m.map((x) => x[0]).join();
   if (keys !== cell.keys || (m.length && !cell.meters.children.length)) {
     cell.keys = keys;
     cell.meters.innerHTML = m.map(([name]) => `<span class="lab">${esc(name)}</span><span class="meter"><i></i><b hidden></b></span><span class="val"></span>`).join("");
@@ -297,7 +308,11 @@ function draw(r) {
 }
 
 // One report from the unit (or the sample).
-export function takeLoop(r) {
+export function takeLoop(r, dev = "EchoBridgeV2") {
+  if ((dev === "EchoPhoneV2") !== isPhone) {
+    isPhone = !isPhone;
+    if (built) fitDevice();
+  }
   if (!r) return;
   const at = new Date();
   // A gap: the unit's main loop or the cable was busy. A long one is no loss: a self-test held the
