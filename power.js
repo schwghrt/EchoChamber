@@ -7,7 +7,7 @@
 // On USB the battery feeds nothing, so there's nothing to measure. "Run from the
 // battery" (`onbattery on`) has the charger ignore USB, so it shows live here.
 //
-// On top, as on the Monitor tab (Sam, 2026-12-28): the battery and whether it's
+// On top, as on the Overview tab (Sam, 2026-12-28): the battery and whether it's
 // charging, from STATUS (an Echo Phone sends that too), and the power state.
 
 import { MSG, POWER_USES, encodePowerUse, encodePowerTrend } from "./packets.js";
@@ -18,7 +18,7 @@ const NAME = { asleep: "Asleep", quiet: "Quiet", awake: "Awake, idle or listenin
 const FULL_MAH = 3450; // NCR18650GA, if the gauge doesn't say
 
 let runs = new Map(); // n -> { ...MSG_POWER_USE, at, pts, ptsMs, secs }
-let picked = null, power = null, cell = null, sample = false, api = null, busy = false, hover = null;
+let picked = null, power = null, cell = null, sample = false, api = null, hover = null;
 
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
@@ -76,18 +76,9 @@ function drawCell() {
   $("w-pst").hidden = !power;
   if (power) $("w-pst").innerHTML = powerHtml(power);
 }
-function drawButton() {
-  const cable = !!power?.cable;
-  $("w-bat").hidden = !power || (power.onBattery && !cable);
-  $("w-onbat").textContent = cable ? "Back to USB power" : "Run from the battery";
-  $("w-onbat").className = cable ? "" : "go";
-  $("w-onbat").disabled = busy;
-  $("w-batp").textContent = cable ? "The Bridge ignores USB power and isn't charging. It goes back by itself after an hour, at 10 % battery, or when you unplug it." :
-    "Keeps the cable in but takes the power from the battery, so you can watch the current here. The Bridge behaves as on battery: it dims, goes quiet and sleeps. It doesn't charge meanwhile.";
-}
 function drawRuns() {
   $("w-none").hidden = runs.size > 0;
-  $("w-none").textContent = power?.onBattery ? "Waiting for the first reading." : "Nothing recorded yet: on USB power nothing comes from the battery. Unplug the Bridge for a few minutes, or press the button above.";
+  $("w-none").textContent = power?.onBattery ? "Waiting for the first reading." : "Nothing recorded yet: on USB power nothing comes from the battery. Unplug the Bridge for a few minutes, or tick 'Run from the battery' above.";
   $("w-body").hidden = !runs.size;
   if (!runs.size) return;
   // Live comes first and is always there, gray while nothing is recorded: else a
@@ -234,7 +225,6 @@ function drawTip() {
 function draw() {
   if ($("p-power").hidden || $("w-live").hidden) return;
   drawCell();
-  drawButton();
   drawRuns();
 }
 export const drawPowerTab = draw;
@@ -272,7 +262,7 @@ export function clearPower(isSample = false) {
   sample = isSample;
   runs = new Map();
   picked = power = cell = hover = null;
-  $("w-msg").textContent = $("w-batmsg").textContent = "";
+  $("w-msg").textContent = "";
   $("w-none").hidden = false;
   $("w-body").hidden = true;
 }
@@ -288,30 +278,6 @@ export async function powerLive(link) {
     $("w-msg").className = "msg bad";
     $("w-msg").textContent = "The unit didn't answer. Disconnect and connect to try again.";
   }
-}
-async function onBattery(on) {
-  const link = api?.current()?.link, m = $("w-batmsg");
-  if (sample || !link || busy) return;
-  busy = true;
-  m.textContent = "";
-  drawButton();
-  try {
-    // Asleep, the first characters only wake it.
-    if (power?.state === "asleep" || power?.state === "ready") {
-      await link.send("\r\r\r\r");
-      await new Promise((ok) => setTimeout(ok, power?.state === "ready" ? 5000 : 1000));
-      await link.send("\r");
-    }
-    await link.send(on ? "onbattery on\r" : "onbattery off\r");
-    const r = await link.waitFor(/ONBATTERY (can't: .*|on\b.*|off\b.*)/, 4000);
-    m.className = "msg note";
-    if (/^can't/.test(r[1])) m.textContent = `Can't run from the battery: ${r[1].slice(7).trim()}.`;
-  } catch {
-    m.className = "msg bad";
-    m.textContent = "The unit didn't answer. Try again.";
-  }
-  busy = false;
-  drawButton();
 }
 function save() {
   if (!runs.size) return;
@@ -331,7 +297,6 @@ function save() {
 export function initPower(hooks) {
   api = hooks;
   $("w-save").addEventListener("click", save);
-  $("w-onbat").addEventListener("click", () => onBattery(!power?.cable));
   const box = $("w-chart"), at = (e) => {
     if (!geo) return;
     const f = ((e.clientX - box.getBoundingClientRect().left) / box.clientWidth) * geo.W;

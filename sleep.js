@@ -218,10 +218,13 @@ function save() {
 
 // ---------------------------------------------------------------- in and out
 let sample = false, api = null;
-// The two tick boxes are on this tab and on the Power tab (Sam, 2026-12-30).
-// Both pairs show what the unit reports, whichever one was clicked.
-const usbBoxes = () => [$("z-usb"), $("w-sleepusb")], fastBoxes = () => [$("z-fast"), $("w-fast")];
+// The three tick boxes are on this tab and on the Power tab (Sam, 2026-12-30 and 31).
+// Both sets show what the unit reports, whichever one was clicked.
+const usbBoxes = () => [$("z-usb"), $("w-sleepusb")], fastBoxes = () => [$("z-fast"), $("w-fast")], batBoxes = () => [$("z-onbat"), $("w-onbat")];
+let batWant = null; // what was clicked, until the unit reports it
 function drawTicks() {
+  // On battery without a cable there's nothing to choose.
+  for (const b of batBoxes()) (b.checked = batWant ?? !!power?.cable), (b.disabled = batWant != null), (b.closest("label").hidden = !power || (power.onBattery && !power.cable));
   for (const b of usbBoxes()) (b.checked = !!power?.sleepOnUsb), (b.closest("label").hidden = !power || (power.onBattery && !power.sleepOnUsb));
   for (const b of fastBoxes()) (b.checked = !!rep?.fast), (b.closest("label").hidden = rep?.fast == null);
 }
@@ -249,12 +252,14 @@ export function takeSleepLog(e) {
 }
 export function takeSleepPower(p) {
   power = p;
+  if (batWant === !!p.cable) batWant = null;
   drawTicks();
   draw();
 }
 export function clearSleep(isSample = false) {
   sample = isSample;
-  rep = power = null;
+  rep = power = batWant = null;
+  sayBat("");
   entries.clear();
   drawnKey = "";
   drawTicks();
@@ -276,17 +281,43 @@ export async function sleepLive(link) {
     $("z-msg").textContent = "The unit didn't answer. Disconnect and connect to try again.";
   }
 }
+// Asleep, the first characters only wake it.
+async function wake(link) {
+  if (power?.state !== "asleep" && power?.state !== "ready") return;
+  await link.send("\r\r\r\r");
+  await new Promise((ok) => setTimeout(ok, power?.state === "ready" ? 5000 : 1000));
+  await link.send("\r");
+}
+function sayBat(text, look = "note") {
+  for (const id of ["z-batmsg", "w-batmsg"]) ($(id).className = `msg ${look}`), ($(id).textContent = text);
+}
+async function runOnBattery(on) {
+  const link = api?.current()?.link;
+  if (sample || !link || batWant != null) return drawTicks();
+  batWant = on;
+  sayBat("");
+  drawTicks();
+  let ok = false;
+  try {
+    await wake(link);
+    await link.send(`onbattery ${on ? "on" : "off"}\r`);
+    const r = await link.waitFor(/ONBATTERY (can't: .*|on\b.*|off\b.*)|unknown command/, 4000);
+    ok = /^o/.test(r[1] || "");
+    if (!r[1]) sayBat("This unit's firmware can't do this yet. Update it first.");
+    else if (!ok) sayBat(`Can't run from the battery: ${r[1].slice(7).trim()}.`);
+  } catch {
+    sayBat("The unit didn't answer. Try again.", "bad");
+  }
+  if (ok) await new Promise((done) => setTimeout(done, 3000)); // its report comes meanwhile
+  batWant = null;
+  drawTicks();
+}
 async function standby(what) {
   if (sample) return;
   const link = api?.current()?.link;
   if (!link) return;
   try {
-    // Asleep, the first characters only wake it.
-    if (power?.state === "asleep" || power?.state === "ready") {
-      await link.send("\r\r\r\r");
-      await new Promise((ok) => setTimeout(ok, power?.state === "ready" ? 5000 : 1000));
-      await link.send("\r");
-    }
+    await wake(link);
     await link.send(`standby ${what}\r`);
   } catch {}
 }
@@ -294,6 +325,7 @@ export function initSleep(hooks) {
   api = hooks;
   $("z-save").addEventListener("click", save);
   $("z-false").addEventListener("change", (e) => ((onlyFalse = e.target.checked), draw()));
+  for (const b of batBoxes()) b.addEventListener("change", () => runOnBattery(b.checked));
   for (const b of usbBoxes()) b.addEventListener("change", () => standby(b.checked ? "usb" : "usb off"));
   for (const b of fastBoxes()) b.addEventListener("change", () => standby(b.checked ? "fast" : "fast off"));
   setInterval(() => {

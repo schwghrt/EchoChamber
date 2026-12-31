@@ -311,7 +311,7 @@ table.tasks .warnc{color:var(--red)}
 .batt.low i{background:var(--clay)}.batt.crit i{background:var(--red)}
 #w-chg .chip{font-size:17px;padding:5px 14px}#w-pst{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .wbat{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-.wbat[hidden],.zkey[hidden]{display:none}
+.zkey[hidden]{display:none}
 .wbat p{flex:1 1 300px;margin:0;font-size:14.5px;color:var(--mute)}
 .wruns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .wruns button{min-height:40px;padding:7px 14px;font-size:14px;font-weight:500}
@@ -633,13 +633,13 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
     <div class="debug" role="presentation">
       <span aria-hidden="true">Debug</span>
-      <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Monitor</button>
-      <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio</button>
-      <button role="tab" id="t-paths" aria-controls="p-paths" aria-selected="false">Audio paths</button>
-      <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
-      <button role="tab" id="t-power" aria-controls="p-power" aria-selected="false">Power</button>
-      <button role="tab" id="t-line" aria-controls="p-line" aria-selected="false">Cave line</button>
+      <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Overview</button>
       <button role="tab" id="t-loop" aria-controls="p-loop" aria-selected="false">Main loop</button>
+      <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio task</button>
+      <button role="tab" id="t-paths" aria-controls="p-paths" aria-selected="false">Audio paths</button>
+      <button role="tab" id="t-power" aria-controls="p-power" aria-selected="false">Power</button>
+      <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
+      <button role="tab" id="t-line" aria-controls="p-line" aria-selected="false">Cave line</button>
       <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
       <button role="tab" id="t-terminal" aria-controls="p-terminal" aria-selected="false">Terminal</button>
     </div>
@@ -741,7 +741,7 @@ svg.beamdial .mic{fill:var(--ink)}
 
   <div role="tabpanel" id="p-monitor" aria-labelledby="t-monitor" hidden>
     <div class="panel connectbox" id="m-connect">
-      <h2>Live monitor</h2>
+      <h2>Overview</h2>
       <p class="sub" style="margin:0 0 14px">Shows what the unit is doing right now: battery, the cave line, who is talking, audio levels, echo cancellers and everything plugged in. It doesn't change anything on the unit.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: the live view starts by itself.</p>
       <div class="row"><button id="m-demo">Show sample data</button></div>
@@ -773,7 +773,7 @@ svg.beamdial .mic{fill:var(--ink)}
 
   <div role="tabpanel" id="p-audio" aria-labelledby="t-audio" hidden>
     <div class="panel connectbox" id="a-connect">
-      <h2>Audio loop</h2>
+      <h2>Audio task</h2>
       <p class="sub" style="margin:0 0 14px">Every 10 ms the Bridge goes through six steps: read, look, get ready, clean, mix and send. This shows what each of them is doing, 10 times a second. Watching doesn't change the sound.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="a-demo">Show sample data</button></div>
@@ -854,6 +854,8 @@ svg.beamdial .mic{fill:var(--ink)}
         <section class="panel card" aria-labelledby="h-znow"><h3 id="h-znow">Right now</h3>
           <div id="z-state"></div>
           <div class="zcount" id="z-count"><div class="zbar"><i id="z-bar"></i><b id="z-barq"></b></div><div class="zmarks" aria-hidden="true"><span id="z-q"></span><span id="z-s"></span></div><p id="z-unused"></p></div>
+          <label class="zusb"><input type="checkbox" id="z-onbat"><span>Run from the battery<small>With the cable in, to see here what it does on battery and how much it draws. It dims, goes quiet and sleeps, and doesn't charge. Ends by itself after an hour, at 10 % battery, when you unplug it or when it restarts.</small></span></label>
+          <div class="msg" id="z-batmsg" role="status"></div>
           <label class="zusb"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
           <label class="zusb"><input type="checkbox" id="z-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
         </section>
@@ -893,16 +895,16 @@ svg.beamdial .mic{fill:var(--ink)}
         <div class="batt" id="w-gauge" aria-hidden="true"><i></i></div>
         <div class="wtop" id="w-cellt"></div>
         <div id="w-pst" hidden></div>
+        <label class="zusb" hidden><input type="checkbox" id="w-onbat"><span>Run from the battery<small>With the cable in, to see here what it does on battery and how much it draws. It dims, goes quiet and sleeps, and doesn't charge. Ends by itself after an hour, at 10 % battery, when you unplug it or when it restarts.</small></span></label>
+        <div class="msg" id="w-batmsg" role="status"></div>
         <label class="zusb" hidden><input type="checkbox" id="w-sleepusb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
         <label class="zusb" hidden><input type="checkbox" id="w-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
       </section>
       <section class="panel card" aria-labelledby="h-wrun"><h3 id="h-wrun">Battery use</h3>
-        <div class="wbat" id="w-bat" hidden><button id="w-onbat"></button><p id="w-batp"></p></div>
-        <div class="msg" id="w-batmsg" role="status"></div>
         <p id="w-none" class="wfacts"></p>
         <div id="w-body" hidden>
           <div class="wruns" id="w-runs" role="group" aria-label="Which run"></div>
-          <p class="wusb" id="w-usb" hidden><b>Not live: on USB power.</b> This graph is from an earlier run. To see it live, unplug the Bridge or press "Run from the battery" above.</p>
+          <p class="wusb" id="w-usb" hidden><b>Not live: on USB power.</b> This graph is from an earlier run. To see it live, unplug the Bridge or tick "Run from the battery" above.</p>
           <div class="wtop" id="w-sum"></div>
           <p class="wfacts" id="w-facts" style="margin-top:12px"></p>
           <div id="w-chart"></div>

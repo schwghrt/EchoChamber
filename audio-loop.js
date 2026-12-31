@@ -1,4 +1,4 @@
-// Audio tab (Sam, 2026-12-27: "some sort of status for each of the steps,
+// Audio task tab (Sam, 2026-12-27: "some sort of status for each of the steps,
 // indicating what the flags/states are"): what every step of the Bridge's
 // audio loop is doing, live. The steps are the ones in audioTask(),
 // src/audio/audio.cpp. After `mon audio on` the unit sends MSG_LOOP 10 times a

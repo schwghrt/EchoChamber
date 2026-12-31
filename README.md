@@ -60,7 +60,7 @@ what moved. Page: `tests.js`.
 
 ## Live monitor, network view and Echo Bus
 
-The Monitor and Network tabs use the same USB connection. The page sends
+The Overview and Network tabs use the same USB connection. The page sends
 `mon on` (again every 60 s; the unit stops by itself 180 s after the last
 one) and `mon off` when you leave those tabs. Code: `src/telemetry/`, page:
 `monitor.js` and `packets.js`. Open the page with `?demo` for sample data.
