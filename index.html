@@ -444,6 +444,13 @@ table.logt small{display:block;color:var(--mute)}
 .gnode.gone{--k:#3a4442}.gnode.gone .devicon :not(.box,g){opacity:.3}
 .gnode:is(.talk,.ring,.rung) .gicon::before{content:"";position:absolute;inset:-14px;border-radius:24px;background:var(--k);opacity:.2;animation:gpulse 1.4s ease-in-out infinite}
 @keyframes gpulse{50%{opacity:.42}}
+/* Ringing is wilder than talking (Sam, 2026-12-31): the phone shakes under a quick, brighter glow, and whoever rings sends out waves */
+.gnode:is(.ring,.rung) .gicon::before{opacity:.3;animation:gring .5s ease-in-out infinite}
+@keyframes gring{50%{opacity:.7}}
+.gnode:is(.ring,.rung) .gicon svg{animation:gshake 1s linear infinite}
+@keyframes gshake{0%,64%,100%{transform:none}4%,20%,36%,52%{transform:rotate(-7deg)}12%,28%,44%,60%{transform:rotate(7deg)}}
+.gnode.ring .gicon::after{content:"";position:absolute;inset:-14px;border-radius:24px;box-shadow:0 0 0 3px var(--k);pointer-events:none;animation:gwave 1s ease-out infinite}
+@keyframes gwave{from{transform:scale(.9);opacity:1}to{transform:scale(1.4);opacity:0}}
 .gtext{display:grid;gap:5px;justify-items:center;padding:0 6px}
 .gtext b{font:800 18px/1.2 Archivo,sans-serif;overflow-wrap:anywhere}
 .gtext small{color:var(--mute);font-size:13px;line-height:1.4}
@@ -472,7 +479,7 @@ table.logt small{display:block;color:var(--mute)}
 .down .gseg.open{background-image:repeating-linear-gradient(#46524f 0 8px,transparent 8px 16px)}
 .down .gseg::before,.down .gseg::after{background-size:14px 23px;animation-name:gy}
 @keyframes gy{to{background-position:0 23px}}
-@media(prefers-reduced-motion:reduce){.gseg.glow,.gseg::before,.gseg::after,.gnode .gicon::before{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.gseg.glow,.gseg::before,.gseg::after,.gnode .gicon::before,.gnode .gicon::after,.gnode .gicon svg{animation:none!important}}
 /* Self-test */
 .suites{display:grid;gap:8px}
 .suite{background:var(--rock2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
