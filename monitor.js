@@ -901,7 +901,7 @@ async function clearLog() {
 }
 
 // Settings tab (Sam, 2026-12-20): values the user picks, saved on the unit
-// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180 phoneawake=off quietclock=40 lights=levels levelcolors=off").
+// (console `user`, reply "USER sidetone=on sidetonedb=-6.0 quiet=60 sleep=180 phoneawake=off quietclock=40 lights=original levelcolors=off").
 const USER_RE = /^\s*USER (.*)$|unknown command/;
 // Quiet and sleep times, seconds (Sam, 2026-12-27: a logarithmic scale). Each
 // slider steps through round times that grow by about the same factor. The unit
@@ -953,7 +953,7 @@ function showUser(line) {
   for (const r of document.getElementsByName("s-li")) r.checked = r.value === kv.lights;
   $("s-lc").hidden = !kv.levelcolors;
   $("s-lc-on").checked = kv.levelcolors === "on";
-  $("s-lc-on").disabled = kv.lights === "levels"; // it has its own colors
+  $("s-lc-on").disabled = ["original", "levels"].includes(kv.lights); // they have their own colors
   $("s-form").hidden = false;
 }
 async function userCmd(cmd, note) {
