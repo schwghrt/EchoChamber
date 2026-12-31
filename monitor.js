@@ -335,6 +335,7 @@ function heardFrame(h) {
   u.n++;
   if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
   else if (h.msg === MSG.AUDIO) (u.audio = decodeAudio(h.payload) || u.audio), (u.audioAt = u.at);
+  else if (h.msg === MSG.RING) u.ringAt = u.at;
   else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
   else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
   heard.set(h.id, u);
@@ -398,12 +399,16 @@ function card(id, now) {
 // were first heard. Their talk comes from AUDIO alone (every 2 s while it lasts, and
 // at the end): STATUS is 30 s old by the time the next one comes.
 const AUDIO_LATE_MS = 5000;
+// A unit says "ring coming" (MSG_RING) just before it rings, but not when it stops. So it's
+// the one ringing for as long as this unit hears the ring; a ring lasts 5 s at most.
+const RING_SOON_MS = 1500, RING_LAST_MS = 7000;
 function mapOthers(now = Date.now()) {
+  const ringFor = units.get(localId)?.rec?.ring === "in" ? RING_LAST_MS : RING_SOON_MS;
   return [...heard].filter(([id]) => id !== localId).map(([id, u]) => {
     const a = u.audio && now - u.audioAt < AUDIO_LATE_MS ? u.audio : null, t = a?.talk || 0, b = u.bat || (u.st?.bat.in ? { pct: u.st.bat.pct, charging: u.st.bat.chg === "charging" } : null);
     const plug = u.audio ? u.audio.plug : null;
     return {
-      id, dev: u.dev, name: nameOf(id), at: u.at, late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
+      id, dev: u.dev, name: nameOf(id), at: u.at, ring: u.ringAt && now - u.ringAt < ringFor ? "out" : "", late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
       talk: { ptt: t & 3, hs: t & 2, radio: t & 8, call: t & 16, caller: a?.ports.some((p) => p.name === "cell" && p.receiving) },
       batt: b?.pct == null ? null : b, plug: plug == null ? u.st?.plug : { hs: plug & 1, radio: plug & 2, phone: plug & 8 },
     };
@@ -412,9 +417,9 @@ function mapOthers(now = Date.now()) {
 // An Echo Phone V1 for the sample data (Sam, 2026-12-31). A real one sends no data and
 // can't be told from a legacy phone yet; its ring may give it away (docs/todo.md).
 let v1At = 0;
-function sampleV1(r) {
-  if (r.ring === "in") v1At = Date.now(); // it's the one that rings
-  return { id: "V1", dev: "EchoPhoneV1", at: v1At, ring: r.ring === "in" ? "out" : "", talk: {} };
+function sampleV1(rings) {
+  if (rings) v1At = Date.now();
+  return { id: "V1", dev: "EchoPhoneV1", at: v1At, ring: rings ? "out" : "", talk: {} };
 }
 function mapState() {
   const r = localId && units.get(localId)?.rec;
@@ -423,7 +428,9 @@ function mapState() {
     id: localId, dev: r.dev, name: nameOf(localId), local: true, at: lastAt, asleep: power?.state === "asleep", ring: r.ring,
     talk: { ...r.talk, caller: r.in?.cell > -50 }, plug: r.plug, batt: r.bat.in && r.bat.pct != null ? { pct: r.bat.pct, charging: r.bat.chg === "charging" } : null,
   };
-  return { units: [here, ...mapOthers(), ...(mode === "demo" ? [sampleV1(r)] : [])], line: r.line };
+  const others = mapOthers();
+  if (mode === "demo") others.push(sampleV1(r.ring === "in" && !others.some((u) => u.ring)));
+  return { units: [here, ...others], line: r.line };
 }
 
 // ---------------------------------------------------------------- ping
@@ -621,7 +628,7 @@ function frame(f, hex) {
     }
     busLine(local ? "mon" : "bus", h.id, `${h.type} #${h.seq}`, brief(r) + raw);
   } else {
-    if (h.msg === MSG.BATTERY || h.msg === MSG.AUDIO || h.msg === MSG.HELLO || h.msg === MSG.TEXT) heardFrame(h);
+    if (h.msg === MSG.BATTERY || h.msg === MSG.AUDIO || h.msg === MSG.HELLO || h.msg === MSG.TEXT || h.msg === MSG.RING) heardFrame(h);
     busLine("bus", h.id, `${h.type} #${h.seq}`, describeFrame(h) + raw);
   }
 }
@@ -1163,6 +1170,8 @@ function startDemo() {
         asleep: [],
       }[phase];
       for (const e of ev) addEvent(e);
+      // Main shaft and the V1 phone, which can't announce it, take turns to ring.
+      if (phase === "ringin" && s % 120 < 60 && heard.has(others[0].id)) onLine("BUS " + toHex(encodeFrame(MSG.RING, new Uint8Array([0x88, 0x13]), others[0].id, others[0].dev, step & 255)));
       lastPhase = phase;
     }
     const pow = {

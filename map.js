@@ -82,6 +82,7 @@ function facts(u) {
     (plugged ? `<small>${esc(plugged[0].toUpperCase() + plugged.slice(1))} plugged in</small>` : "");
 }
 
+const who = (u) => (u.dev === "legacy" ? "a legacy phone" : u.dev === "EchoPhoneV1" ? "an Echo Phone V1" : u.name || `${KIND[u.dev] || ""} ${u.id}`.trim());
 let shape = "";
 const put = (el, h) => el._h !== h && (el.innerHTML = el._h = h);
 const look = (el, c) => el.className !== c && (el.className = c); // 4 times a second: only what changed
@@ -123,10 +124,10 @@ export function drawMap(s) {
     segs.forEach((el, i) => ((el.style.top = `${mid[i]}px`), (el.style.height = `${(mid[i + 1] ?? mid[i] + 110) - mid[i]}px`)));
   }
 
-  const talkers = units.filter((_, i) => states[i][1] === "talk").map((u) => (u.dev === "legacy" ? "a legacy phone" : u.name || `${KIND[u.dev] || ""} ${u.id}`.trim()));
+  const talkers = units.filter((_, i) => states[i][1] === "talk").map((u) => who(u));
   const ringer = units.find((u) => u !== here && u.ring === "out");
   const say = here.asleep ? "This device is asleep, so it doesn't hear the others."
-    : here.ring === "in" ? `${ringer ? `An ${KIND[ringer.dev]}` : "Someone"} is ringing.`
+    : here.ring === "in" ? `${ringer ? who(ringer) : "Someone"} is ringing.`
     : here.ring === "out" ? "This device is ringing the line."
     : talkers.length ? `${talkers.join(" and ")} ${talkers.length > 1 ? "are" : "is"} talking.`
     : voiceOn ? "Someone is talking."
