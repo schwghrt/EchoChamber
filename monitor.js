@@ -583,7 +583,7 @@ function frame(f, hex) {
     if (local && r) {
       lastAt = Date.now();
       takeLoop(mode === "demo" ? sampleTimes(r) : r);
-      takePaths(r);
+      takePaths(r, DEV[h.dev]);
     }
     return;
   }

@@ -1,12 +1,14 @@
 // Audio paths tab (Sam, 2026-12-28: "some way to visualize the audio paths and
 // when they're open and what everything is doing in the path"): a live drawing
-// of the Bridge. Every input is a row on the left, every output a row on the
+// of the unit. Every input is a row on the left, every output a row on the
 // right, with the boxes its sound goes through in the order the firmware runs
 // them (mixSamples() and around it, src/audio/audio.cpp). The wires between show
 // who hears whom.
 //
 // It draws the same reports as the Audio tab (MSG_LOOP, 10 a second, see
 // audio-loop.js); that tab has every number, this one the picture.
+//
+// An Echo Phone's drawing has no radio and cell phone rows (Sam, 2026-12-31). See setDevice().
 //
 // A wire is shut (thin, gray), open but quiet (thin, in its voice's color) or
 // carrying sound (thick and moving; thicker is louder).
@@ -125,14 +127,14 @@ const SWITCHES = {
   aec: { off: "aec off", back: "aec on", on: (r) => r.now.lineOn, itself: true },
   haec: { off: "haec off", back: "haec on", on: (r) => r.now.headsetOn, itself: true },
   saec: { off: "saec off", back: "saec on", on: (r) => r.now.speakerOn },
-  alc: { off: "alc off", back: "alc on", on: (r) => r.now.levellersOn, also: "all the levellers on the left: cave line, headset mic, built-in mics and radio" },
+  alc: { off: "alc off", back: "alc on", on: (r) => r.now.levellersOn, also: "all the levellers on the left: cave line, headset mic, built-in mics and radio", phoneAlso: "all the levellers on the left: cave line, headset mic and built-in mics" },
   cavegate: { off: "cavegate off", back: "cavegate on", on: (r) => r.now.caveGateOn },
   howl: { off: "howl off", back: "howl on", on: (r) => r.now.howlOn, also: "every squeal cut: cave line, headset mic and built-in mics" },
   beam: { off: "beam off", back: "beam on", on: (r) => (r.seen.builtInOpen ? r.seen.beamOn : null) },
   radiohp: { tune: "radiobass.on", off: "radio hp off", back: "radio hp on", on: (r) => r.now.radioBassCut, normal: false },
   cavetx: { off: "cavetx off", back: "cavetx on", on: (r) => r.now.caveSendLevel },
   radiotx: { off: "radio level off", back: "radio level on", on: (r) => r.now.radioSendLevel },
-  band: { tune: "band.on", off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio" },
+  band: { tune: "band.on", off: "band off", back: "band on", on: (r) => r.now.voiceBand, also: "the voice filters to both the cave line and the radio", phoneAlso: "" },
   hshp: { tune: "hsbass.on", off: "hshp off", back: () => `hshp ${cutoff("hsbass.from", 300)}`, on: (r) => r.now.headsetBassCut, normal: false },
   spkhp: { tune: "spkbass.on", off: "spkhp off", back: () => `spkhp ${cutoff("spkbass.from", 300)}`, on: (r) => r.now.speakerBassCut, normal: false },
   // Back to the level on the Settings tab, not one of our own.
@@ -160,14 +162,15 @@ const normally = (id) => (saved(id) ? saved(id).normal > 0.5 : SWITCHES[id].norm
 const isOn = (id) => known.get(id) ?? normally(id);
 const switched = new Set(); // by us, on this page
 const isChanged = (id) => isOn(id) !== normally(id) && (!SWITCHES[id].itself || switched.has(id));
-const changed = () => Object.keys(SWITCHES).filter(isChanged);
+const drawn = (id) => [...boxes.values()].some((b) => b.stage[4] === id); // the Phone has no radio boxes
+const changed = () => Object.keys(SWITCHES).filter((id) => drawn(id) && isChanged(id));
 
 // ---------------------------------------------------------------- the rows
 // The built-in mics are always there, headset or not, and light up with any sound; the
 // PTT box is what stops it (Sam, 2026-12-29).
 // Stages: [column 0..5, name, what it's for, f, its switch if it has one]. A voice keeps its color all
 // the way. echo: which output comes back into this input.
-const INPUTS = [
+const ALL_INPUTS = [
   { id: "cave", name: "Cave line", who: "The cave line", there: () => true, level: (r) => r.level.caveIn, state: (r) => (r.seen.ringIn ? "Ringing in" : r.seen.lineCheck ? "Line check" : r.now.noPhones ? "No phones on it" : ""), stages: [
     [0, "Echo cancel", "What we send down the wire comes back up it. This takes our own sound out again.", (r) => ({ ...canceller(r, "line", true, "the cave line") }), "aec"],
     [1, "Mute", "Keeps noises that aren't speech off every output: our own line check, and noises another unit warned us about.", (r) => ({ s: r.seen.caveMuted ? "Muted" : "Not needed", look: r.seen.caveMuted ? "warn" : "", door: !r.seen.caveMuted, shut: r.now.caveMuted, out: r.level.caveClean ?? QUIET, n: r.seen.caveMuted ? "Muted until the noise is over." : "The sound goes straight through." })],
@@ -224,9 +227,9 @@ const INPUTS = [
     [0, "Call", "The phone only joins in during a call.", (r) => ({ s: r.now.call ? "In a call" : "Shut", look: r.now.call ? "on" : "", door: r.now.call, shut: !r.now.call, n: r.now.call ? "The phone is in the mix." : "No call." })],
     [1, "Cave gain", "A fixed gain on the way to the cave line only. The headset, speaker and radio get the phone as it comes in.", fixedGain("phoneToCave", "Only the cave line hears the difference.")],
   ] },
-  { id: "own", name: "Bridge's voice", who: "The Bridge", inside: true, there: () => true, level: (r) => (r.seen.ringIn || r.seen.ringOut ? Math.max(r.level.speakerOut ?? QUIET, r.level.headsetOut ?? QUIET) : r.seen.prompt ? r.level.promptMix : QUIET), state: (r) => (r.seen.ringIn || r.seen.ringOut ? "Ring sound" : r.seen.prompt ? "Speaking" : r.seen.testTone ? "Test tone or warning" : "Nothing to say"), stages: [] },
+  { id: "own", name: "Bridge's voice", who: "The Bridge", phoneName: "Phone's voice", phoneWho: "The Phone", inside: true, there: () => true, level: (r) => (r.seen.ringIn || r.seen.ringOut ? Math.max(r.level.speakerOut ?? QUIET, r.level.headsetOut ?? QUIET) : r.seen.prompt ? r.level.promptMix : QUIET), state: (r) => (r.seen.ringIn || r.seen.ringOut ? "Ring sound" : r.seen.prompt ? "Speaking" : r.seen.testTone ? "Test tone or warning" : "Nothing to say"), stages: [] },
 ];
-const OUTPUTS = [
+const ALL_OUTPUTS = [
   { id: "cave", name: "Cave line", to: "cave line", there: () => true, level: (r) => r.level.caveOut, state: (r) => (r.seen.ringOut ? "Ringing out" : r.seen.dataOut ? "Sending data" : ""), stages: [
     [2, "Leveller", "Brings what we send to the loudness the line needs.", (r, l, talk) => levelled(leveller(r.now.caveSendLevel, r.gain.caveSendLevel, talk), l), "cavetx"],
     [3, "Voice filter", "Keeps only the part of the sound a phone line carries.", voiceBand("caveband"), "band"],
@@ -287,7 +290,20 @@ const DATA = {
 // Everyone hears everyone except themselves (but for the sidetone, which has its own wire).
 const SELF = { cave: "cave", headset: "headset", mics: "none", radio: "radio", phone: "phone", own: "none" };
 const MICS = ["headset", "mics"], EARS = ["headset", "speaker"];
-const EDGES = INPUTS.flatMap((i) => OUTPUTS.filter((o) => SELF[i.id] !== o.id && !(MICS.includes(i.id) && EARS.includes(o.id))).map((o) => ({ from: i.id, to: o.id, id: `${i.id}-${o.id}` })));
+// What the connected device has: the Phone has no radio and no cell phone port.
+const BRIDGE_ONLY = ["radio", "phone"];
+let device = "EchoBridgeV2", INPUTS, OUTPUTS, EDGES;
+const isPhone = () => device === "EchoPhoneV2";
+function setDevice(dev) {
+  device = dev;
+  const has = (lane) => !isPhone() || !BRIDGE_ONLY.includes(lane.id);
+  INPUTS = ALL_INPUTS.filter(has).map((i) => (isPhone() && i.phoneName ? { ...i, name: i.phoneName, who: i.phoneWho } : i));
+  OUTPUTS = ALL_OUTPUTS.filter(has);
+  EDGES = INPUTS.flatMap((i) => OUTPUTS.filter((o) => SELF[i.id] !== o.id && !(MICS.includes(i.id) && EARS.includes(o.id))).map((o) => ({ from: i.id, to: o.id, id: `${i.id}-${o.id}` })));
+  nodes = null; // draw it anew
+  boxes.clear();
+  picked = null;
+}
 // Cases where a voice that is open doesn't go to every output.
 const passes = (r, e) => !(EARS.includes(e.to) ? false : e.from === "own" ? r.seen.promptLocal || r.seen.ringIn || r.seen.ringOut : e.from === "radio" && !r.seen.radioReceiving);
 // Our own sound coming back: output row -> the canceller in the same input row.
@@ -295,7 +311,6 @@ const ECHOES = [["line", 0, 0], ["headset", 1, 2], ["speaker", 2, 3]];
 
 // ---------------------------------------------------------------- the drawing
 const W = 1778, TOP = 46, ROW = 98, BOX = { w: 100, h: 74 }, PORT = 136, PITCH = 108;
-const H = TOP + ROW * 7 + 4;
 const IN0 = PORT + 14, INEND = IN0 + 5 * PITCH + BOX.w, OUT0 = W - IN0 - 5 * PITCH - BOX.w;
 // The data row sits under the cave line; the rows below it move down one.
 const midY = (row) => TOP + ROW * (row === "data" ? 1 : row ? row + 1 : 0) + ROW / 2;
@@ -339,6 +354,7 @@ const curve = (a, b) => {
 };
 function build() {
   if (nodes) return;
+  const H = TOP + ROW * (INPUTS.length + 1) + 4; // one more for the data messages
   let s = `<rect class="body" x="${PORT / 2}" y="6" width="${W - PORT}" height="${H - 12}" rx="26"/>`;
   s += [["Comes in", 0, "start"], ["Cleaned up and levelled", (IN0 + INEND) / 2, "middle"], ["Who hears whom", (INEND + OUT0) / 2, "middle"], ["Made ready to go out", (OUT0 + W - IN0) / 2, "middle"], ["Goes out", W, "end"]].map(([t, x, a]) => `<text class="hd" x="${x}" y="32" text-anchor="${a}">${t}</text>`).join("");
   s = s.replace('x="0" y="32"', `x="${PORT / 2 + 22}" y="32"`).replace(`x="${W}" y="32"`, `x="${W - PORT / 2 - 22}" y="32"`);
@@ -370,10 +386,10 @@ function build() {
   }
   s += dataRow();
   // The free corner: what a wire looks like when.
-  const ky = midY(5), kx = OUT0 + 70;
+  const ky = midY(OUTPUTS.length), kx = OUT0 + 70;
   s += `<g class="fkey">` + [["shut", "Shut"], ["open", "Open, quiet"], ["open live", "Carrying sound"]].map(([c, t], i) => `<g class="fw ${c}" data-v="cave" transform="translate(${kx + i * 178} ${ky - 14})"><path class="base" d="M0 0H44"/><path class="flow" d="M0 0H44" stroke-width="7"/><text x="54" y="5">${t}</text></g>`).join("") +
     `<path class="fecho on" d="M${kx} ${ky + 18}h44"/><text x="${kx + 54}" y="${ky + 23}">Our own sound coming back, for the echo cancelers to take out</text></g>`;
-  $("f-map").innerHTML = `<svg viewBox="-2 0 ${W + 4} ${H}" role="group" aria-label="Audio paths through the Echo Bridge">${s}</svg>`;
+  $("f-map").innerHTML = `<svg viewBox="-2 0 ${W + 4} ${H}" role="group" aria-label="Audio paths through the Echo ${isPhone() ? "Phone" : "Bridge"}">${s}</svg>`;
   nodes = new Map([...$("f-map").querySelectorAll("[id]")].map((e) => [e.id, e]));
   for (const [side, lanes] of [["in", [...INPUTS, DATA.in]], ["out", [...OUTPUTS, DATA.out]]])
     for (const lane of lanes) lane.stages.forEach((stage, k) => boxes.set(`${side}-${lane.id}-${k}`, { el: nodes.get(`fb-${side}-${lane.id}-${k}`), stage, lane, side, art: "", d: null }));
@@ -544,12 +560,12 @@ function drawSummary(r, heardBy, ends) {
 }
 function drawPicked() {
   const b = boxes.get(picked), el = $("f-info");
-  const h = b ? `<b>${esc(b.lane.name)}, ${b.side === "in" ? "coming in" : "going out"}: ${esc(b.stage[1])}</b><span>${esc(b.stage[2])}</span><span class="nw">${esc(b.d?.n || "")}</span>${switchHtml(b.stage[4])}` : `<span>Click a box to see what it's for and what it's doing, and to get its sliders. Double-click it to switch it off or on.</span>`;
+  const h = b ? `<b>${esc(b.lane.name)}, ${b.side === "in" ? "coming in" : "going out"}: ${esc(b.stage[1])}</b><span>${esc(isPhone() ? b.stage[2].replace(", or in a hands-free cell call", "") : b.stage[2])}</span><span class="nw">${esc(b.d?.n || "")}</span>${switchHtml(b.stage[4])}` : `<span>Click a box to see what it's for and what it's doing, and to get its sliders. Double-click it to switch it off or on.</span>`;
   if (el.dataset.h !== h) el.innerHTML = el.dataset.h = h;
 }
 function switchHtml(id) {
   if (!id) return "<span>This one can't be switched off.</span>";
-  const { also, tune } = SWITCHES[id], own = saved(id)?.own, word = (on) => (on ? "on" : "off");
+  const { tune, phoneAlso } = SWITCHES[id], also = isPhone() ? phoneAlso ?? SWITCHES[id].also : SWITCHES[id].also, own = saved(id)?.own, word = (on) => (on ? "on" : "off");
   let def = "A restart puts it back to normal.";
   if (own != null) def = normally(id) === own > 0.5 ? `Normally ${word(own)}.` : `Your default is ${word(!own)}. <button class="link" data-own="${tune}">Back to the built-in ${word(own)}</button>`;
   return `<span class="row"><button class="small" data-switch="${id}">Switch ${isOn(id) ? "off" : "on"}</button>${own != null && isOn(id) !== normally(id) ? `<button class="small" data-keep="${tune}">Make default</button>` : ""}<span>${also ? `Goes for ${also}. ` : ""}${def}</span></span>`;
@@ -757,7 +773,8 @@ let last = null, lastAt = 0, held = false;
 const visible = () => !$("p-paths").hidden;
 // One report from the unit (or the sample, whose recording has no data messages:
 // those come from the Cave line tab's sample).
-export function takePaths(r) {
+export function takePaths(r, dev = "EchoBridgeV2") {
+  if (dev !== device) setDevice(dev), ($("f-tune").hidden = true);
   if (!link()) {
     const { rep } = dataNow(), d = rep?.data;
     r = { ...r, dataBand: d?.sending ? -38 : -116, seen: { ...r.seen, dataOut: !!d?.sending }, count: { ...r.count, dataFrames: rep ? rep.heard + rep.cameBack : 0, dataBad: rep?.broken ?? 0 } };
@@ -805,6 +822,7 @@ function hold(yes) {
   status();
 }
 export function initPaths(getLink, isDozing) {
+  setDevice(device);
   link = getLink;
   dozing = isDozing;
   $("f-normal").addEventListener("click", () => (resetTunes(), switchTo(changed(), normally)));
