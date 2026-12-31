@@ -187,6 +187,7 @@ table.tasks .warnc{color:var(--red)}
 .ahead h3{font:800 22px/1.1 Archivo,sans-serif;margin:0}
 .ahead p{margin:0;color:var(--mute);font-size:15px;flex:1 1 240px}
 .atime{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ephone .nophone{display:none!important}
 .arow{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr);gap:5px 16px;padding:7px 0;border-top:1px solid var(--line);align-items:start}
 .an b{display:block;font-weight:600;font-size:15px;line-height:1.35}
 .an code{font:12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);overflow-wrap:anywhere}
@@ -787,7 +788,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-audio" aria-labelledby="t-audio" hidden>
     <div class="panel connectbox" id="a-connect">
       <h2>Audio task</h2>
-      <p class="sub" style="margin:0 0 14px">Every 10 ms the Bridge goes through six steps: read, look, get ready, clean, mix and send. This shows what each of them is doing, 10 times a second. Watching doesn't change the sound.</p>
+      <p class="sub" style="margin:0 0 14px">Every 10 ms the unit goes through six steps: read, look, get ready, clean, mix and send. This shows what each of them is doing, 10 times a second. Watching doesn't change the sound.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="a-demo">Show sample data</button></div>
       <div class="msg" id="a-cmsg" role="status"></div>
@@ -817,7 +818,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-paths" aria-labelledby="t-paths" hidden>
     <div class="panel connectbox" id="f-connect">
       <h2>Audio paths</h2>
-      <p class="sub" style="margin:0 0 14px">A live drawing of the Bridge: every sound that comes in, what cleans it up and levels it, and who gets to hear it. Press Talk and watch your mic open.</p>
+      <p class="sub" style="margin:0 0 14px">A live drawing of the unit: every sound that comes in, what cleans it up and levels it, and who gets to hear it. Press Talk and watch your mic open.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="f-demo">Show sample data</button></div>
       <div class="msg" id="f-cmsg" role="status"></div>
@@ -848,7 +849,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-sleep" aria-labelledby="t-sleep" hidden>
     <div class="panel connectbox" id="z-connect">
       <h2>Sleep and wake</h2>
-      <p class="sub" style="margin:0 0 14px">Shows everything that can keep the Bridge awake or wake it, the countdown to sleep, and its last 50 sleeps with what ended each one. The Bridge keeps that history itself, so you can plug in after a night on battery and see what it did.</p>
+      <p class="sub" style="margin:0 0 14px">Shows everything that can keep the unit awake or wake it, the countdown to sleep, and its last 50 sleeps with what ended each one. The unit keeps that history itself, so you can plug in after a night on battery and see what it did.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="z-demo">Show sample data</button></div>
       <div class="msg" id="z-cmsg" role="status"></div>
@@ -869,8 +870,8 @@ svg.beamdial .mic{fill:var(--ink)}
           <div class="zcount" id="z-count"><div class="zbar"><i id="z-bar"></i><b id="z-barq"></b></div><div class="zmarks" aria-hidden="true"><span id="z-q"></span><span id="z-s"></span></div><p id="z-unused"></p></div>
           <label class="zusb"><input type="checkbox" id="z-onbat"><span>Run from the battery<small>With the cable in, to see here what it does on battery and how much it draws. It dims, goes quiet and sleeps, and doesn't charge. Ends by itself after an hour, at 10 % battery, when you unplug it or when it restarts.</small></span></label>
           <div class="msg" id="z-batmsg" role="status"></div>
-          <label class="zusb"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
-          <label class="zusb"><input type="checkbox" id="z-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
+          <label class="zusb"><input type="checkbox" id="z-usb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the unit restarts. Changing this counts as using it.</small></span></label>
+          <label class="zusb"><input type="checkbox" id="z-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the unit restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
         </section>
         <div id="z-lists"></div>
         <section class="panel card" aria-labelledby="h-zlog"><h3 id="h-zlog">The last sleeps and wakes</h3>
@@ -888,7 +889,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-power" aria-labelledby="t-power" hidden>
     <div class="panel connectbox" id="w-connect">
       <h2>Power</h2>
-      <p class="sub" style="margin:0 0 14px">Shows the battery and charging, the power state, and what the Bridge draws from its battery: how much in each state, how it went over time, and how long a charge lasts. The Bridge records this itself whenever it runs on battery. Leave it unplugged for a while, then plug in to see it.</p>
+      <p class="sub" style="margin:0 0 14px">Shows the battery and charging, the power state, and what the unit draws from its battery: how much in each state, how it went over time, and how long a charge lasts. The unit records this itself whenever it runs on battery. Leave it unplugged for a while, then plug in to see it.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="w-demo">Show sample data</button></div>
       <div class="msg" id="w-cmsg" role="status"></div>
@@ -910,14 +911,14 @@ svg.beamdial .mic{fill:var(--ink)}
         <div id="w-pst" hidden></div>
         <label class="zusb" hidden><input type="checkbox" id="w-onbat"><span>Run from the battery<small>With the cable in, to see here what it does on battery and how much it draws. It dims, goes quiet and sleeps, and doesn't charge. Ends by itself after an hour, at 10 % battery, when you unplug it or when it restarts.</small></span></label>
         <div class="msg" id="w-batmsg" role="status"></div>
-        <label class="zusb" hidden><input type="checkbox" id="w-sleepusb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the Bridge restarts. Changing this counts as using it.</small></span></label>
-        <label class="zusb" hidden><input type="checkbox" id="w-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the Bridge restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
+        <label class="zusb" hidden><input type="checkbox" id="w-sleepusb"><span>Let it sleep on USB power<small>For watching it here. Lasts until the unit restarts. Changing this counts as using it.</small></span></label>
+        <label class="zusb" hidden><input type="checkbox" id="w-fast"><span>Short times for testing: quiet at 15 s, sleep at 30 s<small>Lasts until the unit restarts, or until you untick it. Then the times from the Settings tab count again.</small></span></label>
       </section>
       <section class="panel card" aria-labelledby="h-wrun"><h3 id="h-wrun">Battery use</h3>
         <p id="w-none" class="wfacts"></p>
         <div id="w-body" hidden>
           <div class="wruns" id="w-runs" role="group" aria-label="Which run"></div>
-          <p class="wusb" id="w-usb" hidden><b>Not live: on USB power.</b> This graph is from an earlier run. To see it live, unplug the Bridge or tick "Run from the battery" above.</p>
+          <p class="wusb" id="w-usb" hidden><b>Not live: on USB power.</b> This graph is from an earlier run. To see it live, unplug the unit or tick "Run from the battery" above.</p>
           <div class="wtop" id="w-sum"></div>
           <p class="wfacts" id="w-facts" style="margin-top:12px"></p>
           <div id="w-chart"></div>
@@ -930,7 +931,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <li>The fuel gauge measures the battery's current once a second, in steps of 1 mA. Shorter peaks are averaged out.</li>
           <li>On USB power the battery isn't used, so there's no use to record. The current shown at the top is then what goes into the battery.</li>
           <li>Asleep it draws only about 10 mA, so 1 mA more or less matters. Compare runs of an hour or more.</li>
-          <li>With the cable in, this page keeps the Bridge a little busier, mostly noticeable asleep. For the real figure, unplug it.</li>
+          <li>With the cable in, this page keeps the unit a little busier, mostly noticeable asleep. For the real figure, unplug it.</li>
           <li>"Full battery lasts" is for doing only that, all the time.</li>
         </ul>
       </section>
@@ -940,7 +941,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-line" aria-labelledby="t-line" hidden>
     <div class="panel connectbox" id="c-connect">
       <h2>Cave line</h2>
-      <p class="sub" style="margin:0 0 14px">Shows what the Bridge knows about its cave line: whether phones answer, what each line check measured over time, every step of ringing in and out, and the data messages between units. The Bridge keeps its last checks and rings itself, also through a restart.</p>
+      <p class="sub" style="margin:0 0 14px">Shows what the unit knows about its cave line: whether phones answer, what each line check measured over time, every step of ringing in and out, and the data messages between units. The unit keeps its last checks and rings itself, also through a restart.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="c-demo">Show sample data</button></div>
       <div class="msg" id="c-cmsg" role="status"></div>
@@ -968,7 +969,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <p class="wfacts" id="c-can" style="margin:16px 0 0"></p>
         </section>
         <section class="panel card" aria-labelledby="h-chist"><h3 id="h-chist">Checks over time</h3>
-          <div id="c-chartbox"><p class="wfacts">How much came back of what the Bridge sent. The tick finds phones: they soak it up. Only when none answer, a 150 Hz tone tells a short from an open line. A wide bar is a row of routine checks that all gave about the same.</p><p class="ckey"><span class="kp">Phones</span><span class="ko">No phones</span><span class="ks">Shorted</span></p><div class="wruns" id="c-hours" role="group" aria-label="How far back" style="margin:12px 0 4px"><button data-h="1" aria-pressed="true">Last hour</button><button data-h="8" aria-pressed="false">Last 8 hours</button><button data-h="0" aria-pressed="false">All</button></div><p class="wfacts" id="c-chartnote"></p><div id="c-chart" class="cchart"></div></div>
+          <div id="c-chartbox"><p class="wfacts">How much came back of what the unit sent. The tick finds phones: they soak it up. Only when none answer, a 150 Hz tone tells a short from an open line. A wide bar is a row of routine checks that all gave about the same.</p><p class="ckey"><span class="kp">Phones</span><span class="ko">No phones</span><span class="ks">Shorted</span></p><div class="wruns" id="c-hours" role="group" aria-label="How far back" style="margin:12px 0 4px"><button data-h="1" aria-pressed="true">Last hour</button><button data-h="8" aria-pressed="false">Last 8 hours</button><button data-h="0" aria-pressed="false">All</button></div><p class="wfacts" id="c-chartnote"></p><div id="c-chart" class="cchart"></div></div>
           <ul class="clist" id="c-checks"></ul>
         </section>
         <div class="ctwo">
@@ -993,7 +994,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-loop" aria-labelledby="t-loop" hidden>
     <div class="panel connectbox" id="j-connect">
       <h2>Main loop</h2>
-      <p class="sub" style="margin:0 0 14px">The Bridge does 16 jobs in turn, over and over, hundreds of times a second. This shows what each one is doing and how long it takes. If one takes long, all the others wait, so buttons and lights feel late.</p>
+      <p class="sub" style="margin:0 0 14px">The unit does its jobs in turn, over and over, hundreds of times a second. This shows what each one is doing and how long it takes. If one takes long, all the others wait, so buttons and lights feel late.</p>
       <p class="sub" style="margin:0 0 14px">Press <b>Connect</b> at the top: it starts by itself.</p>
       <div class="row"><button id="j-demo">Show sample data</button></div>
       <div class="msg" id="j-cmsg" role="status"></div>
@@ -1095,7 +1096,7 @@ svg.beamdial .mic{fill:var(--ink)}
         </section>
         <section class="setting" id="s-cv" style="margin-top:14px" hidden>
           <h3>Loudness on the cave line</h3>
-          <p class="sub">How loud your voice, the radio and the cell phone go out on the cave line. Every cave phone hears the change. The data messages and the ring stay as they are.</p>
+          <p class="sub">How loud your voice<span class="nophone">, the radio and the cell phone</span> goes out on the cave line. Every cave phone hears the change. The data messages and the ring stay as they are.</p>
           <div class="range"><label for="s-cv-db">Loudness</label><input type="range" id="s-cv-db" min="-24" max="-9" step="1"><output id="s-cv-dbv" for="s-cv-db"></output></div>
           <p class="small" id="s-cv-n"></p>
         </section>
@@ -1125,7 +1126,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <h3>Warning sound</h3>
           <p class="sub">For testing: three falling notes on the speaker and headset when the unit writes a warning or an error in its log. What went wrong is on the Unit log tab.</p>
           <label class="sw"><input type="checkbox" id="s-fs-on"> Play a sound when something goes wrong</label>
-          <p class="small">Turning it on plays it once, so you know what to listen for. Nobody on the cave line, the radio or the phone hears it. It sounds at most once a minute, and waits while you talk or it rings. Starts on in test versions (ending in -dev) and off in released ones.</p>
+          <p class="small">Turning it on plays it once, so you know what to listen for. Nobody on the cave line<span class="nophone">, the radio or the phone</span> hears it. It sounds at most once a minute, and waits while you talk or it rings. Starts on in test versions (ending in -dev) and off in released ones.</p>
         </section>
         <div class="tools" style="margin-top:14px"><button id="s-reset">Back to the defaults</button></div>
       </div>
@@ -1135,13 +1136,13 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-transcript" aria-labelledby="t-transcript" hidden>
     <div class="panel connectbox">
       <h2>Transcript</h2>
-      <p class="sub" style="margin:0 0 14px">Writes down what's said through the Echo Bridge on the cable: the cave line, its own mic, the radio and a cell call. Each line starts with the unit it came from, by name if it has one; phones that don't send data show as Cave line. The speech-to-text runs in this browser; no audio leaves this computer. The first time, it downloads the speech model (once, then it's kept).</p>
+      <p class="sub" style="margin:0 0 14px">Writes down what's said through the unit on the cable: the cave line, its own mic<span class="nophone">, the radio and a cell call</span>. Each line starts with the unit it came from, by name if it has one; phones that don't send data show as Cave line. The speech-to-text runs in this browser; no audio leaves this computer. The first time, it downloads the speech model (once, then it's kept).</p>
       <div class="vopts">
         <span><b>Listen to</b>
           <label><input type="checkbox" id="v-src0" checked> Cave line</label>
-          <label><input type="checkbox" id="v-src1" checked> Bridge mic</label>
-          <label><input type="checkbox" id="v-src2" checked> Radio</label>
-          <label><input type="checkbox" id="v-src3" checked> Cell call</label></span>
+          <label><input type="checkbox" id="v-src1" checked> Built-in mic</label>
+          <label class="nophone"><input type="checkbox" id="v-src2" checked> Radio</label>
+          <label class="nophone"><input type="checkbox" id="v-src3" checked> Cell call</label></span>
         <label><b>Speech model</b> <select id="v-model">
           <option value="Xenova/whisper-tiny.en">Fast (40 MB)</option>
           <option value="Xenova/whisper-base.en" selected>Good (75 MB)</option>

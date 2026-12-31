@@ -78,7 +78,7 @@ function drawCell() {
 }
 function drawRuns() {
   $("w-none").hidden = runs.size > 0;
-  $("w-none").textContent = power?.onBattery ? "Waiting for the first reading." : "Nothing recorded yet: on USB power nothing comes from the battery. Unplug the Bridge for a few minutes, or tick 'Run from the battery' above.";
+  $("w-none").textContent = power?.onBattery ? "Waiting for the first reading." : "Nothing recorded yet: on USB power nothing comes from the battery. Unplug the unit for a few minutes, or tick 'Run from the battery' above.";
   $("w-body").hidden = !runs.size;
   if (!runs.size) return;
   // Live comes first and is always there, gray while nothing is recorded: else a

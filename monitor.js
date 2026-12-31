@@ -58,6 +58,9 @@ let tab = "home";
 const onAudio = () => tab === "audio" || tab === "paths"; // both draw the audio reports
 let mode = null; // null | "live" | "demo"
 let localLabel = ""; // this unit's custom name (`name`), "" = none
+// An Echo Phone has no radio, no cell phone port and no power button: what's only about
+// those has the class "nophone" and hides (Sam, 2026-12-31).
+const fitPage = (dev) => document.body.classList.toggle("ephone", dev === "EchoPhoneV2");
 let rec = null, lastAt = 0, localId = null, lastSent = { hex: "", at: 0 };
 let power = null; // this unit's last MSG_POWER, plus since / slept (ms); null = none (Echo Phone, older firmware)
 let keepTimer = null, staleTimer = null, demoTimer = null;
@@ -330,7 +333,7 @@ const pctOf = (db) => (db === undefined ? 0 : Math.max(0, Math.min(100, ((db + 6
 function heardFrame(h) {
   if (h.id === localId) return; // our own broadcast heard back through the hybrid
   const u = heard.get(h.id) || { dev: h.dev, n: 0 };
-  u.dev = DEV[h.dev] || u.dev;
+  u.dev = h.dev || u.dev;
   u.at = Date.now();
   u.n++;
   if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
@@ -578,12 +581,13 @@ function frame(f, hex) {
   }
   if (!mode) return;
   const local = h.id === localId || (mode === "demo" && h.id === "EB-3F2A");
+  if (local) fitPage(h.dev);
   if (h.msg === MSG.LOOP) { // 10 a second: not on the bus console
     const r = decodeLoop(h.payload);
     if (local && r) {
       lastAt = Date.now();
-      takeLoop(mode === "demo" ? sampleTimes(r) : r, DEV[h.dev]);
-      takePaths(r, DEV[h.dev]);
+      takeLoop(mode === "demo" ? sampleTimes(r) : r, h.dev);
+      takePaths(r, h.dev);
     }
     return;
   }
@@ -599,7 +603,7 @@ function frame(f, hex) {
   }
   if (h.msg === MSG.SLEEP) { // with every POWER: not on the bus console
     const r = decodeSleep(h.payload);
-    if (local && r) takeSleep(r, DEV[h.dev]);
+    if (local && r) takeSleep(r, h.dev);
     return;
   }
   if (h.msg === MSG.POWER_USE) { // once a second: not on the bus console
@@ -689,6 +693,7 @@ async function startLive() {
     const ask = async () => (await link.send("mon on\r"), await link.waitFor(/MONITOR on.*?unit (\S+)(?: name (.*?))?\s*$/, 2500));
     const r = await ask().catch(ask); // twice: if it was asleep, the first one only woke it
     localId = r[1];
+    fitPage(localId.startsWith("EP-") ? "EchoPhoneV2" : "");
     setLocalName(r[2] || "");
   } catch {
     mode = null;

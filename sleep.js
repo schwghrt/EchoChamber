@@ -38,6 +38,7 @@ const WHY = {
 export const INPUTS = { 1: "the headset's talk button", 2: "the headset plug", 3: "the headset supply", 9: "the radio plug", 10: "speaker volume down", 11: "speaker volume up", 12: "headset volume down", 13: "headset volume up", 14: "the Ring button", 15: "the Talk button", 16: "a spare button", 17: "a spare button" };
 export function whyText(w) {
   const m = /^input (\d+)/.exec(w || "");
+  if (phone && w === "audio level") return "sound on the cave line";
   return (m && INPUTS[m[1]]) || WHY[w] || w;
 }
 const IN_USE = ["PTT", "call", "ring alert", "ringing out", "loopback"];
@@ -56,7 +57,7 @@ export function powerHtml(p) {
   else if (p.state === "quiet" && p.why === "on USB") line = `Stays up because it's on USB power. It only sleeps on battery.${p.dark ? " Unused for hours, so the LEDs are off." : ""}`;
   else if (p.state === "quiet") line = p.why ? `Can't sleep yet: ${why}.` : `Goes to sleep in ${secs || "a moment"}.`;
   else if (p.state === "ready") line = "Switching on the voice detectors and stopping the audio.";
-  else if (p.state === "asleep") line = `Asleep for ${span(Date.now() - p.since)}. A button, a ring, a voice or a cell phone wakes it.`;
+  else if (p.state === "asleep") line = `Asleep for ${span(Date.now() - p.since)}. A button, a ring${phone ? " or a voice" : ", a voice or a cell phone"} wakes it.`;
   else line = "A sound woke it. If nothing more comes within 2 s, it goes back to sleep.";
   return `<ol class="pst">${PSTATE.map(([k, name, sub]) => `<li class="${k === p.state ? "on" : ""}"${k === p.state ? ' aria-current="step"' : ""}><b>${name}</b>${sub}</li>`).join("")}</ol>` +
     `<p class="pstw">${esc(line)}</p>${more ? `<p class="pstw">${esc(more)}</p>` : ""}`;
@@ -129,7 +130,7 @@ function drawLists() {
   const flag = (keys) => (keys.some((k) => rep.now[k]) ? ["Yes", "on"] : keys.some((k) => rep.seen[k]) ? ["For a moment", "on"] : ["No", ""]);
   USE.forEach(([, , keys], i) => put(`use-${i}`, ...flag(keys)));
   HOLD.forEach(([, , keys, note], i) => put(`hold-${i}`, ...flag(keys), note?.() || ""));
-  put("sound", ago(rep.soundMs), rep.soundMs != null && rep.soundMs + since() < 1000 ? "on" : "", "On the cave line, the radio or an open headset mic, loud enough to count.");
+  put("sound", ago(rep.soundMs), rep.soundMs != null && rep.soundMs + since() < 1000 ? "on" : "", phone ? "On the cave line or an open headset mic, loud enough to count." : "On the cave line, the radio or an open headset mic, loud enough to count.");
   put("note", ago(rep.noteMs), rep.noteMs != null && rep.noteMs + since() < 1000 ? "on" : "", rep.noteWhy ? `It was ${whyText(rep.noteWhy)}.` : "");
   const held = ["", "not quiet"].includes(rep.held) ? "" : rep.held;
   put("held", held ? whyText(held) : "Nothing", held && !asleep() ? "warn" : "");
@@ -249,8 +250,8 @@ function fitDevice(dev) {
     const small = b.closest("label").querySelector("small"), to = phone ? "goes quiet but doesn't sleep, and" : "goes quiet and sleeps, and";
     small.textContent = small.textContent.replace(/goes quiet .*?, and/, to);
   }
-  for (const [key, list] of [["hold", HOLD], ["wake", WAKE]])
-    list.forEach(([name], i) => ($(`z-${key}-${i}`).style.display = dev === "EchoPhoneV2" && /radio|cell phone/i.test(name) ? "none" : ""));
+  for (const [key, list] of [["use", USE], ["hold", HOLD], ["wake", WAKE]])
+    list.forEach(([name], i) => ($(`z-${key}-${i}`).style.display = phone && /radio|cell (phone|call)/i.test(name) ? "none" : ""));
 }
 export function takeSleep(r, dev) {
   fitDevice(dev);

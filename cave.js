@@ -30,7 +30,7 @@ const RING_IN_STEPS = [["Pulses", "is it a ring?"], ["Ringing", "our ring sound 
 const RING_IN_AT = ["is it a ring?", "ringing", "our ring sound ends"]; // as ringParts() names them
 const END = {
   goingOn: "", letGo: "Ring button let go, or a set time was over", timeUp: "Stopped at the time limit", cancelled: "Cancelled before it rang", quiet: "The ringing stopped", answered: "Answered with the Talk button",
-  rangOut: "Our own ring took over", neverCame: "Announced by a message, but no ring came", restart: "The Bridge restarted",
+  rangOut: "Our own ring took over", neverCame: "Announced by a message, but no ring came", restart: "The unit restarted",
 };
 const MSGS = { status: "Status", battery: "Battery", audio: "Audio", hello: "Hello", ring: "Ring coming", mute: "Ignore the line", ping: "Who's there?", text: "Text", log: "Log" };
 
@@ -178,7 +178,7 @@ function drawChecks() {
     return `${cut(all, i)}<li><time>${time(at)}</time><div><b>${esc(row ? `${e.times} routine checks in ${span(e.ms)}, all the same` : WHY[e.why] || e.why)}</b>${det ? `<small>${det}</small>` : ""}</div><span class="chip ${look}">${res}</span></li>`;
   }).join("") || `<li class="empty">No check yet.</li>`);
 }
-const cut = (all, i) => (all[i].old && i && !all[i - 1].old ? `<li class="cut">The Bridge restarted. Saved from before that:</li>` : "");
+const cut = (all, i) => (all[i].old && i && !all[i - 1].old ? `<li class="cut">The unit restarted. Saved from before that:</li>` : "");
 
 // ---------------------------------------------------------------- ringing
 const ms = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} s` : `${v} ms`);
@@ -209,7 +209,7 @@ function drawRings() {
   const inNow = [...logs.ring.values()].filter((e) => e.in && e.end === "goingOn").at(-1), coming = !rep.ring && (r.heard || r.expected || r.sound);
   html("c-rsteps", coming ? steps(RING_IN_STEPS, inNow ? RING_IN_AT.indexOf(ringParts(inNow).at(-1)?.name) : r.heard || r.expected ? 1 : 2) : steps(RING_STEPS, rep.ring - 2));
   html("c-rnow", rep.ring ? "Ringing out now." : r.heard ? `<span class="chip on">A ring is coming in</span>` : r.expected ? `<span class="chip on">A test ring</span>` : r.sound ? "The ring is over. Our ring sound plays to its end." : "Not ringing." );
-  html("c-latch", r.latch ? `<span class="chip warn">Set</span> A ring set it. The Bridge releases it about 0.3 s after the line is quiet.` : `<span class="chip">Released</span> Ready to switch the Bridge on when a ring comes.`);
+  html("c-latch", r.latch ? `<span class="chip warn">Set</span> A ring set it. The unit releases it about 0.3 s after the line is quiet.` : `<span class="chip">Released</span> Ready to switch the unit on when a ring comes.`);
   const list = newest("ring");
   html("c-rings", list.slice(0, 60).map((e, i, all) => {
     const parts = ringParts(e), end = Math.max(1, ...parts.map((p) => p.to)), rang = parts.find((p) => p.name === "ringing");

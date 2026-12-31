@@ -22,13 +22,13 @@ const IDLE = "Nothing to do";
 const TEXT = {
   buttons: ["Buttons and plugs", "Reads the button chip when it reports a change.", "handleExpanderEvents", (c, a) => (c ? ["A change", `It was ${INPUTS[a] || `input ${a}`}.`] : [IDLE])],
   ring: ["Ringing", "Steps through a ring out, and counts the pulses of one coming in.", "ring::service", (c) => [RING[c] || IDLE]],
-  app: ["App and sleep", "Talk button, ring sound, prompts, radio keying, quiet and sleep. It sleeps in here.", "app::service", (c, a) => [POWER_WORDS[c - 1] || "Awake", bits(["talking", "radio keyed", "voice prompt", "ringing here", "ringing out"], a).join(", ")]],
+  app: ["App and sleep", "Talk button, ring sound, prompts,<span class='nophone'> radio keying,</span> quiet and sleep. It sleeps in here.", "app::service", (c, a) => [POWER_WORDS[c - 1] || "Awake", bits(["talking", "radio keyed", "voice prompt", "ringing here", "ringing out"], a).join(", ")]],
   factory: ["Factory test", "Runs the next step of the guided test.", "factory::service", (c) => [c ? "Test running" : IDLE]],
   update: ["Firmware update", "Lets new firmware prove itself, else the old one comes back.", "fwupdate::service", (c) => (c ? ["Trying out new firmware", "It confirms it after a while without trouble."] : [IDLE])],
   monitor: ["This page", "Sends what Echo Chamber shows.", "telemetry::service", (c, a) => [c ? "Sending" : IDLE, c ? bits(STREAMS, a).join(", ") : ""]],
   lineData: ["Cave line data", "Sends and receives messages between units.", "linenet::service", (c, a) => [["Listening", "Sending a message", "Another unit is sending"][c], a < 0 ? "Regular messages are off." : c === 1 ? "" : `Next message in ${span(a * 1000)}.`]],
   sidetone: ["Sidetone guard", "Turns the headset's sidetone down if it squeals.", "sidetoneGuard", (c, a) => (c ? ["Watching", `Sidetone at ${a / 10} dB.`] : [IDLE, a === -32768 ? "Sidetone is off." : "No headset."])],
-  log: ["Log", "Writes the Bridge's log to flash, when it's quiet if it can.", "elog::service", (c, a) => (c ? [`${a} to write`] : [IDLE])],
+  log: ["Log", "Writes the unit's log to flash, when it's quiet if it can.", "elog::service", (c, a) => (c ? [`${a} to write`] : [IDLE])],
   battery: ["Battery", "Reads the fuel gauge and the charger every second or two.", "pollBattery", (c, a) => [["Reading it now and then", "The gauge starts over", "Checking for a cell", "Running from it, cable in"][c], a < 0 ? "" : `${a} %`]],
   powerButton: ["Power button", "Asks the charger chip about it, about 7 times a second.", "pollPowerButton", (c) => (c ? ["Ignored for now", "A ring looks like a press until the wake latch is released."] : ["Watching"])],
   leds: ["LEDs", "Draws the lights, and sends only what changed.", "leds::service", (c) => [LEDS[c] || "Drawing"]],
@@ -37,6 +37,7 @@ const TEXT = {
   console: ["Console", "Reads commands from the USB cable and runs them.", "console::poll", (c) => [c ? "A command" : IDLE]],
   speech: ["Speech to text", "Sends audio to the Transcript tab.", "voxlink::service", (c) => [["Off", "On, nobody talks", "Sending speech"][c]]],
 };
+const BRIDGE_ONLY = ["powerButton", "call"];
 const BUSY = new Set(["app", "leds", "monitor"]); // always have a code; not news
 const CALM = { app: 1, monitor: 1, speech: 1 }; // codes up to this one aren't lit; 0 where not listed
 
@@ -50,6 +51,7 @@ function build() {
   $("j-rows").replaceChildren(...JOBS.map((k, i) => {
     const [name, what, fn] = TEXT[k], tr = document.createElement("tr");
     tr.id = "j-" + k;
+    if (BRIDGE_ONLY.includes(k)) tr.className = "nophone";
     tr.innerHTML = `<td>${i + 1}</td><td><b>${name}</b><small>${what}</small><code>${fn}</code></td><td></td><td></td><td></td><td></td><td></td>`;
     return tr;
   }));
@@ -76,9 +78,11 @@ function drawTiles() {
 }
 function drawRows() {
   const total = Math.max(1, rep.jobs.reduce((a, j) => a + j.us, 0));
+  const here = document.body.classList.contains("ephone") ? JOBS.filter((k) => !BRIDGE_ONLY.includes(k)) : JOBS;
   for (const j of rep.jobs) {
     const tr = $("j-" + j.job), text = TEXT[j.job];
     if (!tr) continue; // a job this page doesn't know yet
+    cell(tr, 0, String(here.indexOf(j.job) + 1));
     const [chip, note] = text[3](j.doing, j.arg), idle = j.doing <= (CALM[j.job] ?? 0);
     const sub = [note, j.over && "For a moment.", !BUSY.has(j.job) && idle && j.lastS != null && `Last busy ${j.lastS < 1 ? "just now" : span(j.lastS * 1000) + " ago"}.`].filter(Boolean).join(" ");
     cell(tr, 2, `<span class="chip ${idle ? "" : "on"}">${esc(chip || IDLE)}</span>${sub ? `<small>${esc(sub.replace(/^./, (c) => c.toUpperCase()))}</small>` : ""}`);
