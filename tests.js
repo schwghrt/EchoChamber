@@ -29,7 +29,7 @@ const FACTORY_IDLE_MS = 45000;  // guided steps repeat their prompt every 10 s
 // The parts. `checks` is only for the progress bar before the first run.
 const PARTS = {
   hw: { kind: "factory", range: "auto", title: "Hardware checks", time: "about 20 s", checks: 7,
-    what: "Every chip answers, battery and charger, codecs, a speaker tone heard by both mics, the empty cave line, a short ring out, the flash log.",
+    what: "Every chip answers, battery and charger, codecs, a speaker tone heard by every built-in mic, the empty cave line, a short ring out, the flash log.",
     warn: "Unplug the headset, radio, cell phone and cave line first. Plays a tone and a short ring." },
   board: { kind: "selftest", cmd: "board", title: "Chips and settings", time: "about 2 s", checks: 37,
     what: "Low level, silent: every chip answers, every setting we wrote to the codecs, charger, fuel gauge, LED driver and keypad reads back the same, codecs locked to the bus, then memory, stacks, flash and the last restart." },
@@ -41,7 +41,7 @@ const PARTS = {
     what: "Hiss out of the cave line and the earpiece (headset in) or speaker (headset out); how much echo each canceller removes on this unit.",
     warn: "Plays 3.5 s of hiss on the cave line. Headset in: hiss in the earpiece, so take it off your head." },
   beam: { kind: "selftest", cmd: "beam", title: "Mic beam", time: "about 5 s", checks: 4,
-    what: "Hiss from the unit's own speaker as a talker off to one side; both mics must hear it and the beam must turn to it.",
+    what: "Hiss from the unit's own speaker as a talker off to one side. Every built-in mic must hear it about equally loud, and on a Bridge the beam must turn to it.",
     warn: "Unplug the headset first. Plays 4 s of hiss on the speaker." },
   hands: { kind: "factory", range: "guided", title: "Hands-on checks", time: "about 7 min", checks: 24,
     what: "Every button, the LEDs, speaker sound, the headset, the radio, the cell phone port, the cave wires (shorted, then with a phone: ring it, ring in, voice both ways, data to a second Bridge) and the power button. The page tells you what to do at each step.",
@@ -59,7 +59,7 @@ const GROUPS = {
   "echo canceller": ["Echo canceller", "A private copy on a made-up echo: learns it, keeps working while both ends talk, follows a changed line."],
   "resample in": ["48 → 16 kHz (into the mixer)", "Speech band level, and the 10 kHz and modem tones kept out."],
   "resample out": ["16 → 48 kHz (to the codecs)", "Speech band level, and the mirror images kept out."],
-  beam: ["Two-mic beam (made-up talker)", "A talker at −50°, 0° and +60°: the beam must pick the nearest of its five, and match mic B to A."],
+  beam: ["Mic beam (made-up talker)", "A talker from three directions: the beam must turn to the nearest of its own. With two mics it must also match B to A."],
   squeal: ["Squeal suppressor", "Ignores hiss; catches a 2 kHz squeal fast and notches it."],
   limiter: ["Output limiter", "Never past its ceiling; lets go afterwards."],
   leveller: ["Leveller (ALC)", "Brings quiet speech to −20 dBFS, ignores a click, turns loud speech down, leaves line hiss alone."],
@@ -69,8 +69,8 @@ const GROUPS = {
   modem: ["Line modem", "A data frame through 30 dB of line loss and noise."],
   "audio task load": ["Live load", "The real audio task, right now, whatever the unit is doing."],
   chips: ["Chips on I2C", "Each chip answers at its address."],
-  "codec A": ["Codec A (headset, radio)", "Its TDM setup in place, running and locked to the 48 kHz bus, no clock errors, every register we wrote reads back the same."],
-  "codec B": ["Codec B (cave line, speaker reference)", "As codec A."],
+  "codec A": ["Codec A", "Its TDM setup in place, running and locked to the 48 kHz bus, no clock errors, every register we wrote reads back the same."],
+  "codec B": ["Codec B", "As codec A."],
   "codec C": ["Codec C (built-in mics)", "As codec A."],
   keypad: ["Keypad / port expander", "Pin directions, pull-ups, interrupts and the outputs we set, read back."],
   "LED driver": ["LED driver", "Chip on, scan lines, currents and brightness, read back."],
@@ -89,7 +89,7 @@ const LISTED = ["hw", "board", "audio", "dsp", "echo", "beam", "hands"];
 // are short, for the 23-character log entries).
 const FNAME = {
   chips: "Every chip answers (I2C)", power: "Battery, gauge and charger", codecs: "Codecs set up, clock locked",
-  "speaker>mics": "Speaker tone reaches both mics", "cave line open": "Empty cave line reads open",
+  "speaker>mics": "Speaker tone reaches every mic", "cave line open": "Empty cave line reads open",
   "ring out": "Ring out, wake latch clears", "flash log": "Flash log writes and reads back",
   "btn spk up": "Speaker volume up button", "btn spk down": "Speaker volume down button",
   "btn hs up": "Headset volume up button", "btn hs down": "Headset volume down button",
@@ -104,7 +104,7 @@ const FNAME = {
 // What an automatic factory step is doing (they print no prompt).
 const FDOING = {
   chips: "Asking every chip on the I2C buses to answer", power: "Reading the battery gauge and the charger",
-  codecs: "Checking the three codecs and their clock", "speaker>mics": "Playing a tone on the speaker; both mics must hear it",
+  codecs: "Checking the codecs and their clock", "speaker>mics": "Playing a tone on the speaker; every built-in mic must hear it",
   "cave line open": "Checking the empty cave line", "ring out": "Ringing the empty line for 1.5 s",
   "flash log": "Writing a log entry and reading it back",
 };
@@ -603,6 +603,7 @@ function drawEcho(s) {
 // Mic A is on the speaker (right) side: Sam's `selftest beam`, 2026-12-19,
 // beam -60 = toward A. So negative angles are drawn to the right.
 function drawBeam(s) {
+  if (s.checks.some((c) => c.name === "mic C hears it")) return drawBeam3(s);
   const by = (n) => s.checks.find((c) => c.name === n);
   const ang = by("beam turns to the speaker side");
   const W = 300, H = 170, cx = W / 2, cy = 140, r = 110;
@@ -626,6 +627,22 @@ function drawBeam(s) {
   }
   const rest = s.checks.filter((c) => c !== ang);
   return `<div class="beamwrap"><div>${svg}<p class="small">${esc(side)}</p></div><div class="xlist">${rest.map((c) => row(s, c)).join("")}${ang ? row(s, ang) : ""}</div></div>`;
+}
+
+// The Echo Phone's three mics from above: A by the logo, C left, B right, the speaker below
+// them. Beams every 45 degrees, 0 to the right, counted up to the left (audio/mic_beam3.h).
+function drawBeam3(s) {
+  const ang = s.checks.find((c) => c.name === "beam: where it turned");
+  const cx = 150, cy = 100, r = 72, at = (a, d) => [cx + Math.cos((a * Math.PI) / 180) * d, cy - Math.sin((a * Math.PI) / 180) * d];
+  let svg = `<svg class="beamdial" viewBox="0 0 300 200" role="img" aria-label="Beam ${ang ? ang.v + " degrees" : "not measured"}">`;
+  for (let a = 0; a < 360; a += 45) {
+    const [x1, y1] = at(a, 38), [x, y] = at(a, r), [tx, ty] = at(a, r + 16);
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x}" y2="${y}" class="${ang && Math.round(ang.v) === a ? "bon" : "boff"}"/><text x="${tx}" y="${ty + 4}" text-anchor="middle">${a}°</text>`;
+  }
+  for (const [n, x, y] of [["A", 0, -15], ["B", 18, 11], ["C", -18, 11]])
+    svg += `<circle cx="${cx + x}" cy="${cy + y}" r="5" class="mic"/><text x="${cx + x}" y="${cy + y + (y < 0 ? -9 : 18)}" text-anchor="middle" class="lab">${n}</text>`;
+  svg += `</svg>`;
+  return `<div class="beamwrap"><div>${svg}<p class="small">Seen from above, mic A by the logo. Which way it should turn on a Phone hasn't been set yet.</p></div><div class="xlist">${s.checks.map((c) => row(s, c)).join("")}</div></div>`;
 }
 
 // A factory part's steps, one row each.
