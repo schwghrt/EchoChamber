@@ -112,7 +112,7 @@ const FDOING = {
 const ASK = {
   prep: { title: "Get ready",
     html: `<p>Unplug the <b>headset</b>, the <b>radio</b>, the <b>cell phone</b> and the <b>cave line</b> from the unit, and keep it on its USB cable.</p>
-      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, cave wires with a cave phone on them, a short wire to short them, and a second Bridge if you have one (the page tells you when).</p>
+      <p>Have these at hand for the hands-on part: a headset, two radios (one to plug in, one to talk and listen), a phone with its USB cable, cave wires with a cave phone on them, a short wire to short them, and a second Bridge if you have one (the page tells you when). An Echo Phone needs no radios and no phone with a USB cable.</p>
       <p>It takes about 10 minutes. The unit's own Ring button answers <b>yes</b> and PTT answers <b>no</b>, the same as the buttons here.</p>` },
   hsEcho: { title: "Headset echo",
     html: `<p>Leave the <b>headset plugged in</b>, but take it <b>off your head</b> and lay it down: the next test plays 3.5 s of hiss in the earpiece and some on the cave line.</p>` },
@@ -331,7 +331,6 @@ async function start(what) {
     if (!api.current()) return msg(out, "Not connected. The bar at the top says what went wrong.", "bad");
   }
   const { link, info } = api.current();
-  if (info.device === "EchoPhoneV2") return msg(out, "The Echo Phone doesn't have these tests yet; they're on the Echo Bridge only for now.", "note");
   msg(out, "");
   const wantsFactory = what === "full" || what.includes("hw") || what.includes("hands");
   let fl = null;

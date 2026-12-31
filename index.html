@@ -1101,29 +1101,29 @@ svg.beamdial .mic{fill:var(--ink)}
         </section>
         <section class="setting" id="s-sb" style="margin-top:14px" hidden>
           <h3>Quiet and sleep</h3>
-          <p class="sub">How long the Echo Bridge waits after its last use. Quiet turns the speaker amps off and dims the lights. Sleep, on battery only, saves far more: a button, a ring or a voice wakes it.</p>
+          <p class="sub">How long the unit waits after its last use. Quiet turns the speaker amps off and dims the lights. Sleep, on battery only, saves far more: a button, a ring or a voice wakes it.</p>
           <div class="range"><label for="s-quiet">Quiet after</label><input type="range" id="s-quiet" min="0" step="1"><output id="s-quietv" for="s-quiet"></output></div>
           <div class="range" style="margin-top:12px"><label for="s-sleep">Sleep after</label><input type="range" id="s-sleep" min="0" step="1"><output id="s-sleepv" for="s-sleep"></output></div>
           <p class="small">Starts at 1 min and 3 min. Both count from the last use, and sleep always comes at least 30 s after quiet. <span id="s-sbnote"></span></p>
           <div id="s-qc" hidden>
             <label class="sw" style="margin-top:14px"><input type="checkbox" id="s-qc-on"> Save power in quiet mode (40 MHz)</label>
-            <p class="small">The processor slows down while nobody uses the Echo Bridge, so the battery lasts longer. It adds a little hiss, normally too faint to notice. Turn it off if the Echo Bridge misses words when it wakes from quiet, or if you hear the hiss: quiet then runs at 80 MHz. Starts on.</p>
+            <p class="small">The processor slows down while nobody uses the unit, so the battery lasts longer. It adds a little hiss, normally too faint to notice. Turn it off if the unit misses words when it wakes from quiet, or if you hear the hiss: quiet then runs at 80 MHz. Starts on; on an Echo Phone it starts off until it has been tested there.</p>
           </div>
           <div id="s-ph" hidden>
             <label class="sw" style="margin-top:14px"><input type="checkbox" id="s-ph-on"> Stay awake while a cell phone is plugged in</label>
-            <p class="small">Turn this on if the Echo Bridge has to catch calls by itself. It uses far more battery. With it off, the Echo Bridge sleeps as usual: calls then ring on the phone and don't wake the Echo Bridge. Press any button on the Echo Bridge to connect the phone again, which takes a moment.</p>
+            <p class="small">Turn this on if the unit has to catch calls by itself. It uses far more battery. With it off, the unit sleeps as usual: calls then ring on the phone and don't wake the unit. Press any button on the unit to connect the phone again, which takes a moment.</p>
           </div>
         </section>
         <section class="setting" id="s-li" style="margin-top:14px" hidden>
           <h3>Icon lights</h3>
-          <p class="sub">What the icons on the front show while sound is on. Out is sound going from the Echo Bridge to that port, in is sound coming from it. An icon is white while it's quiet.</p>
+          <p class="sub">What the icons on the front show while sound is on. Out is sound going from the unit to that port, in is sound coming from it. An icon is white while it's quiet.</p>
           <div class="choice" id="s-lights" role="radiogroup" aria-label="Icon lights"></div>
           <label class="sw" id="s-lc" style="margin-top:14px"><input type="checkbox" id="s-lc-on"> Color incoming sound by its level: green, yellow, red</label>
           <p class="small">Works with the last three; sound going out stays blue. Starts with Original, colors off.</p>
         </section>
         <section class="setting" id="s-fs" style="margin-top:14px" hidden>
           <h3>Warning sound</h3>
-          <p class="sub">For testing: three falling notes on the speaker and headset when the Echo Bridge writes a warning or an error in its log. What went wrong is on the Unit log tab.</p>
+          <p class="sub">For testing: three falling notes on the speaker and headset when the unit writes a warning or an error in its log. What went wrong is on the Unit log tab.</p>
           <label class="sw"><input type="checkbox" id="s-fs-on"> Play a sound when something goes wrong</label>
           <p class="small">Turning it on plays it once, so you know what to listen for. Nobody on the cave line, the radio or the phone hears it. It sounds at most once a minute, and waits while you talk or it rings. Starts on in test versions (ending in -dev) and off in released ones.</p>
         </section>

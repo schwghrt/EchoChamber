@@ -197,7 +197,7 @@ function drawHistory() {
   drawnKey = key;
   $("z-rows").innerHTML = list.slice().reverse().map((e, i, rows) => {
     const [v, look] = verdict(e), at = begun(e), t = at == null ? null : new Date(at);
-    const restart = e.old && i && !rows[i - 1].old ? `<li class="cut">The Bridge restarted</li>` : "";
+    const restart = e.old && i && !rows[i - 1].old ? `<li class="cut">The unit restarted</li>` : "";
     const what = e.kind === "asleep" ? "Fell asleep" : e.kind === "failed" ? (e.times > 1 ? `Tried ${e.times} times in ${span(e.ms)}` : "Tried to sleep") : `Slept ${span(e.ms)}`;
     const why = e.kind === "asleep" ? "" : e.kind === "failed" ? `Stopped by: ${whyText(e.why)}` : `Woken by ${whyText(e.why)}`;
     const then = e.voice === "real" ? `Then: ${whyText(e.then)}.` : e.voice === "cut" ? `Couldn't tell: ${whyText(e.then)} came in between.` : "";
@@ -238,7 +238,14 @@ function draw() {
   drawLists();
   drawHistory();
 }
-export function takeSleep(r) {
+// What an Echo Phone doesn't have.
+function fitDevice(dev) {
+  build();
+  for (const [key, list] of [["hold", HOLD], ["wake", WAKE]])
+    list.forEach(([name], i) => ($(`z-${key}-${i}`).style.display = dev === "EchoPhoneV2" && /radio|cell phone/i.test(name) ? "none" : ""));
+}
+export function takeSleep(r, dev) {
+  fitDevice(dev);
   // Restarted: it sends its log again, as far as it had saved it.
   if (rep && r.nowMs < rep.nowMs) entries.clear();
   rep = r;
@@ -276,7 +283,7 @@ export async function sleepLive(link) {
     const m = await link.waitFor(/MONITOR sleep.*|usage: mon.*/, 2500);
     if (/sleep on/.test(m[0])) return;
     $("z-msg").className = "msg note";
-    $("z-msg").textContent = /doesn't have/.test(m[0]) ? "The Echo Phone doesn't report this yet. It works on an Echo Bridge." : "This unit's firmware doesn't report this yet. It needs a newer one. The sample data shows what it looks like.";
+    $("z-msg").textContent = "This unit's firmware doesn't report this yet. It needs a newer one. The sample data shows what it looks like.";
   } catch {
     $("z-msg").className = "msg bad";
     $("z-msg").textContent = "The unit didn't answer. Disconnect and connect to try again.";

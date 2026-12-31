@@ -93,7 +93,7 @@ export function decodeStatus(p, head) {
     if (e !== 254) r.erle[k] = e === 255 ? null : e / 2;
   });
   if (caps & 8 && u8(35) !== 0xff) r.beam = { on: u8(35) >> 7, az: (u8(35) & 7) * 45, spread: u8(36) / 10, sw: u8(37) };
-  if (caps & 3) r.cpu = u8(38); // Echo Bridge only
+  if (caps & 7) r.cpu = u8(38); // not old Echo Phone firmware
   return r;
 }
 

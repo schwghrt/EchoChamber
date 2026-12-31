@@ -599,7 +599,7 @@ function frame(f, hex) {
   }
   if (h.msg === MSG.SLEEP) { // with every POWER: not on the bus console
     const r = decodeSleep(h.payload);
-    if (local && r) takeSleep(r);
+    if (local && r) takeSleep(r, DEV[h.dev]);
     return;
   }
   if (h.msg === MSG.POWER_USE) { // once a second: not on the bus console

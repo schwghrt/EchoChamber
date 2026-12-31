@@ -19,6 +19,8 @@ const DEVICES = {
 const FILTERS = [
   { usbVendorId: 0x10c4, usbProductId: 0xea60 },
   { usbVendorId: 0x303a, usbProductId: 0x1001 },
+  // USB-serial adapters on the Echo Phone's debug header, for us: FTDI, CH340, Prolific.
+  { usbVendorId: 0x0403 }, { usbVendorId: 0x1a86 }, { usbVendorId: 0x067b },
 ];
 const CONFIRM_S = 20; // fw_update.cpp CONFIRM_MS
 const PROMPTS_ADDR = 0x2d0000; // partitions.csv "prompts"
