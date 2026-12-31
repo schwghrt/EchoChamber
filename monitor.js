@@ -19,7 +19,7 @@ import { initPaths, takePaths, clearPaths, pathsRestarted } from "./audio-paths.
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
-import { mapVoice, drawMap, clearMap } from "./map.js";
+import { mapVoice, drawMap, clearMap, heardLegacy } from "./map.js";
 import { initLights } from "./lights.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
@@ -409,6 +409,13 @@ function mapOthers(now = Date.now()) {
     };
   });
 }
+// An Echo Phone V1 for the sample data (Sam, 2026-12-31). A real one sends no data and
+// can't be told from a legacy phone yet; its ring may give it away (docs/todo.md).
+let v1At = 0;
+function sampleV1(r) {
+  if (r.ring === "in") v1At = Date.now(); // it's the one that rings
+  return { id: "V1", dev: "EchoPhoneV1", at: v1At, ring: r.ring === "in" ? "out" : "", talk: {} };
+}
 function mapState() {
   const r = localId && units.get(localId)?.rec;
   if (!r) return { units: [] };
@@ -416,7 +423,7 @@ function mapState() {
     id: localId, dev: r.dev, name: nameOf(localId), local: true, at: lastAt, asleep: power?.state === "asleep", ring: r.ring,
     talk: { ...r.talk, caller: r.in?.cell > -50 }, plug: r.plug, batt: r.bat.in && r.bat.pct != null ? { pct: r.bat.pct, charging: r.bat.chg === "charging" } : null,
   };
-  return { units: [here, ...mapOthers()], line: r.line };
+  return { units: [here, ...mapOthers(), ...(mode === "demo" ? [sampleV1(r)] : [])], line: r.line };
 }
 
 // ---------------------------------------------------------------- ping
@@ -1095,7 +1102,7 @@ function onDisconnected() {
 
 // ---------------------------------------------------------------- sample data
 // A made-up Echo Bridge going through a ring, a PTT exchange, a radio call
-// and a cell call, plus three other units "on the line" for the Network tab.
+// and a cell call, plus three other units and a legacy phone "on the line".
 function startDemo() {
   stopLive();
   stopDemo();
@@ -1104,6 +1111,8 @@ function startDemo() {
   units.clear();
   heard.clear();
   clearMap();
+  v1At = Date.now() - 90000;
+  heardLegacy(40000); // on the Map from the start; it talks once a minute
   events.length = 0;
   bus.length = 0;
   meterKeys = "";
@@ -1211,7 +1220,7 @@ function startDemo() {
       tasks.sort((a, b) => b.load - a.load);
       onLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
     }
-    const says = phase === "cave" && cyc < 24 && heard.has(others[0].id) ? others[0] : null;
+    const says = phase === "cave" && cyc < 22.5 && heard.has(others[0].id) ? others[0] : null;
     if (says !== talker || (says && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
     talker = says;
     if (step % 8 === 0) {

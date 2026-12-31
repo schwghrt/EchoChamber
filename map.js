@@ -13,7 +13,7 @@ import { deviceIcon } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const KIND = { EchoBridgeV2: "Echo Bridge", EchoPhoneV2: "Echo Phone" };
+const KIND = { EchoBridgeV2: "Echo Bridge", EchoPhoneV2: "Echo Phone", EchoPhoneV1: "Echo Phone V1" };
 
 // ---------------------------------------------------------------- the phone without data
 const ONSET_MS = 1200;  // speech this long, and still no unit says it's talking
@@ -47,6 +47,8 @@ export function mapVoice(r, others, now = Date.now()) {
   legacyOn = voiceOn && !spell.unit && now - spell.from >= ONSET_MS;
   if (legacyOn) legacyAt = now;
 }
+// For the sample data: a legacy phone that was heard a while ago (Sam, 2026-12-31).
+export const heardLegacy = (msAgo) => (legacyAt = Date.now() - msAgo);
 export function clearMap() {
   spell = null;
   legacyAt = ringAt = 0;
@@ -72,7 +74,8 @@ function doing(u, now) {
 }
 const PORTS = [["radio", "radio"], ["phone", "cell phone"], ["hs", "headset"]];
 function facts(u) {
-  if (u.dev === "legacy") return `<small>Known only by its voice. It may be more than one, or an Echo Phone.</small>`;
+  if (u.dev === "legacy") return `<small>Known only by its voice. It may be more than one, or an Echo Phone V1.</small>`;
+  if (u.dev === "EchoPhoneV1") return `<small>Sample only: a Bridge can't tell it from a legacy phone yet.</small>`;
   const plugged = PORTS.filter(([k]) => u.plug?.[k]).map(([, name]) => name).join(", ");
   const b = u.batt;
   return (b ? `<span class="gbat${b.pct <= 10 ? " crit" : b.pct <= 20 ? " low" : ""}"><i><u style="width:${b.pct}%"></u></i>${b.pct} %${b.charging ? ", charging" : ""}</span>` : "") +
@@ -90,7 +93,7 @@ export function drawMap(s) {
   if (!here) return;
   const units = legacyAt ? [...s.units, { id: "legacy", dev: "legacy", talk: {} }] : s.units;
   const alone = units.length === 1;
-  const down = box.clientWidth < units.length * 156 + (units.length - 1) * 40;
+  const down = box.clientWidth < units.length * 156 + (units.length - 1) * 28;
   const next = units.map((u) => `${u.id}/${u.dev}`).join() + down;
   // The parts stay while their number and order do, or the moving dots would start over.
   if (next !== shape) {
@@ -105,7 +108,7 @@ export function drawMap(s) {
     const [words, how] = states[i], n = nodes[i], name = u.dev === "legacy" ? "Legacy phone" : u.name || KIND[u.dev] || u.id;
     look(n, `gnode ${how}`);
     put(n.querySelector("b"), esc(name));
-    put(n.querySelector("small"), u.dev === "legacy" ? "sends no data" : esc([u.name && KIND[u.dev], !(u.name && u.local) && u.id, u.local && "this device"].filter(Boolean).join(" · ")));
+    put(n.querySelector("small"), u.dev === "legacy" || u.dev === "EchoPhoneV1" ? "sends no data" : esc([u.name && KIND[u.dev], !(u.name && u.local) && u.id, u.local && "this device"].filter(Boolean).join(" · ")));
     put(n.querySelector(".gdo"), esc(words));
     put(n.querySelector(".gfacts"), facts(u));
   });
@@ -121,8 +124,9 @@ export function drawMap(s) {
   }
 
   const talkers = units.filter((_, i) => states[i][1] === "talk").map((u) => (u.dev === "legacy" ? "a legacy phone" : u.name || `${KIND[u.dev] || ""} ${u.id}`.trim()));
+  const ringer = units.find((u) => u !== here && u.ring === "out");
   const say = here.asleep ? "This device is asleep, so it doesn't hear the others."
-    : here.ring === "in" ? "Someone is ringing."
+    : here.ring === "in" ? `${ringer ? `An ${KIND[ringer.dev]}` : "Someone"} is ringing.`
     : here.ring === "out" ? "This device is ringing the line."
     : talkers.length ? `${talkers.join(" and ")} ${talkers.length > 1 ? "are" : "is"} talking.`
     : voiceOn ? "Someone is talking."
