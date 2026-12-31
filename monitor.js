@@ -50,7 +50,7 @@ let api = null; // { connect(), current() } from flasher.js
 const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal", "hwid"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", paths: "f", sleep: "z", power: "w", line: "c", loop: "j" };
-const WIDE = ["network", "audio", "paths", "sleep", "power", "line", "loop", "terminal"];
+const WIDE = ["network", "audio", "paths", "sleep", "power", "line", "loop", "terminal", "hwid"];
 const each = (what) => Object.values(LIVE).map((p) => $(p + "-" + what)).filter(Boolean);
 const staleMsgs = () => each("stale").filter((e) => !["a-stale", "f-stale"].includes(e.id)); // the audio tabs have their own
 // Where each tab says how starting it went.

@@ -165,8 +165,8 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .bform label{display:grid;gap:5px;font-size:14px;color:var(--mute);align-content:start}
 .bform input,.bform select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%;min-width:0;box-sizing:border-box}
 .bcheck{display:flex;gap:10px;align-items:center;margin:12px 0;cursor:pointer}.bcheck input{width:18px;height:18px;accent-color:var(--teal)}
-.btab{overflow-x:auto}.btab td,.btab th{white-space:nowrap}.btab table.nums td,.btab table.nums th{padding-right:16px}.btab select{font-size:14px;min-height:36px;padding:4px 8px}.btab .me td{color:var(--teal)}
-.bsetup{margin-top:14px}
+.btab{overflow-x:auto}.btab td,.btab th{white-space:nowrap}.btab table.nums td,.btab table.nums th{padding-right:13px}.btab select{font-size:14px;min-height:36px;padding:4px 8px}.btab .me td{color:var(--teal)}.btab table.nums td:last-child{text-align:left}.btab td.note:not(:empty){white-space:normal;min-width:8em}.btab+.tools{margin-top:14px}.btab button{font-size:14px;min-height:36px;padding:4px 12px}
+.bsetup{margin-top:14px}#b-burn{background:var(--rock2);color:var(--ink);border:2px solid var(--clay);border-radius:16px;padding:22px 24px;width:min(460px,92vw);box-sizing:border-box}#b-burn::backdrop{background:rgba(0,0,0,.7)}#b-burn h3{margin:0 0 10px;font-size:22px}#h-unit:not(:empty){margin:0 0 14px}.btabs{margin:18px 0 8px}.btabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--teal)}fieldset.bform{border:0;padding:0;margin:10px 0 12px}fieldset.bform:disabled{opacity:.55}
 table.nums{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 table.nums td,table.nums th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left}
 table.nums th{font-weight:500;color:var(--mute)}
@@ -693,6 +693,7 @@ svg.beamdial .mic{fill:var(--ink)}
       </section>
       <section class="panel" aria-labelledby="h-do-t">
         <h2 id="h-do-t">Connect a unit</h2>
+        <div id="h-unit"></div>
         <ol>
           <li>Plug into the Battery USB port, not the Cell Phone port.</li>
           <li>Turn it on and press <b>Connect</b>, above.</li>
@@ -775,6 +776,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <div id="m-live" hidden>
       <div class="panel mbar">
         <span class="who" id="m-who"></span>
+        <span class="kv" id="m-id"></span>
         <span class="sample" id="m-sample" hidden>SAMPLE DATA</span>
         <span class="stale" id="m-stale" role="status"></span>
         <span style="flex:1"></span>
@@ -1082,9 +1084,28 @@ svg.beamdial .mic{fill:var(--ink)}
       <p class="sub" style="margin:0 0 14px">Which board this is: device, PCB revision and serial number, burned into its chip for good. The firmware adapts to it, and an update can't change it.</p>
       <div id="b-board" aria-live="polite"></div>
       <div class="tools" style="margin-top:12px"><button id="b-check">Check this board</button><span style="flex:1"></span><button id="b-forget" hidden>Forget the access token</button></div>
-      <div id="b-burn"></div>
+      <dialog id="b-burn" aria-labelledby="b-ask"></dialog>
       <div class="msg" id="b-msg" role="status"></div>
       <div id="b-list"></div>
+      <form id="e-form" hidden>
+        <h4 class="parts" id="e-title"></h4><p class="small" id="e-why"></p>
+        <fieldset id="e-chip" class="bform">
+          <label>Serial number<input id="e-serial" required></label>
+          <label>Hardware version<input id="e-version" inputmode="numeric" required></label>
+          <label>PCB revision<select id="e-rev"></select></label>
+          <label>MFG date<input id="e-date" type="date"></label>
+          <label>PCB batch, 0 = unknown<input id="e-batch" inputmode="numeric" required></label>
+          <label>Parts variant, 1 = A1, 0 = none<input id="e-variant" inputmode="numeric" required></label>
+        </fieldset>
+        <div class="bform">
+          <label>Use<select id="e-use"></select></label>
+          <label>Sold to<input id="e-sold_to" maxlength="120" autocomplete="off"></label>
+          <label>Sold date<input id="e-sold_date" type="date"></label>
+          <label class="wide">Note<input id="e-note" maxlength="200" autocomplete="off"></label>
+          <p class="small wide" style="margin:0">Use, sold to, sold date and note are only in the list, never in the chip.</p>
+          <div class="tools wide"><button class="go">Save</button><button type="button" id="e-cancel">Cancel</button><span style="flex:1"></span><button type="button" id="e-remove">Remove this row</button></div>
+        </div>
+      </form>
       <details id="b-setup" class="bsetup"><summary>For the makers: connect the serial list</summary>
         <p class="small">The list is in a private GitHub repository. Enter an access token that can only read and write that one repository. It stays in this browser and is sent only to GitHub.</p>
         <form id="b-key" class="bform" autocomplete="off">

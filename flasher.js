@@ -9,7 +9,7 @@
 import { ESPLoader, Transport } from "./vendor/esptool-js-0.5.7.js";
 import { initMonitor } from "./monitor.js";
 import { deviceIcon } from "./icons.js";
-import { EFUSE_PSRAM, EFUSE_USER_DATA, FILES as DEVICES, decodeId, fileFor, idName, idOf, psramMb } from "./hwid.js";
+import { EFUSE_PSRAM, EFUSE_USER_DATA, FILES as DEVICES, decodeId, fileFor, idFacts, idName, idOf, psramMb, sn } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
 // CP2102N (Echo Bridge computer port) and the ESP32-S3's own USB (Echo Phone).
@@ -299,11 +299,12 @@ function setStep(n, doneUpTo) {
   }
 }
 
+const idSpans = (i) => idFacts(i).map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join("");
 function showDevice() {
   const dev = boardOf(info), d = { name: unitTitle(info) };
   const pend = info.state === "pending";
   $("devbox").innerHTML = `<div class="dev">${deviceIcon(dev)}<div><b>${esc(d.name)}</b>
-    <div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span>${info.hwserial ? `<span>Serial <b>${esc(info.hwserial)}</b></span>` : ""}</div>${info.hwwait ? `<p class="msg bad">The firmware on it (${esc(devName(info.device))}) isn't for this board, so it hasn't started. Install the right one below.</p>` : ""}</div></div>`;
+    <div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span>${idSpans(info)}</div>${info.hwwait ? `<p class="msg bad">The firmware on it (${esc(devName(info.device))}) isn't for this board, so it hasn't started. Install the right one below.</p>` : ""}</div></div>`;
   drawUnitBar();
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -319,8 +320,10 @@ function drawUnitBar() {
   const on = !!(link?.alive && info);
   const d = on ? { name: unitTitle(info) } : null;
   $("unitbar").classList.toggle("on", on);
+  $("m-id").innerHTML = on ? idSpans(info) : "";
+  $("h-unit").innerHTML = on ? `<div class="dev">${deviceIcon(boardOf(info))}<div><b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span>${idSpans(info)}</div></div></div>` : "";
   $("u-txt").innerHTML = on
-    ? `<b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><small>Firmware ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
+    ? `<b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><small>${idOf(info) ? `${esc(sn(info.hwserial))}, firmware` : "Firmware"} ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
     : `<b>No unit connected</b><small>Plug it in, turn it on, then press Connect.</small>`;
   $("u-connect").hidden = on;
   $("u-disconnect").hidden = !on;
@@ -688,6 +691,12 @@ mon = initMonitor({
   disconnect,
   busy: () => busy,
   named: (name) => ((unitName = name), drawUnitBar()),
+  // The ID just burned: the unit only says it in fwinfo, asked at connect.
+  gotId: (a) => {
+    if (!info) return;
+    Object.assign(info, { hw: a.device, hwrev: a.rev + (a.rev !== "-" && +a.variant ? a.variant : ""), hwserial: a.serial, hwdate: a.date, hwbatch: a.batch });
+    showDevice();
+  },
   current: () => (connected && link?.alive && info ? { link, info } : null),
 });
 // The connect bar looks different while it's stuck at the top (.unitbar.stuck).

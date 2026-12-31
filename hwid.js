@@ -15,12 +15,17 @@ export const FILES = {
 // The file for a board with an ID, null = none on this page.
 export const fileFor = (id) =>
   Object.keys(FILES).find((t) => FILES[t].type === id.type && FILES[t].version === +id.version && FILES[t].revs.includes(id.rev)) || null;
-// The ID in a FWINFO line (hw=EchoBridgeV2 hwrev=A1 hwserial=12), null = none.
+// The ID in a FWINFO line (hw=EchoBridgeV2 hwrev=A1 hwserial=12 hwdate=2026-12-31 hwbatch=3),
+// null = none.
 export function idOf(info) {
   const m = /^Echo(Bridge|Phone|Unknown)V(\d+)$/.exec(info.hw || "");
   return m && { type: m[1].toLowerCase(), version: +m[2], rev: (info.hwrev || "-")[0], variant: +(info.hwrev || "").slice(1) || 0, serial: info.hwserial };
 }
 export const idName = (id) => `${TAGS[id.type] || "unknown device"} V${id.version}${id.rev === "-" ? "" : " Rev " + revName(id.rev, id.variant)}`;
+// What Update, Home and Overview show of it. [] = firmware from before IDs.
+export const idFacts = (info) =>
+  idOf(info) ? [["Serial", sn(info.hwserial)], ["PCB revision", info.hwrev || "-"], ...(info.hwdate ? [["MFG date", info.hwdate]] : []), ...(+info.hwbatch ? [["PCB batch", info.hwbatch]] : [])]
+  : info.hw === "none" ? [["Hardware ID", "none"]] : info.hw === "bad" ? [["Hardware ID", "can't be read"]] : [];
 export const EFUSE_PSRAM = 0x60007054; // EFUSE_RD_MAC_SPI_SYS_4_REG, PSRAM_CAP in bits 3-4
 export const psramMb = (reg) => ({ 1: 8, 2: 2 })[(reg >>> 3) & 3] || 0;
 export const EFUSE_USER_DATA = 0x6000707c; // EFUSE_RD_USR_DATA0_REG, 8 words
@@ -63,9 +68,15 @@ export function parseHwid(line) {
 export const revName = (rev, variant = 0) => (!rev || rev === "-" ? (+variant ? `- variant ${+variant}` : "-") : rev + (+variant || ""));
 
 // ---------------------------------------------------------------- the list (CSV)
-// status: "reserved" is written before burning, "burned" after the board read back
-// right. A number is never used again, whatever its status.
-export const COLUMNS = ["serial", "type", "version", "rev", "date", "batch", "variant", "use", "status", "mac", "note"];
+// status: "new" is a row that's ready to burn, "reserved" is written with the board's
+// MAC just before burning, "burned" after the board read back right. "by hand" = an older
+// unit with no ID in its chip, typed in (Sam, 2026-12-31). use, sold_to, sold_date and
+// note are in the list only, never in the chip.
+// Bridges and Phones count for themselves, across hardware versions: there is a Bridge
+// SN01 and a Phone SN01. A number is never used again, whatever its status.
+export const COLUMNS = ["serial", "type", "version", "rev", "date", "batch", "variant", "use", "status", "mac", "sold_to", "sold_date", "note"];
+const LATER = ["sold_to", "sold_date"]; // a list from before these is fine
+export const CHIP = ["serial", "version", "rev", "date", "batch", "variant"];
 
 export function parseList(text) {
   const rows = [];
@@ -85,9 +96,9 @@ export function parseList(text) {
   if (cell || row.length) row.push(cell), rows.push(row);
   const head = rows.shift()?.map((h) => h.trim().toLowerCase());
   // A list we can't read must stop everything: an empty one would hand out number 1 again.
-  if (!head || !COLUMNS.every((c) => head.includes(c))) throw new Error("the serial list doesn't have the columns this page expects");
+  if (!head || !COLUMNS.every((c) => LATER.includes(c) || head.includes(c))) throw new Error("the serial list doesn't have the columns this page expects");
   return rows.filter((r) => r.some((c) => c.trim())).map((r, n) => {
-    const o = Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()]));
+    const o = { sold_to: "", sold_date: "", ...Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])) };
     if (!/^[1-9]\d{0,5}$/.test(o.serial) || !TAGS[o.type]) throw new Error(`line ${n + 2} of the serial list has no valid serial number or type`);
     return o;
   });
@@ -97,27 +108,70 @@ export function writeList(rows) {
   const cols = [...COLUMNS, ...new Set(rows.flatMap((r) => Object.keys(r)).filter((k) => !COLUMNS.includes(k)))];
   return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((r) => r.map(q).join(",") + "\n").join("");
 }
+export const sn = (serial) => "SN" + String(serial).padStart(2, "0");
 export const nextSerial = (rows, type) => rows.reduce((n, r) => (r.type === type ? Math.max(n, +r.serial) : n), 0) + 1;
 
-// Puts `board` in the list as reserved. Returns the new rows, or throws why not. The
-// same board with the same values again is fine: a burn that was cut short goes on.
+const find = (rows, type, serial) => rows.find((r) => r.type === type && +r.serial === +serial);
+const name = (r) => `${TAGS[r.type]} ${sn(r.serial)}`;
+// The chip is, or may already be, burned with these values.
+export const locked = (r) => r.status === "reserved" || r.status === "burned";
+
+// The next row, filled in from the last one of the same version.
+export function newRow(rows, type, version, date) {
+  const last = rows.filter((r) => r.type === type && +r.version === +version && r.status !== "by hand").sort((a, b) => b.serial - a.serial)[0];
+  const { rev = "-", batch = "0", variant = "0" } = last || {};
+  return [...rows, { serial: String(nextSerial(rows, type)), type, version: String(version), rev, date, batch, variant, use: "bench", status: "new", mac: "", sold_to: "", sold_date: "", note: "" }];
+}
+function checked(rows, unit, self) {
+  if (!TAGS[unit.type]) throw new Error("pick the device");
+  if (!/^[1-9]\d{0,5}$/.test(unit.serial)) throw new Error("the serial number has to be 1 to 999999");
+  if (!/^[1-9]\d?$/.test(unit.version)) throw new Error("the hardware version has to be a number, like 1");
+  if (!/^\d{1,5}$/.test(unit.batch) || +unit.batch > 65535) throw new Error("the PCB batch has to be 0 to 65535");
+  if (!/^\d{1,3}$/.test(unit.variant) || +unit.variant > 255) throw new Error("the parts variant has to be 0 to 255");
+  if (unit.status === "new" && !unit.date) throw new Error("the MFG date is missing");
+  const taken = find(rows, unit.type, unit.serial);
+  if (taken && taken !== self) throw new Error(`${name(unit)} is already taken`);
+  return unit;
+}
+// An older unit, typed in. The date can be unknown.
+export const addByHand = (rows, unit) =>
+  [...rows, checked(rows, { rev: "-", date: "", batch: "0", variant: "0", use: "", sold_to: "", sold_date: "", note: "", ...unit, mac: "", status: "by hand" })];
+// What's in a chip can't change, so those values can't either. `was` is the row as it was
+// when the form opened: someone else may have changed or burned it since.
+export function editRow(rows, was, change) {
+  const row = find(rows, was.type, was.serial);
+  if (!row || COLUMNS.some((c) => (row[c] ?? "") !== (was[c] ?? ""))) throw new Error(`${name(was)} was changed on another computer meanwhile. Open it again`);
+  const next = { ...row, ...change };
+  if (locked(row)) for (const k of CHIP) if (next[k] !== row[k]) throw new Error(`${name(row)} is ${row.status}: what's in its chip can't change`);
+  if (!locked(row)) checked(rows, next, row);
+  return rows.map((r) => (r === row ? next : r));
+}
+// Only a number that never went near a chip can be taken back.
+export function removeRow(rows, type, serial) {
+  const row = find(rows, type, serial);
+  if (!row || locked(row)) throw new Error("a number that was burned or reserved stays in the list");
+  return rows.filter((r) => r !== row);
+}
+
+// Gives the row to the board, just before burning it. `board` is the row plus the board's
+// MAC. Returns the new rows, or throws why not. The same board with the same values again
+// is fine: a burn that was cut short goes on.
 export function reserve(rows, board) {
-  const same = (r) => r.type === board.type && +r.serial === +board.serial;
   const mine = rows.find((r) => r.mac === board.mac);
-  if (mine) {
-    if (mine.status !== "reserved") throw new Error(`this board is already in the list, as ${TAGS[mine.type]} ${mine.serial}`);
-    if (!same(mine)) throw new Error(`this board already has number ${mine.serial} reserved: use that one`);
-    return rows.map((r) => (r === mine ? { ...r, ...board, status: "reserved" } : r));
-  }
-  if (rows.some(same)) throw new Error(`${TAGS[board.type]} number ${board.serial} is already taken`);
-  return [...rows, { ...board, status: "reserved" }];
+  if (mine && mine.status !== "reserved") throw new Error(`this board is already in the list, as ${name(mine)}`);
+  if (mine && +mine.serial !== +board.serial) throw new Error(`this board already has ${sn(mine.serial)} reserved: burn that row`);
+  const row = find(rows, board.type, board.serial);
+  if (!row) throw new Error(`${name(board)} isn't in the list any more`);
+  if (row !== mine && row.status !== "new") throw new Error(`${name(board)} is already taken`);
+  if (CHIP.some((k) => String(row[k]) !== String(board[k]))) throw new Error(`${name(board)} was changed on another computer meanwhile. Look at it again`);
+  return rows.map((r) => (r === row ? { ...r, mac: board.mac, status: "reserved" } : r));
 }
 // After the board read back right (or a board with an ID that the list doesn't know).
 export function confirm(rows, board) {
   const taken = rows.find((r) => r.type === board.type && +r.serial === +board.serial);
-  if (taken && taken.mac !== board.mac) throw new Error(`another board has ${TAGS[board.type]} number ${board.serial} in the list`);
+  if (taken && taken.mac !== board.mac) throw new Error(`another unit has ${TAGS[board.type]} ${sn(board.serial)} in the list`);
   const other = rows.find((r) => r.mac === board.mac && r !== taken);
-  if (other) throw new Error(`the list has this board as ${TAGS[other.type]} ${other.serial}`);
-  const row = { use: "bench", note: "", ...taken, ...board, status: "burned" };
+  if (other) throw new Error(`the list has this board as ${TAGS[other.type]} ${sn(other.serial)}`);
+  const row = { use: "bench", sold_to: "", sold_date: "", note: "", ...taken, ...board, status: "burned" };
   return taken ? rows.map((r) => (r === taken ? row : r)) : [...rows, row];
 }
