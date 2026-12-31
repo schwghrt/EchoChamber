@@ -60,6 +60,7 @@ function ago(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
 }
+const RANG_MS = 60000; // who rang stays readable for a minute
 // What a unit is doing: [words, look]. "talk" and "ring" send something down the line.
 function doing(u, now) {
   if (u.dev === "legacy") return legacyOn ? ["Talking", "talk"] : [`Heard ${ago(now - legacyAt)} ago`, ""];
@@ -70,6 +71,7 @@ function doing(u, now) {
   if (u.talk.radio) return ["Radio is talking", "talk"];
   if (u.talk.call) return u.talk.caller ? ["Cell phone is talking", "talk"] : ["On a cell call", ""];
   if (u.local) return ["Not talking", ""];
+  if (now - (u.rangAt || 0) < RANG_MS) return [`Rang ${ago(now - u.rangAt)} ago`, ""];
   return u.late ? [`Not heard for ${ago(now - u.at)}`, "gone"] : [`Heard ${ago(now - u.at)} ago`, ""];
 }
 const PORTS = [["radio", "radio"], ["phone", "cell phone"], ["hs", "headset"]];

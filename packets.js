@@ -558,7 +558,10 @@ export function describeFrame(h) {
     return e.kind === "asleep" ? `sleep ${e.n}: asleep` : `sleep ${e.n}: ${e.kind === "failed" ? `${e.times} failed ${e.times === 1 ? "try" : "tries"}` : `woke after ${(e.ms / 1000).toFixed(0)} s`}, ${e.why}${e.voice ? `, voice ${e.voice}` : ""}`;
   }
   if (h.msg === MSG.PING) return `who's there?${p.length >= 2 ? ` ${p.length >> 1} heard already` : ""}`;
-  if (h.msg === 7) return p.length >= 2 ? `ring coming, up to ${p[0] | (p[1] << 8)} ms` : "ring (too short)";
+  if (h.msg === 7) {
+    const ms = p[0] | (p[1] << 8);
+    return p.length < 2 ? "ring (too short)" : ms ? `ring coming, up to ${ms} ms` : "rang, it's over";
+  }
   return `${p.length} bytes`;
 }
 

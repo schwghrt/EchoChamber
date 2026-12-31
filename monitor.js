@@ -335,7 +335,7 @@ function heardFrame(h) {
   u.n++;
   if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
   else if (h.msg === MSG.AUDIO) (u.audio = decodeAudio(h.payload) || u.audio), (u.audioAt = u.at);
-  else if (h.msg === MSG.RING) u.ringAt = u.at;
+  else if (h.msg === MSG.RING && h.payload.length >= 2) (u.ringAt = h.payload[0] | h.payload[1] ? u.at : 0), (u.rangAt = u.at);
   else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
   else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
   heard.set(h.id, u);
@@ -399,16 +399,18 @@ function card(id, now) {
 // were first heard. Their talk comes from AUDIO alone (every 2 s while it lasts, and
 // at the end): STATUS is 30 s old by the time the next one comes.
 const AUDIO_LATE_MS = 5000;
-// A unit says "ring coming" (MSG_RING) just before it rings, but not when it stops. So it's
-// the one ringing for as long as this unit hears the ring; a ring lasts 5 s at most.
+// A unit sends MSG_RING twice (Sam, 2026-12-31): just before it rings, with how long at most,
+// and after it with 0, in case the first got lost. Either tells who it was; it's shown as
+// ringing for as long as this unit hears the ring, 5 s at most.
 const RING_SOON_MS = 1500, RING_LAST_MS = 7000;
 function mapOthers(now = Date.now()) {
-  const ringFor = units.get(localId)?.rec?.ring === "in" ? RING_LAST_MS : RING_SOON_MS;
+  const rung = units.get(localId)?.rec?.ring === "in";
+  const rings = (u) => (rung ? now - (u.rangAt || 0) < RING_LAST_MS : now - (u.ringAt || 0) < RING_SOON_MS);
   return [...heard].filter(([id]) => id !== localId).map(([id, u]) => {
     const a = u.audio && now - u.audioAt < AUDIO_LATE_MS ? u.audio : null, t = a?.talk || 0, b = u.bat || (u.st?.bat.in ? { pct: u.st.bat.pct, charging: u.st.bat.chg === "charging" } : null);
     const plug = u.audio ? u.audio.plug : null;
     return {
-      id, dev: u.dev, name: nameOf(id), at: u.at, ring: u.ringAt && now - u.ringAt < ringFor ? "out" : "", late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
+      id, dev: u.dev, name: nameOf(id), at: u.at, ring: rings(u) ? "out" : "", rangAt: u.rangAt, late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
       talk: { ptt: t & 3, hs: t & 2, radio: t & 8, call: t & 16, caller: a?.ports.some((p) => p.name === "cell" && p.receiving) },
       batt: b?.pct == null ? null : b, plug: plug == null ? u.st?.plug : { hs: plug & 1, radio: plug & 2, phone: plug & 8 },
     };
@@ -1172,6 +1174,7 @@ function startDemo() {
       for (const e of ev) addEvent(e);
       // Main shaft and the V1 phone, which can't announce it, take turns to ring.
       if (phase === "ringin" && s % 120 < 60 && heard.has(others[0].id)) onLine("BUS " + toHex(encodeFrame(MSG.RING, new Uint8Array([0x88, 0x13]), others[0].id, others[0].dev, step & 255)));
+      if (phase === "ptt" && s % 120 < 60 && heard.has(others[0].id)) onLine("BUS " + toHex(encodeFrame(MSG.RING, new Uint8Array(2), others[0].id, others[0].dev, step & 255)));
       lastPhase = phase;
     }
     const pow = {
