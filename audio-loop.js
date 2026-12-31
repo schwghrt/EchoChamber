@@ -191,11 +191,13 @@ function drawRow(cell, d) {
 const BUDGET = [["read", "Read"], ["ready", "Look, get ready"], ["clean", "Clean"], ["mix", "Mix"], ["send", "Send"]];
 function drawBudget(r) {
   const sum = (s) => STEPS.find((x) => x.id === s).parts.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
-  const total = LOOP_PARTS.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
-  $("a-budget").innerHTML = BUDGET.map(([s], i) => `<i class="b${i}" style="width:${Math.min(100, sum(s) / 100)}%"></i>`).join("") +
+  const parts = LOOP_PARTS.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
+  // In quiet mode the unit times its reading but not the rest: that's only in its average.
+  const gap = r.time.avg * 100 - parts, other = r.now.quietListen && gap > 100 ? gap : 0, total = parts + other;
+  $("a-budget").innerHTML = BUDGET.map(([s], i) => `<i class="b${i}" style="width:${Math.min(100, sum(s) / 100)}%"></i>`).join("") + (other ? `<i class="b1" style="width:${other / 100}%"></i>` : "") +
     `<b style="left:${Math.min(100, r.time.longest / 100)}%" title="Longest block just now"></b>`;
-  $("a-bkey").innerHTML = BUDGET.map(([s, name], i) => `<span><i class="b${i}"></i>${name} ${ms(sum(s))}</span>`).join("") + `<span><i class="free"></i>Spare ${ms(Math.max(0, 10000 - total))}</span>`;
-  $("a-btxt").textContent = `${ms(total)} of 10 ms used on average, longest just now ${ms(r.time.longest)} ms, worst in the last second ${(r.time.worst / 10).toFixed(1)} ms. Processor at ${r.time.mhz} MHz.`;
+  $("a-bkey").innerHTML = BUDGET.map(([s, name], i) => `<span><i class="b${i}"></i>${other && s === "ready" ? "Look, buffer" : name} ${ms(sum(s) + (s === "ready" ? other : 0))}</span>`).join("") + `<span><i class="free"></i>Spare ${ms(Math.max(0, 10000 - total))}</span>`;
+  $("a-btxt").textContent = `${ms(total)} of 10 ms used on average, longest just now ${ms(r.time.longest)} ms (white line), worst in the last second ${(r.time.worst / 10).toFixed(1)} ms. Processor at ${r.time.mhz} MHz.`;
   for (const s of STEPS) $("at-" + s.id).textContent = s.parts ? `${ms(sum(s.id))} ms${s.partsNote ? " " + s.partsNote : ""}` : "";
 }
 
@@ -211,8 +213,9 @@ const CHANGE_NAMES = {
   speakerMuted: "Speaker muted", prompt: "Voice prompt", radioReceiving: "Radio receiving", radioSending: "Sending to the radio", radioKeyed: "Radio keyed", radioBreak: "Radio resting after 60 s",
   radioTones: "Radio heard while keyed", caveNotch: "Squeal cut on the cave line", micNotch: "Squeal cut on the mic", sidetone: "Sidetone", testNoise: "Test noise", phoneTone: "Tone to the phone", overLimit: "Block over 7 ms",
 };
+const PAUSE = 20, LOST_MS = 10000; // reports; how long the note about lost ones stays
 const KEEP = 600, KEEP_CHANGES = 300; // reports: one minute
-let history = [], changes = [], held = false, last = null, lost = 0, lastAt = 0, demo = null, fromDemo = false, live = false;
+let history = [], changes = [], held = false, last = null, lost = 0, lostAt = 0, lastAt = 0, demo = null, fromDemo = false, live = false;
 const clock = (d) => `${d.toTimeString().slice(0, 8)}.${Math.floor(d.getMilliseconds() / 100)}`;
 
 function noteChanges(r, at) {
@@ -253,10 +256,13 @@ function draw(r) {
 export function takeLoop(r) {
   if (!r) return;
   const at = new Date();
-  // A gap: the port was busy, or the audio had stopped for standby.
-  if (last && r.block > last.block + r.blocks) lost += Math.round((r.block - last.block) / r.blocks) - 1;
+  // A gap: the unit's main loop or the cable was busy. A long one is no loss: a self-test held the
+  // reports up, or the first one was left over from the last time this tab was open.
+  const missed = last && r.block > last.block ? Math.round((r.block - last.block) / r.blocks) - 1 : 0;
+  if (missed > 0 && missed <= PAUSE) lost += missed, lostAt = Date.now();
   if (last && r.block < last.block && !fromDemo) {
     last = before = null;
+    lost = 0;
     changes.push([at, "The unit restarted", ""]);
   }
   noteChanges(r, at);
@@ -271,7 +277,7 @@ export function takeLoop(r) {
 function status() {
   if (!last) return;
   const age = Date.now() - lastAt;
-  $("a-stale").textContent = held ? "Held. The unit goes on." : age > 1500 ? `Nothing for ${Math.round(age / 1000)} s: the unit is asleep, or it stopped answering.` : lost ? `${many(lost, "report")} lost on the cable.` : "";
+  $("a-stale").textContent = held ? "Held. The unit goes on." : age > 1500 ? `Nothing for ${Math.round(age / 1000)} s: the unit is asleep, or it stopped answering.` : lost && Date.now() - lostAt < LOST_MS ? `${many(lost, "report")} skipped, the unit was busy. The audio isn't affected.` : "";
 }
 
 // Everything of the last minute, one line a report, for a spreadsheet or for Claude.
