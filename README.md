@@ -60,7 +60,7 @@ what moved. Page: `tests.js`.
 
 ## Live monitor, network view and Echo Bus
 
-The Overview and Network tabs use the same USB connection. The page sends
+The Overview and Cave Network tabs use the same USB connection. The page sends
 `mon on` (again every 60 s; the unit stops by itself 180 s after the last
 one) and `mon off` when you leave those tabs. Code: `src/telemetry/`, page:
 `monitor.js` and `packets.js`. Open the page with `?demo` for sample data.
@@ -91,8 +91,8 @@ MSG 11 POWER (44 bytes, Echo Bridge, USB only: on every change and once a
 second): the power state (awake, quiet, getting ready, asleep, listening), what
 keeps it there, the time to the next state and what last woke it. The states
 and their rules: `src/app/power_state.h`. With the USB cable in, a Bridge stays
-awake or quiet; `standby usb` lets it sleep on USB so the rest can be seen. The
-page sends no `mon on` while the unit sleeps, because typing wakes it.
+awake or quiet; `standby usb` lets it sleep on USB so the rest can be seen. An
+Echo Phone never sleeps with the cable in, its console would be gone. The page sends no `mon on` while the unit sleeps, because typing wakes it.
 
 MSG 12 LOOP (177 bytes, Echo Bridge, USB only, 10 a second while the Audio or
 Audio paths tab is open): what each step of the audio loop did in the last 100 ms (ten 10 ms
@@ -162,18 +162,19 @@ audio task cutting in. A new job goes where it runs in `loopwatch::Job`
 its times are made up.
 
 MSG 21 PING (0 to 32 bytes), on the cave line: every awake unit answers with its STATUS
-and its HELLO. The page sends `modem ping` when the Network tab opens and with the Ping
+and its HELLO. The page sends `modem ping` when the Cave Network tab opens and with the Ping
 button; the unit says `PING sent`, and `PING done, <n> answered` 8 to 17 s later. It
 asks three times, the second and third with the IDs it has heard, because two units
 that answer in the same moment spoil each other's messages. Rules: `src/line/ping.h`,
 tested by `tools/line_test`. A sleeping unit doesn't hear it. Firmware from before it
 drops it as unknown.
 
-**Map tab** (`map.js`): the same units as a picture, on one line, lit up while they talk
+**The map** (`map.js`), on top of the Cave Network tab: the units as a picture, on one line, lit up while they talk
 or ring. Who talks comes from AUDIO; the unit on the cable says so in its STATUS. Speech
-on the line while no unit says it's talking is drawn as a legacy phone, one icon for all
-of them. Echo Phones send no data yet, so they look the same. The spacing means nothing
-until RANGE exists. Rules: `mapVoice()`. `?demo#map` plays sample data.
+on the line while no unit says it's talking, or a ring no unit announced with RING, is drawn
+as a legacy phone, one icon for all of them. Echo Phones send no data yet, so they look the same. The spacing means nothing
+until RANGE exists. Rules: `mapVoice()`. `?demo#network` plays sample data:
+one made-up minute that drives the map, the units and the messages together.
 
 Planned messages: EVENT (ring, PTT, call, low battery, fault), TIME (pass the
 clock on), RANGE (Echo Monitor distances). Each unit passes frames it has

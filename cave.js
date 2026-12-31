@@ -25,9 +25,9 @@ const WHY = {
 };
 const HOW = ["", "by a check", "by a ring", "by a voice from the cave", "by the echo canceller, for free"];
 const STEPS = [["Waiting", "until it's due"], ["Telling others", "to ignore the line, 0.3 s"], ["Tick", "how much comes back?"], ["150 Hz tone", "shorted or open?"]];
-const RING_STEPS = [["Relay", "line to the ring generator"], ["28 V", "switched on"], ["Ringing", "25 Hz"], ["Back", "line to the audio again"]];
-const RING_IN_STEPS = [["Pulses", "is it a ring?"], ["Ringing", "our ring sound plays"], ["Over", "our ring sound ends"]];
-const RING_IN_AT = ["is it a ring?", "ringing", "our ring sound ends"]; // as ringParts() names them
+const RING_STEPS = [["Message", "warns the other units"], ["Relay", "line to the ring generator"], ["28 V", "switched on"], ["Ringing", "25 Hz"], ["Back", "line to the audio again"]];
+const RING_IN_STEPS = [["Announced", "waiting for the ring"], ["Pulses", "is it a ring?"], ["Ringing", "our ring sound plays"], ["Over", "our ring sound ends"]];
+const RING_IN_AT = ["waiting for the ring", "is it a ring?", "ringing", "our ring sound ends"]; // as ringParts() names them
 const END = {
   goingOn: "", letGo: "Ring button let go, or a set time was over", timeUp: "Stopped at the time limit", cancelled: "Cancelled before it rang", quiet: "The ringing stopped", answered: "Answered with the Talk button",
   rangOut: "Our own ring took over", neverCame: "Announced by a message, but no ring came", restart: "The unit restarted",
@@ -195,7 +195,7 @@ function ringParts(e) {
     if (t[2] == null && e.test) add(0, t[4] ?? live, "test sound", "b2");
     else if (t[3] != null) add(Math.max(t[2] ?? 0, t[3]), t[4] ?? live, "our ring sound ends", "b0");
   } else {
-    if (t[0]) add(0, t[0], "message", "b1"); // older firmware warned other Bridges first
+    add(0, t[0] ?? live, "message", "b1");
     add(t[0], t[1], "relay", "b3");
     add(t[1], t[2], "28 V", "b4");
     add(t[2], t[3] ?? live, "ringing", "b2");
@@ -207,8 +207,8 @@ function drawRings() {
   const r = rep.ringIn;
   // Both ways at once would only confuse: the way in shows while one comes in.
   const inNow = [...logs.ring.values()].filter((e) => e.in && e.end === "goingOn").at(-1), coming = !rep.ring && (r.heard || r.expected || r.sound);
-  html("c-rsteps", coming ? steps(RING_IN_STEPS, inNow ? RING_IN_AT.indexOf(ringParts(inNow).at(-1)?.name) : r.heard || r.expected ? 1 : 2) : steps(RING_STEPS, rep.ring - 2));
-  html("c-rnow", rep.ring ? "Ringing out now." : r.heard ? `<span class="chip on">A ring is coming in</span>` : r.expected ? `<span class="chip on">A test ring</span>` : r.sound ? "The ring is over. Our ring sound plays to its end." : "Not ringing." );
+  html("c-rsteps", coming ? steps(RING_IN_STEPS, inNow ? RING_IN_AT.indexOf(ringParts(inNow).at(-1)?.name) : r.heard ? 2 : r.expected ? 0 : 3) : steps(RING_STEPS, rep.ring - 1));
+  html("c-rnow", rep.ring ? "Ringing out now." : r.heard ? `<span class="chip on">A ring is coming in</span>` : r.expected ? `<span class="chip on">A ring was announced</span> Waiting for the ring itself.` : r.sound ? "The ring is over. Our ring sound plays to its end." : "Not ringing." );
   html("c-latch", r.latch ? `<span class="chip warn">Set</span> A ring set it. The unit releases it about 0.3 s after the line is quiet.` : `<span class="chip">Released</span> Ready to switch the unit on when a ring comes.`);
   const list = newest("ring");
   html("c-rings", list.slice(0, 60).map((e, i, all) => {
@@ -397,9 +397,10 @@ export function caveSample(send) {
     check(m(49), "ring", "phones", null), check(m(43), "disagree", "disturbed", null), check(m(42.9), "again", "phones", -32.4), row(m(37.9), "phones", 7, 300000, -32.2, null),
   ];
   const rings = [
-    { in: false, end: "timeUp", at: m(74.8), t: [0, 15, 25, 5026, 5048, 5496], pulses: 0, hz: 0 },
-    { in: true, end: "quiet", at: m(49), t: [null, 0, 151, 1959, 3789, 4169], pulses: 50, hz: 25.0 },
-    { in: false, end: "letGo", at: m(12), t: [0, 15, 25, 1314, 1336, 1772], pulses: 0, hz: 0 },
+    { in: false, end: "timeUp", at: m(74.8), t: [214, 229, 239, 5240, 5262, 5710], pulses: 0, hz: 0 },
+    { in: true, end: "quiet", at: m(49), t: [0, 171, 322, 2130, 3960, 4340], pulses: 50, hz: 25.0 },
+    { in: true, end: "neverCame", at: m(31), t: [0, null, null, null, 2000, null], pulses: 0, hz: 0 },
+    { in: false, end: "letGo", at: m(12), t: [388, 403, 413, 1702, 1724, 2160], pulses: 0, hz: 0 },
   ];
   const data = (at, w, type, len, arg = 0, src = 0x3f2a, dev = 1) => ({ kind: "data", n: ++nd, at, way: w, msg: MSG[type], dev, src, seq: w === "sent" ? ++seq & 255 : (at / 1000) & 255, len, arg, level: rnd(w === "sent" ? -38 : -50, 2), margin: rnd(21, 2) });
   return (phase, s, step) => {
@@ -419,8 +420,8 @@ export function caveSample(send) {
       first = false;
     }
     if (phase !== was) {
-      if (phase === "ringin") (ring = { kind: "ring", n: ++nr, in: true, end: "goingOn", at: now, t: [null, 0, 140, null, null, null], pulses: 4, hz: 25 }), log(ring);
-      if (was === "ringin" && ring) log({ ...ring, end: "answered", t: [null, 0, 140, 5720, 5790, 6210], pulses: 144 }), (ring = null);
+      if (phase === "ringin") heard++, log(data(now - 160, "received", "RING", 11, 5000, 0x90d4)), (ring = { kind: "ring", n: ++nr, in: true, end: "goingOn", at: now, t: [0, 170, 310, null, null, null], pulses: 4, hz: 25 }), log(ring);
+      if (was === "ringin" && ring) log({ ...ring, end: "answered", t: [0, 170, 310, 5890, 5960, 6380], pulses: 144 }), (ring = null);
       if (phase === "idle2") {
         sent++, back++, log(data(now, "sent", "MUTE", 11, 250));
         state({ step: 2, data: { auto: true, lineOn: true, sending: true }, band: -38 });
