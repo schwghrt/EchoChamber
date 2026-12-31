@@ -493,7 +493,9 @@ export function encodeLineLog(e) {
 export const JOBS = ["buttons", "ring", "app", "factory", "update", "monitor", "lineData", "sidetone", "log", "battery", "powerButton", "leds", "call", "probes", "console", "speech"];
 const JOBS_HEAD = [["nowMs", "u32"], ["windowMs", "u16"], ["laps", "u16"], ["longestLap", "u32"], ["sleptMs", "u16"], ["worstLap", "u32"], ["worstLapAt", "u32"], ["slow", "u16"], ["slowMs", "u8"], ["n", "u8"]];
 const JOB = [["us", "u16"], ["longest", "u16"], ["worst", "u24"], ["doing", "u8"], ["arg", "i16"], ["lastS", "t"]];
-const JOBS_TAIL = [["shortestLap", "u24"], ["speeds", "u8"]]; // newer firmware
+const JOBS_TAIL = [["shortestLap", "u24"], ["speeds", "u8"], ["why", "u8"]]; // newer firmware
+// Why the processor runs at its speed, as ClockWhy in src/app/clock_why.h. New ones at the end.
+export const CLOCK_WHY = ["", "listening", "awake", "talking", "call", "lineCheck", "ring", "prompt", "warning", "test", "page", "radio", "catchingUp", "sending", "phone", "setting", "tooSlow", "justUsed"];
 const JOB_SLOW = [["n", "u32"], ["atMs", "u32"], ["us", "u32"], ["job", "u8"], ["note", "s20"]];
 export function decodeJobs(p) {
   const r = unpack(JOBS_HEAD, p);
@@ -507,10 +509,10 @@ export function decodeJobs(p) {
   const at = sizeOf(JOBS_HEAD) + r.n * sizeOf(JOB);
   if (p.length >= at + 2 * r.n) r.jobs.forEach((j, i) => (j.inLongest = (p[at + 2 * i] | (p[at + 2 * i + 1] << 8)) * 16));
   const tail = unpack(JOBS_TAIL, p, at + 2 * r.n);
-  if (tail) (r.shortestLap = tail.shortestLap), (r.mhz = (tail.speeds & 15) * 20), (r.mhzTop = (tail.speeds >> 4) * 20);
+  if (tail) (r.shortestLap = tail.shortestLap), (r.mhz = (tail.speeds & 15) * 20), (r.mhzTop = (tail.speeds >> 4) * 20), (r.mhzWhy = CLOCK_WHY[tail.why] || "");
   return r;
 }
-export const encodeJobs = (r) => join(pack(JOBS_HEAD, { ...r, n: r.jobs.length }), ...r.jobs.map((j) => pack(JOB, { ...j, us: j.us / 16, longest: j.longest / 16, doing: (j.doing || 0) | (j.over ? 0x80 : 0) })), ...r.jobs.map((j) => pack([["x", "u16"]], { x: (j.inLongest || 0) / 16 })), ...(r.mhz ? [pack(JOBS_TAIL, { shortestLap: r.shortestLap, speeds: (r.mhz / 20) | ((r.mhzTop / 20) << 4) })] : []));
+export const encodeJobs = (r) => join(pack(JOBS_HEAD, { ...r, n: r.jobs.length }), ...r.jobs.map((j) => pack(JOB, { ...j, us: j.us / 16, longest: j.longest / 16, doing: (j.doing || 0) | (j.over ? 0x80 : 0) })), ...r.jobs.map((j) => pack([["x", "u16"]], { x: (j.inLongest || 0) / 16 })), ...(r.mhz ? [pack(JOBS_TAIL, { shortestLap: r.shortestLap, speeds: (r.mhz / 20) | ((r.mhzTop / 20) << 4), why: CLOCK_WHY.indexOf(r.mhzWhy || "") })] : []));
 export function decodeJobSlow(p) {
   const r = unpack(JOB_SLOW, p);
   return r && { ...r, job: JOBS[r.job] || `job ${r.job + 1}` };
@@ -690,5 +692,7 @@ export function decodeLoop(p) {
   r.fixed = o + 1 <= p.length ? list(LOOP_FIXED, gainDb) : null;
   // How far the squeal watch has the sidetone down, dB. Infinity = off until the headset is plugged in again.
   r.sidetoneCut = o + 1 <= p.length ? ((b) => (b === 255 ? Infinity : b))(u8()) : null;
+  // Why it runs at time.mhz. "" = firmware that doesn't say.
+  r.mhzWhy = o + 1 <= p.length ? CLOCK_WHY[u8()] || "" : "";
   return r;
 }

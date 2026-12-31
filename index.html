@@ -207,6 +207,7 @@ table.tasks .warnc{color:var(--red)}
 .abar .lim{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--clay)}
 .akey i.lim{width:0;height:14px;border-radius:0;border-left:2px dashed var(--clay);margin:0 8px 0 5px;vertical-align:-2px}
 .abudrow{display:grid;grid-template-columns:1fr 132px;gap:24px;align-items:center}
+.abudrow p.aclockn{margin:4px 0 0;min-height:4.2em;font-size:13px;line-height:1.35;text-align:center;color:var(--mute)}
 .aclock{width:100%;display:block}.aclock path{fill:none;stroke-width:9}.aclock .tr{stroke:var(--line)}.aclock .on{stroke:var(--teal);transition:stroke-dashoffset .25s}
 .aclock .nd{stroke:var(--ink);stroke-width:3;stroke-linecap:round;transform-origin:60px 58px;transition:transform .25s}.aclock circle{fill:var(--ink)}
 .aclock text{fill:var(--mute);font:500 10px Inter,system-ui,sans-serif;text-anchor:middle}.aclock .v{fill:var(--ink);font-size:14px;font-weight:700}
@@ -793,7 +794,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div id="a-body" hidden>
         <section class="panel card abud" aria-labelledby="h-abud"><h3 id="h-abud">Where the 10 ms go</h3>
           <div class="abudrow"><div><div class="abar" id="a-budget"></div><div class="akey" id="a-bkey"></div><p id="a-btxt"></p></div>
-            <svg class="aclock" id="a-clock" viewBox="-6 0 132 84" role="img" aria-label="Processor speed"></svg></div></section>
+            <div><svg class="aclock" id="a-clock" viewBox="-6 0 132 84" role="img" aria-label="Processor speed"></svg><p class="aclockn" id="a-clockn"></p></div></div></section>
         <div id="a-steps"></div>
         <section class="panel card" aria-labelledby="h-achg"><h3 id="h-achg">What just changed</h3><ul class="achg" id="a-changes"></ul></section>
         <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>Levels are the loudest sample, in dBFS (0 is full scale). The line across a bar is the level it has to beat.</span></p>
@@ -1002,7 +1003,7 @@ svg.beamdial .mic{fill:var(--ink)}
         </section>
         <section class="panel card" aria-labelledby="h-jlap"><h3 id="h-jlap">How long a lap takes</h3><p class="wfacts">A lap is all 16 jobs once. Each bar is one second: from its shortest lap to its longest. Each line up the scale is ten times the one below. Point at a bar to see what its longest lap was made of.</p>
           <div class="abudrow" id="j-laps"><div><div id="j-chart" class="cchart"></div><div class="akey" style="margin-top:8px"><span><i class="lapr"></i><span id="j-rkey">Shortest to longest</span></span><span><i class="lapa"></i>Average</span></div></div>
-            <div id="j-clockbox"><svg class="aclock" id="j-clock" viewBox="-6 0 132 84" role="img" aria-label="Processor speed"></svg><p class="small" id="j-clockn" style="margin:4px 0 0;text-align:center"></p></div></div><p class="wfacts" id="j-made" style="margin:12px 0 0"></p></section>
+            <div id="j-clockbox"><svg class="aclock" id="j-clock" viewBox="-6 0 132 84" role="img" aria-label="Processor speed"></svg><p class="aclockn" id="j-clockn"></p></div></div><p class="wfacts" id="j-made" style="margin:12px 0 0"></p></section>
         <section class="panel card" aria-labelledby="h-jobs"><div class="jhead"><h3 id="h-jobs">The 16 jobs</h3><label>Sort by <select id="j-sort"><option value="order">order they run</option><option value="time">time used</option><option value="worst">longest since the start</option></select></label></div>
           <div class="wtab" style="margin-top:0"><table class="nums jtab"><thead><tr><th></th><th>Job</th><th>Doing now</th><th>Average lap</th><th>Of the time</th><th>Longest just now</th><th>Longest since the start</th></tr></thead><tbody id="j-rows"></tbody></table></div>
         </section>

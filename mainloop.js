@@ -4,7 +4,7 @@
 // for each job that held up the loop (src/app/loop_watch.h, jobStates() in src/main.cpp).
 
 import { MSG, JOBS, encodeJobs, encodeJobSlow } from "./packets.js";
-import { drawClock } from "./audio-loop.js";
+import { drawClock, speedWhy } from "./audio-loop.js";
 import { INPUTS, POWER_WORDS, whyText, span } from "./sleep.js";
 
 const $ = (id) => document.getElementById(id);
@@ -113,7 +113,8 @@ function drawSpeed() {
   $("j-laps").style.gridTemplateColumns = rep.mhz ? "" : "1fr";
   if (!rep.mhz) return;
   drawClock(rep.mhz, $("j-clock"));
-  $("j-clockn").textContent = rep.mhzTop > rep.mhz ? `Up to ${rep.mhzTop} MHz in the last second` : "";
+  const why = speedWhy(rep.mhzWhy);
+  $("j-clockn").textContent = rep.mhzTop > rep.mhz ? `Up to ${rep.mhzTop} MHz in the last second${why ? `: ${why.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())}` : ""}` : why;
 }
 const H = 190, L = 58, B = 26, T = 10;
 let hover = null, geo = null;
@@ -146,7 +147,7 @@ function drawChart() {
   tip.hidden = !h;
   if (!h) return;
   const left = (x(h.at) * box.clientWidth) / W;
-  tip.innerHTML = `<b>${took(average(h.r))} average</b><div>${h.r.shortestLap != null ? `Shortest ${took(h.r.shortestLap)}, longest` : "Longest"} ${took(h.r.longestLap)}</div>${h.r.mhz ? `<div>${speed(h.r)}</div>` : ""}<div>${Math.round((h.r.laps * 1000) / h.r.windowMs)} laps a second</div>${parts(h.r).map(([n, us]) => `<div>${esc(n)}: ${took(us)}</div>`).join("")}`;
+  tip.innerHTML = `<b>${took(average(h.r))} average</b><div>${h.r.shortestLap != null ? `Shortest ${took(h.r.shortestLap)}, longest` : "Longest"} ${took(h.r.longestLap)}</div>${h.r.mhz ? `<div>${speed(h.r)}${h.r.mhzWhy && h.r.mhzWhy !== "awake" ? `: ${speedWhy(h.r.mhzWhy)}` : ""}</div>` : ""}<div>${Math.round((h.r.laps * 1000) / h.r.windowMs)} laps a second</div>${parts(h.r).map(([n, us]) => `<div>${esc(n)}: ${took(us)}</div>`).join("")}`;
   tip.style.left = left > box.clientWidth / 2 ? "auto" : `${left + 12}px`;
   tip.style.right = left > box.clientWidth / 2 ? `${box.clientWidth - left + 12}px` : "auto";
 }
@@ -205,8 +206,8 @@ export async function jobsLive(link) {
 }
 function save() {
   if (!hist.length) return;
-  const rows = [["at", "laps", "window_ms", "slept_ms", "longest_lap_us", "average_lap_us", "shortest_lap_us", "mhz", "fastest_mhz", ...JOBS.flatMap((k) => [`${k}_us`, `${k}_longest_us`, `${k}_in_longest_lap_us`])],
-    ...hist.map(({ at, r }) => [new Date(at).toISOString(), r.laps, r.windowMs, r.sleptMs, r.longestLap, Math.round(average(r)), r.shortestLap ?? "", r.mhz ?? "", r.mhzTop ?? "", ...JOBS.flatMap((k) => ((j) => [j?.us ?? "", j?.longest ?? "", j?.inLongest ?? ""])(r.jobs.find((x) => x.job === k)))]), [],
+  const rows = [["at", "laps", "window_ms", "slept_ms", "longest_lap_us", "average_lap_us", "shortest_lap_us", "mhz", "fastest_mhz", "why_fastest", ...JOBS.flatMap((k) => [`${k}_us`, `${k}_longest_us`, `${k}_in_longest_lap_us`])],
+    ...hist.map(({ at, r }) => [new Date(at).toISOString(), r.laps, r.windowMs, r.sleptMs, r.longestLap, Math.round(average(r)), r.shortestLap ?? "", r.mhz ?? "", r.mhzTop ?? "", r.mhzWhy ?? "", ...JOBS.flatMap((k) => ((j) => [j?.us ?? "", j?.longest ?? "", j?.inLongest ?? ""])(r.jobs.find((x) => x.job === k)))]), [],
     ["slow_job", "at", "took_us", "note"], ...[...slow.values()].sort((a, b) => a.n - b.n).map((e) => [e.job, new Date(repAt - (rep.nowMs - e.atMs)).toISOString(), e.us, `"${e.note.replace(/"/g, '""')}"`])];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([rows.map((x) => x.join(",")).join("\n") + "\n"], { type: "text/csv" }));
@@ -273,6 +274,6 @@ export function jobsSample(send) {
     const longestLap = jobs.reduce((a, j) => a + j.inLongest, 0);
     const quiet = ["idle2", "ready", "asleep"].includes(phase), sending = !nap && Math.round(s) % 8 === 0;
     const mhz = quiet ? 40 : 240, mhzTop = quiet && sending ? 80 : mhz, shortestLap = jobs.reduce((a, j) => a + j.us, 0) / laps * 0.45;
-    send(MSG.JOBS, encodeJobs({ mhz, mhzTop, shortestLap, nowMs, windowMs: nap ? 3000 : 1000, laps, longestLap, sleptMs: nap ? 2930 : 0, worstLap: Math.max(worst.app, 82400), worstLapAt: worst.app > 82400 ? T0 + 51000 : T0 - 7000000, slow: count, slowMs: 30, jobs }));
+    send(MSG.JOBS, encodeJobs({ mhz, mhzTop, mhzWhy: mhzTop === 240 ? "awake" : mhzTop === 80 ? "sending" : "listening", shortestLap, nowMs, windowMs: nap ? 3000 : 1000, laps, longestLap, sleptMs: nap ? 2930 : 0, worstLap: Math.max(worst.app, 82400), worstLapAt: worst.app > 82400 ? T0 + 51000 : T0 - 7000000, slow: count, slowMs: 30, jobs }));
   };
 }

@@ -9,6 +9,7 @@
 // file it is in the firmware, its state, the numbers behind it, and levels.
 
 import { LOOP_PARTS } from "./packets.js";
+import { awakeWhy } from "./sleep.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -194,6 +195,22 @@ const SPEEDS = [40, 80, 160, 240];
 // Quiet mode: an average over this (ms), and it goes one speed up until a restart
 // (ListenClock::tooSlow() in src/app/listen_clock.h). A message or a sound raises it too.
 const TOO_SLOW = { 40: 6, 80: 7.5 };
+// Under the gauges here and on the Main loop tab (Sam, 2026-12-31): why it runs at this speed.
+const SPEED_WHY = {
+  listening: "Quiet, only listening", talking: "Someone talks here", call: "Cell call", lineCheck: "Checking the cave line", ring: "Ringing",
+  prompt: "Voice prompt", warning: "Warning sound", test: "A test", page: "Sending sound to this page", radio: "Radio in use", catchingUp: "Playing what came in while quiet",
+  sending: "Sending a data message", phone: "Cell phone plugged in", setting: "40 MHz is off in the settings", tooSlow: "It couldn't keep up at a lower speed", justUsed: "Just used, waiting for more",
+};
+export const speedWhy = (why) => (why === "awake" ? awakeWhy() ? `Awake. Last use: ${awakeWhy()}` : "Awake" : SPEED_WHY[why] || "");
+// A message is over in a second, too short to read: the last jump stays for a while.
+const JUMP_MS = 4000;
+let jump = null; // { mhz, why, at }
+function drawSpeedWhy(r) {
+  const { mhz } = r.time, now = Date.now(), text = speedWhy(r.mhzWhy || (fromDemo ? "awake" : ""));
+  if (mhz > 40 && mhz < 240 && text) jump = { mhz, text, at: now };
+  const past = jump && mhz < jump.mhz && now - jump.at < JUMP_MS;
+  $("a-clockn").textContent = past ? `Just now ${jump.mhz} MHz: ${jump.text.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())}` : text;
+}
 export function drawClock(mhz, el = $("a-clock")) {
   const at = (d, r) => [60 - r * Math.cos((d * Math.PI) / 180), 58 - r * Math.sin((d * Math.PI) / 180)].map((x) => x.toFixed(1)).join(" ");
   if (!el.firstChild) {
@@ -211,6 +228,7 @@ export function drawClock(mhz, el = $("a-clock")) {
 }
 function drawBudget(r) {
   drawClock(r.time.mhz);
+  drawSpeedWhy(r);
   const limit = r.now.quietListen ? TOO_SLOW[r.time.mhz] : 0;
   const sum = (s) => STEPS.find((x) => x.id === s).parts.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
   const parts = LOOP_PARTS.reduce((a, p) => a + (r.time.parts[p] || 0), 0);

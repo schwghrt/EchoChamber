@@ -64,6 +64,7 @@ export function powerHtml(p) {
 // ---------------------------------------------------------------- the lists
 let rep = null, repAt = 0, power = null;   // last MSG_SLEEP, last MSG_POWER
 const entries = new Map();                 // n -> sleep log entry
+export const awakeWhy = () => (power?.state === "awake" && power.why ? whyText(power.why) : "");
 const asleep = () => power?.state === "asleep";
 const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
 
