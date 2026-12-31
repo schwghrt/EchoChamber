@@ -52,6 +52,7 @@ export function powerHtml(p) {
   const why = whyText(p.why), secs = p.nextS == null ? "" : p.nextS > 6500 ? "more than 1 h 45 min" : span(Math.ceil(p.nextS) * 1000); // MSG_POWER stops at 1.8 h
   let line, more = p.woke ? `Last woken by: ${whyText(p.woke)}${p.slept ? `, after ${span(p.slept)} asleep` : ""}.` : "";
   if (p.state === "awake") line = IN_USE.includes(p.why) ? `In use: ${why}.` : `Last use: ${why}. ${secs ? `Goes quiet in ${secs}.` : ""}`;
+  else if (p.state === "quiet" && p.why === "on USB" && p.cable) line = "Stays up because the USB cable is in: its USB port would switch off if it slept. Unplug it to let it sleep.";
   else if (p.state === "quiet" && p.why === "on USB") line = `Stays up because it's on USB power. It only sleeps on battery.${p.dark ? " Unused for hours, so the LEDs are off." : ""}`;
   else if (p.state === "quiet") line = p.why ? `Can't sleep yet: ${why}.` : `Goes to sleep in ${secs || "a moment"}.`;
   else if (p.state === "ready") line = "Switching on the voice detectors and stopping the audio.";
@@ -78,7 +79,7 @@ const USE = [
   ["Phone loopback test", "loopback", ["loopback"]],
 ];
 const HOLD = [
-  ["On USB power", "onBattery", ["onUsb"], () => (power?.sleepOnUsb ? "Allowed to sleep on USB, for this test." : rep.now.onUsb ? "It only sleeps on battery." : "")],
+  ["On USB power", "onBattery", ["onUsb"], () => (power?.sleepOnUsb ? "Allowed to sleep on USB, for this test." : rep.now.onUsb ? (phone ? "Its USB port would switch off if it slept. Unplug the cable to let it sleep." : "It only sleeps on battery.") : "")],
   ["Standby switched off", "standbyOn", ["standbyOff"]],
   ["Cell phone plugged in", "phoneIn", ["phoneIn"], () => (rep.withPhone ? "Allowed to sleep with one: Settings tab." : "")],
   ["Someone talks, or a call", "talking, call", ["talking", "call"]],
@@ -226,7 +227,7 @@ let batWant = null; // what was clicked, until the unit reports it
 function drawTicks() {
   // On battery without a cable there's nothing to choose.
   for (const b of batBoxes()) (b.checked = batWant ?? !!power?.cable), (b.disabled = batWant != null), (b.closest("label").hidden = !power || (power.onBattery && !power.cable));
-  for (const b of usbBoxes()) (b.checked = !!power?.sleepOnUsb), (b.closest("label").hidden = !power || (power.onBattery && !power.sleepOnUsb));
+  for (const b of usbBoxes()) (b.checked = !!power?.sleepOnUsb), (b.closest("label").hidden = !power || phone || (power.onBattery && !power.sleepOnUsb));
   for (const b of fastBoxes()) (b.checked = !!rep?.fast), (b.closest("label").hidden = rep?.fast == null);
 }
 function draw() {
@@ -238,9 +239,16 @@ function draw() {
   drawLists();
   drawHistory();
 }
-// What an Echo Phone doesn't have.
+// What an Echo Phone doesn't have. It never sleeps with the cable in: its console is the
+// ESP32's own USB, which stops then.
+let phone = false;
 function fitDevice(dev) {
   build();
+  phone = dev === "EchoPhoneV2";
+  for (const b of batBoxes()) {
+    const small = b.closest("label").querySelector("small"), to = phone ? "goes quiet but doesn't sleep, and" : "goes quiet and sleeps, and";
+    small.textContent = small.textContent.replace(/goes quiet .*?, and/, to);
+  }
   for (const [key, list] of [["hold", HOLD], ["wake", WAKE]])
     list.forEach(([name], i) => ($(`z-${key}-${i}`).style.display = dev === "EchoPhoneV2" && /radio|cell phone/i.test(name) ? "none" : ""));
 }
