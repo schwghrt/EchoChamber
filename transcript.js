@@ -235,7 +235,7 @@ const hhmmss = (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-dig
 function draw() {
   const el = $("v-lines");
   if (!lines.length) {
-    el.innerHTML = `<div class="empty">Nothing yet. Press Start, then talk on the cave line or into the Bridge.</div>`;
+    el.innerHTML = `<div class="empty">Nothing yet. Press Start, then talk on the cave line or into the unit.</div>`;
   } else {
     el.innerHTML = lines
       .map((l) => {

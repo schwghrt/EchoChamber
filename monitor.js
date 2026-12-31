@@ -668,7 +668,7 @@ const dozing = (p = power) => ["asleep", "ready", "listening"].includes(p?.state
 // The live view stops on tabs without one, and the audio reports are for the two audio tabs alone.
 async function followTab() {
   if (dozing()) {
-    if (onAudio()) for (const id of ["a-msg", "f-msg"]) msg($(id), "The Bridge is asleep, so there's no audio to show. This starts when it wakes.", "note");
+    if (onAudio()) for (const id of ["a-msg", "f-msg"]) msg($(id), "It's asleep and the audio is stopped, so what's below is from before. This goes on when it wakes: press Talk on it.", "note");
     return;
   }
   if (!wanted()) await stopLive();
@@ -943,7 +943,7 @@ function showTimes(quiet, sleep) {
     $(id).setAttribute("aria-valuetext", dur(s));
     $(id + "v").textContent = dur(s);
   }
-  $("s-sbnote").textContent = sleep >= 28800 ? "After 8 h unused on battery the Bridge switches itself off, so at 8 h it goes from quiet straight to off." : "";
+  $("s-sbnote").textContent = sleep >= 28800 ? "After 8 h unused on battery the unit switches itself off, so at 8 h it goes from quiet straight to off." : "";
 }
 // The slider being moved keeps its place, the other one makes room.
 function moveTimes(moved) {

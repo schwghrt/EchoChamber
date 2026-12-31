@@ -337,6 +337,7 @@ function status() {
   if (!last) return;
   const age = Date.now() - lastAt;
   $("a-stale").textContent = held ? "Held. The unit goes on." : age > 1500 ? `Nothing for ${Math.round(age / 1000)} s: the unit is asleep, or it stopped answering.` : lost && Date.now() - lostAt < LOST_MS ? `${many(lost, "report")} skipped, the unit was busy. The audio isn't affected.` : "";
+  if (!held && age > 1500) $("a-clockn").textContent = "Last reading, before it stopped";
 }
 
 // Everything of the last minute, one line a report, for a spreadsheet or for Claude.

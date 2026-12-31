@@ -786,7 +786,7 @@ const DEMO_STEPS = [
   ["radio send", 1, "Listen on the second radio. Hear a tone? RING = yes, PTT = no"], ["cell port", 0, "Plug in the test phone (cell port)"],
   ["cave short", 0, "Short the two cave wires together"],
   ["cave phones", 0, "Plug in the cave wires, with a cave phone on them"], ["ring phone", 1, "Ringing the cave phone every 8 s. Does it ring? RING = yes, PTT = no"],
-  ["ring in", 0, "Ring the Bridge from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
+  ["ring in", 0, "Ring the unit from the cave phone"], ["cave voice", 0, "Talk into the cave phone"],
   ["cave send", 1, "Listen in the cave phone. Hear beeps? RING = yes, PTT = no"],
   ["data link", 0, "Put a second, awake Bridge on the cave wires (SKIP if you have only one)"],
   ["power button", 0, "Short-press the power button"],
