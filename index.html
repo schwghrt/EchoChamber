@@ -462,11 +462,9 @@ table.logt small{display:block;color:var(--mute)}
 .gbat u{display:block;height:100%;border-radius:1px;background:var(--teal)}
 .gbat.low u{background:var(--clay)}.gbat.crit u{background:var(--red)}
 .gseg{--c:var(--teal);flex:1 1 40px;height:14px;margin:38px -78px 0;position:relative;background:linear-gradient(#46524f,#46524f) center/100% 4px no-repeat}
-.gseg:is(.fwd,.back,.glow){background-image:linear-gradient(var(--c),var(--c))}
+.gseg:is(.fwd,.back){background-image:linear-gradient(var(--c),var(--c))}
 .gseg.short{background-image:linear-gradient(var(--red),var(--red))}
 .gseg.open{flex:0 1 300px;margin-right:0;background-image:repeating-linear-gradient(90deg,#46524f 0 10px,transparent 10px 20px)}
-.gseg.glow{animation:gglow 1s ease-in-out infinite}
-@keyframes gglow{50%{opacity:.45}}
 .gseg::before,.gseg::after{content:"";position:absolute;inset:0;display:none;background:radial-gradient(circle,var(--c) 5.5px,transparent 6px) 0 0/36px 14px}
 .gseg.fwd::before,.gseg.back::after{display:block;animation:gx .9s linear infinite}
 .gseg.back::after{animation-direction:reverse}
@@ -479,7 +477,7 @@ table.logt small{display:block;color:var(--mute)}
 .down .gseg.open{background-image:repeating-linear-gradient(#46524f 0 8px,transparent 8px 16px)}
 .down .gseg::before,.down .gseg::after{background-size:14px 23px;animation-name:gy}
 @keyframes gy{to{background-position:0 23px}}
-@media(prefers-reduced-motion:reduce){.gseg.glow,.gseg::before,.gseg::after,.gnode .gicon::before,.gnode .gicon::after,.gnode .gicon svg{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.gseg::before,.gseg::after,.gnode .gicon::before,.gnode .gicon::after,.gnode .gicon svg{animation:none!important}}
 /* Self-test */
 .suites{display:grid;gap:8px}
 .suite{background:var(--rock2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}

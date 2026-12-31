@@ -5,7 +5,8 @@
 //
 // A unit that talks says so on the line (MSG_AUDIO: at the start, every 2 s, at
 // the end). A legacy phone sends no data, so it's only known by its voice: speech
-// on the line while no unit says it's talking. That can't tell one from two, so
+// on the line while no unit says it's talking, or a ring no unit announced (Sam,
+// 2026-12-31: "someone" and a legacy phone are the same thing). That can't tell one from two, so
 // there's one icon for all of them. Echo Phones send no data yet either.
 
 import { deviceIcon } from "./icons.js";
@@ -16,18 +17,31 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const KIND = { EchoBridgeV2: "Echo Bridge", EchoPhoneV2: "Echo Phone", EchoPhoneV1: "Echo Phone V1" };
 
 // ---------------------------------------------------------------- the phone without data
-const ONSET_MS = 1200;  // speech this long, and still no unit says it's talking
+const ONSET_MS = 700;   // a unit's own message comes within ~0.5 s of its talk; after this it's a legacy phone
 const HOLD_MS = 500;    // the unit's "cave voice" stays on this long after the voice
 const SHORT_MS = 400;   // shorter sounds aren't speech
 const GAP_MS = 700;     // silence that ends a stretch of speech
 const RING_MS = 2000;   // the end of a ring isn't speech
+const RANG_LATE_MS = 5000; // a unit's "rang, it's over" comes within this
 let spell = null;       // { from, last, unit, was }: speech on the line now
 let legacyAt = 0;       // when it was last heard, 0 = never
 let legacyOn = false, voiceOn = false, ringAt = 0;
+let ringing = null;     // { from, last, was, wasRang }: the ring no unit announced, on the line now or just over
+let legacyRing = false, legacyRang = 0;
 
 // With every status of the unit on the cable: r is its record, others the units heard.
 export function mapVoice(r, others, now = Date.now()) {
   if (r.ring) ringAt = now;
+  legacyRing = r.ring === "in" && !others.some((u) => u.ring);
+  if (legacyRing) {
+    if (!ringing || now - ringing.last > RING_MS) ringing = { from: now, last: now, was: legacyAt, wasRang: legacyRang };
+    ringing.last = legacyAt = legacyRang = now;
+  } else if (ringing && others.some((u) => u.rangAt >= ringing.from)) {
+    // A unit says it was the one: its message before the ring got lost.
+    if (legacyAt === ringing.last) legacyAt = ringing.was;
+    legacyRang = ringing.wasRang;
+    ringing = null;
+  } else if (ringing && now - ringing.last > RANG_LATE_MS) ringing = null;
   voiceOn = !!r.talk?.cave && now - ringAt > RING_MS;
   const unit = others.some((u) => u.sending);
   if (spell && now - spell.last > GAP_MS) {
@@ -36,8 +50,9 @@ export function mapVoice(r, others, now = Date.now()) {
     spell = null;
   }
   if (voiceOn) {
-    // A unit stopped and the speech goes on: from here it's someone else.
-    if (!spell || (spell.unit && !unit && now - spell.unit > GAP_MS + HOLD_MS)) spell = { from: now, last: now, unit: 0, was: legacyAt };
+    // A unit stopped and the speech goes on: it's a legacy phone, no need to wait again.
+    const goesOn = spell?.unit && !unit && now - spell.unit > GAP_MS + HOLD_MS;
+    if (!spell || goesOn) spell = { from: goesOn ? now - ONSET_MS : now, last: now, unit: 0, was: legacyAt };
     spell.last = now;
   }
   if (spell && unit) {
@@ -51,8 +66,9 @@ export function mapVoice(r, others, now = Date.now()) {
 export const heardLegacy = (msAgo) => (legacyAt = Date.now() - msAgo);
 export function clearMap() {
   spell = null;
-  legacyAt = ringAt = 0;
-  legacyOn = voiceOn = false;
+  ringing = null;
+  legacyAt = ringAt = legacyRang = 0;
+  legacyOn = legacyRing = voiceOn = false;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -63,7 +79,11 @@ function ago(ms) {
 const RANG_MS = 60000; // who rang stays readable for a minute
 // What a unit is doing: [words, look]. "talk" and "ring" send something down the line.
 function doing(u, now) {
-  if (u.dev === "legacy") return legacyOn ? ["Talking", "talk"] : [`Heard ${ago(now - legacyAt)} ago`, ""];
+  if (u.dev === "legacy") {
+    if (legacyRing) return ["Ringing", "ring"];
+    if (legacyOn) return ["Talking", "talk"];
+    return now - legacyRang < RANG_MS ? [`Rang ${ago(now - legacyRang)} ago`, ""] : [`Heard ${ago(now - legacyAt)} ago`, ""];
+  }
   if (u.asleep) return ["Asleep", "gone"];
   if (u.ring === "out") return ["Ringing", "ring"];
   if (u.talk.ptt) return [u.talk.hs ? "Talking on the headset" : "Talking", "talk"];
@@ -75,7 +95,7 @@ function doing(u, now) {
 }
 const PORTS = [["radio", "radio"], ["phone", "cell phone"], ["hs", "headset"]];
 function facts(u) {
-  if (u.dev === "legacy") return `<small>Known only by its voice. It may be more than one, or an Echo Phone V1.</small>`;
+  if (u.dev === "legacy") return `<small>Known only by its voice or ring. It may be more than one, or an Echo Phone V1.</small>`;
   if (u.dev === "EchoPhoneV1") return `<small>Sample only: a Bridge can't tell it from a legacy phone yet.</small>`;
   const plugged = PORTS.filter(([k]) => u.plug?.[k]).map(([, name]) => name).join(", ");
   const b = u.batt;
@@ -114,10 +134,9 @@ export function drawMap(s) {
     put(n.querySelector(".gdo"), esc(words));
     put(n.querySelector(".gfacts"), facts(u));
   });
-  // Away from whoever sends. Someone rings or speaks and nobody knows who: the whole line glows.
+  // Away from whoever sends.
   const from = states.flatMap(([, how], i) => (how === "talk" || how === "ring" ? [i] : []));
-  const unknown = !from.length && (here.ring === "in" || voiceOn);
-  segs.forEach((el, i) => look(el, ["gseg", alone && "open", s.line === "shorted" && "short", from.some((k) => k <= i) && "fwd", from.some((k) => k > i) && "back", unknown && "glow"].filter(Boolean).join(" ")));
+  segs.forEach((el, i) => look(el, ["gseg", alone && "open", s.line === "shorted" && "short", from.some((k) => k <= i) && "fwd", from.some((k) => k > i) && "back"].filter(Boolean).join(" ")));
 
   // Down the page the text sets how far apart the icons are, so the line is laid between them.
   if (down) {
@@ -126,15 +145,14 @@ export function drawMap(s) {
   }
 
   const talkers = units.filter((_, i) => states[i][1] === "talk").map((u) => who(u));
-  const ringer = units.find((u) => u !== here && u.ring === "out");
+  const ringer = units.find((_, i) => i && states[i][1] === "ring");
   const say = here.asleep ? "This device is asleep, so it doesn't hear the others."
-    : here.ring === "in" ? `${ringer ? who(ringer) : "Someone"} is ringing.`
+    : ringer ? `${who(ringer)} is ringing.`
     : here.ring === "out" ? "This device is ringing the line."
     : talkers.length ? `${talkers.join(" and ")} ${talkers.length > 1 ? "are" : "is"} talking.`
-    : voiceOn ? "Someone is talking."
     : s.line === "shorted" ? "The line is shorted."
     : alone ? (s.line === "phones" ? "Something is on the line, but nobody has been heard yet." : "Nobody else heard yet.")
     : "Nobody is talking.";
   put($("g-say"), esc(say[0].toUpperCase() + say.slice(1)));
-  look($("g-say"), s.line === "shorted" && !talkers.length ? "gsay bad" : here.ring || talkers.length || voiceOn ? "gsay on" : "gsay");
+  look($("g-say"), s.line === "shorted" && !talkers.length ? "gsay bad" : here.ring || talkers.length ? "gsay on" : "gsay");
 }

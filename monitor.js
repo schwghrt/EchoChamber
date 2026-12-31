@@ -416,9 +416,10 @@ function mapOthers(now = Date.now()) {
 // An Echo Phone V1 for the sample data (Sam, 2026-12-31). A real one sends no data and
 // can't be told from a legacy phone yet; its ring may give it away (docs/todo.md).
 let v1At = 0;
-function sampleV1(rings) {
-  if (rings) v1At = Date.now();
-  return { id: "V1", dev: "EchoPhoneV1", at: v1At, ring: rings ? "out" : "", talk: {} };
+let v1Rings = false;
+function sampleV1() {
+  if (v1Rings) v1At = Date.now();
+  return { id: "V1", dev: "EchoPhoneV1", at: v1At, ring: v1Rings ? "out" : "", talk: {} };
 }
 function mapState() {
   const r = localId && units.get(localId)?.rec;
@@ -428,7 +429,7 @@ function mapState() {
     talk: { ...r.talk, caller: r.in?.cell > -50 }, plug: r.plug, batt: r.bat.in && r.bat.pct != null ? { pct: r.bat.pct, charging: r.bat.chg === "charging" } : null,
   };
   const others = mapOthers();
-  if (mode === "demo") others.push(sampleV1(r.ring === "in" && !others.some((u) => u.ring)));
+  if (mode === "demo") others.push(sampleV1());
   return { units: [here, ...others], line: r.line };
 }
 
@@ -635,7 +636,7 @@ function take(r) {
   feedMeters(r);
   takeCell(r.bat);
   render(r); // its card on the Cave Network tab follows once a second
-  mapVoice(r, mapOthers());
+  mapVoice(r, mode === "demo" ? [...mapOthers(), sampleV1()] : mapOthers());
   drawMap(mapState());
 }
 
@@ -1118,6 +1119,7 @@ function startDemo() {
   heard.clear();
   clearMap();
   v1At = Date.now() - 90000;
+  v1Rings = false;
   heardLegacy(40000); // on the Map from the start; it talks once a minute
   events.length = 0;
   bus.length = 0;
@@ -1185,9 +1187,10 @@ function startDemo() {
         asleep: [],
       }[phase];
       for (const e of ev) addEvent(e);
-      // Main shaft and the V1 phone, which can't announce it, take turns to ring.
-      if (phase === "ringin" && s % 120 < 60) from(others[0], MSG.RING, new Uint8Array([0x88, 0x13]));
-      if (phase === "ptt" && s % 120 < 60) from(others[0], MSG.RING, new Uint8Array(2));
+      // Main shaft, the V1 phone and the legacy phone take turns to ring; only the first can announce it.
+      if (phase === "ringin" && s % 180 < 60) from(others[0], MSG.RING, new Uint8Array([0x88, 0x13]));
+      if (phase === "ptt" && s % 180 < 60) from(others[0], MSG.RING, new Uint8Array(2));
+      v1Rings = phase === "ringin" && s % 180 >= 60 && s % 180 < 120;
       lastPhase = phase;
     }
     const pow = {
