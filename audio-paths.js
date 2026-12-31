@@ -224,7 +224,7 @@ const INPUTS = [
     [0, "Call", "The phone only joins in during a call.", (r) => ({ s: r.now.call ? "In a call" : "Shut", look: r.now.call ? "on" : "", door: r.now.call, shut: !r.now.call, n: r.now.call ? "The phone is in the mix." : "No call." })],
     [1, "Cave gain", "A fixed gain on the way to the cave line only. The headset, speaker and radio get the phone as it comes in.", fixedGain("phoneToCave", "Only the cave line hears the difference.")],
   ] },
-  { id: "own", name: "Bridge's voice", who: "The Bridge", inside: true, there: () => true, level: (r) => (r.seen.ringIn || r.seen.ringOut ? Math.max(r.level.speakerOut ?? QUIET, r.level.headsetOut ?? QUIET) : r.seen.prompt ? r.level.promptMix : QUIET), state: (r) => (r.seen.ringIn || r.seen.ringOut ? "Ring sound" : r.seen.prompt ? "Speaking" : r.seen.testTone ? "Test tone" : "Nothing to say"), stages: [] },
+  { id: "own", name: "Bridge's voice", who: "The Bridge", inside: true, there: () => true, level: (r) => (r.seen.ringIn || r.seen.ringOut ? Math.max(r.level.speakerOut ?? QUIET, r.level.headsetOut ?? QUIET) : r.seen.prompt ? r.level.promptMix : QUIET), state: (r) => (r.seen.ringIn || r.seen.ringOut ? "Ring sound" : r.seen.prompt ? "Speaking" : r.seen.testTone ? "Test tone or warning" : "Nothing to say"), stages: [] },
 ];
 const OUTPUTS = [
   { id: "cave", name: "Cave line", to: "cave line", there: () => true, level: (r) => r.level.caveOut, state: (r) => (r.seen.ringOut ? "Ringing out" : r.seen.dataOut ? "Sending data" : ""), stages: [

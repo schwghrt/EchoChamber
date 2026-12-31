@@ -4,6 +4,7 @@
 // for each job that held up the loop (src/app/loop_watch.h, jobStates() in src/main.cpp).
 
 import { MSG, JOBS, encodeJobs, encodeJobSlow } from "./packets.js";
+import { drawClock } from "./audio-loop.js";
 import { INPUTS, POWER_WORDS, whyText, span } from "./sleep.js";
 
 const $ = (id) => document.getElementById(id);
@@ -60,12 +61,13 @@ function cell(tr, i, h) {
   shown.set(key, h);
   tr.children[i].innerHTML = h;
 }
+const average = (r) => (r.laps ? r.jobs.reduce((a, j) => a + j.us, 0) / r.laps : 0); // us a lap
 function drawTiles() {
   const s = rep.windowMs / 1000, sum = rep.jobs.reduce((a, j) => a + j.us, 0), awake = Math.max(1, rep.windowMs - rep.sleptMs);
   const share = (100 * sum) / (awake * 1000);
   $("j-tiles").innerHTML = [
     [Math.round(rep.laps / s), "laps a second"], [`${share.toFixed(0)} %`, rep.sleptMs ? "of its time awake at work" : "of the time at work"],
-    [took(rep.longestLap), "longest lap just now"], [took(rep.worstLap), `longest since the start, ${span(Math.max(0, rep.nowMs - rep.worstLapAt))} ago`],
+    [took(average(rep)), `average lap, ${rep.shortestLap != null ? `${took(rep.shortestLap)} to` : "longest"} ${took(rep.longestLap)} just now`], [took(rep.worstLap), `longest since the start, ${span(Math.max(0, rep.nowMs - rep.worstLapAt))} ago`],
     [String(rep.slow), `time${rep.slow === 1 ? "" : "s"} a job took over ${rep.slowMs} ms`],
   ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
   const task = (n) => cpu?.tasks.find((t) => t.name === n)?.load;
@@ -105,24 +107,37 @@ function parts(r) {
   const top = list.filter((j, i) => i < 5 && j.inLongest >= r.longestLap * 0.04), rest = r.longestLap - top.reduce((a, j) => a + j.inLongest, 0);
   return top.length ? [...top.map((j) => [TEXT[j.job]?.[0] || j.job, j.inLongest]), ["the rest", Math.max(0, rest)]] : [];
 }
-const H = 170, L = 58, B = 26, T = 10;
+const speed = (r) => (r.mhzTop > r.mhz ? `${r.mhz} MHz, up to ${r.mhzTop}` : `${r.mhz} MHz`);
+function drawSpeed() {
+  $("j-clockbox").hidden = !rep.mhz; // older firmware doesn't say
+  $("j-laps").style.gridTemplateColumns = rep.mhz ? "" : "1fr";
+  if (!rep.mhz) return;
+  drawClock(rep.mhz, $("j-clock"));
+  $("j-clockn").textContent = rep.mhzTop > rep.mhz ? `Up to ${rep.mhzTop} MHz in the last second` : "";
+}
+const H = 190, L = 58, B = 26, T = 10;
 let hover = null, geo = null;
 function drawChart() {
   const box = $("j-chart"), W = Math.max(300, box.clientWidth || 700), now = Date.now(), from = now - 120000;
-  const list = hist.filter((h) => h.at >= from), top = Math.max(10, ...list.map((h) => h.r.longestLap / 1000));
-  const step = [2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].find((s) => top / s <= 4) || 50000, max = step * Math.ceil(top / step);
-  const x = (t) => L + ((W - L - 8) * (t - from)) / 120000, y = (v) => T + (H - T - B) * (1 - v / max), S = [];
-  for (let v = 0; v <= max; v += step) S.push(`<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3136"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}${v + step > max ? " ms" : ""}</text>`);
+  // Tenfold steps: a lap is 1 ms or 200, and both have to be readable.
+  const list = hist.filter((h) => h.at >= from && h.r.laps), low = (r) => Math.min(average(r), r.shortestLap ?? Infinity) || 1;
+  const lo = Math.floor(Math.log10(Math.min(1000, ...list.map((h) => low(h.r))))), hi = Math.max(lo + 1, Math.ceil(Math.log10(Math.max(10000, ...list.map((h) => h.r.longestLap)))));
+  const x = (t) => L + ((W - L - 8) * (t - from)) / 120000, y = (us) => T + (H - T - B) * (1 - (Math.log10(Math.max(us, 10 ** lo)) - lo) / (hi - lo)), S = [];
+  for (let e = lo; e <= hi; e++) S.push(`<line x1="${L}" x2="${W - 8}" y1="${y(10 ** e)}" y2="${y(10 ** e)}" stroke="#2a3136"/><text x="${L - 8}" y="${y(10 ** e) + 4}" text-anchor="end">${e < 3 ? `${10 ** e} µs` : e < 6 ? `${10 ** (e - 3)} ms` : `${10 ** (e - 6)} s`}</text>`);
   for (const s of W < 450 ? [120, 60, 0] : [120, 90, 60, 30, 0]) S.push(`<text x="${x(now - s * 1000)}" y="${H - 6}" text-anchor="${s === 120 ? "start" : s ? "middle" : "end"}">${s ? `−${s} s` : "now"}</text>`);
   const w = Math.max(2, (W - L - 8) / 120 - 2);
-  list.forEach((h, i) => S.push(`<rect x="${Math.max(L, x(h.at) - w).toFixed(1)}" y="${y(h.r.longestLap / 1000).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, y(0) - y(h.r.longestLap / 1000)).toFixed(1)}" rx="1.5" fill="#6cc3b5" opacity="${hover == null || hover === i ? 1 : 0.45}"/>`));
+  list.forEach((h, i) => S.push(`<rect x="${Math.max(L, x(h.at) - w).toFixed(1)}" y="${y(h.r.longestLap).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, y(low(h.r)) - y(h.r.longestLap)).toFixed(1)}" rx="1.5" fill="#6cc3b5" opacity="${hover === i ? 1 : hover == null ? 0.45 : 0.25}"/>`));
+  // Asleep there's only a report every 12 s: no line across that.
+  const line = list.map((h, i) => `${i && h.at - list[i - 1].at < 3000 ? "L" : "M"}${Math.max(L, x(h.at) - w / 2).toFixed(1)} ${y(average(h.r)).toFixed(1)}h.1`).join("");
+  if (line) S.push(`<path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+  $("j-rkey").textContent = rep.shortestLap != null ? "Shortest to longest" : "Average to longest (the shortest needs newer firmware)";
   let svg = box.querySelector("svg");
   if (!svg) {
     box.innerHTML = `<svg tabindex="0" role="img"></svg><div id="j-tip" class="ctip" hidden></div>`;
     svg = box.querySelector("svg");
   }
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("aria-label", "The longest lap in each second of the last two minutes. Arrow keys step through it.");
+  svg.setAttribute("aria-label", "The shortest, average and longest lap in each second of the last two minutes. Arrow keys step through it.");
   svg.innerHTML = S.join("");
   geo = { list, x, W };
   const made = parts((list[hover ?? list.length - 1] || {}).r || rep);
@@ -131,7 +146,7 @@ function drawChart() {
   tip.hidden = !h;
   if (!h) return;
   const left = (x(h.at) * box.clientWidth) / W;
-  tip.innerHTML = `<b>${took(h.r.longestLap)}</b><div>${Math.round((h.r.laps * 1000) / h.r.windowMs)} laps a second</div>${parts(h.r).map(([n, us]) => `<div>${esc(n)}: ${took(us)}</div>`).join("")}`;
+  tip.innerHTML = `<b>${took(average(h.r))} average</b><div>${h.r.shortestLap != null ? `Shortest ${took(h.r.shortestLap)}, longest` : "Longest"} ${took(h.r.longestLap)}</div>${h.r.mhz ? `<div>${speed(h.r)}</div>` : ""}<div>${Math.round((h.r.laps * 1000) / h.r.windowMs)} laps a second</div>${parts(h.r).map(([n, us]) => `<div>${esc(n)}: ${took(us)}</div>`).join("")}`;
   tip.style.left = left > box.clientWidth / 2 ? "auto" : `${left + 12}px`;
   tip.style.right = left > box.clientWidth / 2 ? `${box.clientWidth - left + 12}px` : "auto";
 }
@@ -142,6 +157,7 @@ function draw() {
   build();
   $("j-body").hidden = false;
   drawTiles();
+  drawSpeed();
   drawChart();
   drawRows();
   drawSlow();
@@ -189,8 +205,8 @@ export async function jobsLive(link) {
 }
 function save() {
   if (!hist.length) return;
-  const rows = [["at", "laps", "window_ms", "slept_ms", "longest_lap_us", ...JOBS.flatMap((k) => [`${k}_us`, `${k}_longest_us`, `${k}_in_longest_lap_us`])],
-    ...hist.map(({ at, r }) => [new Date(at).toISOString(), r.laps, r.windowMs, r.sleptMs, r.longestLap, ...JOBS.flatMap((k) => ((j) => [j?.us ?? "", j?.longest ?? "", j?.inLongest ?? ""])(r.jobs.find((x) => x.job === k)))]), [],
+  const rows = [["at", "laps", "window_ms", "slept_ms", "longest_lap_us", "average_lap_us", "shortest_lap_us", "mhz", "fastest_mhz", ...JOBS.flatMap((k) => [`${k}_us`, `${k}_longest_us`, `${k}_in_longest_lap_us`])],
+    ...hist.map(({ at, r }) => [new Date(at).toISOString(), r.laps, r.windowMs, r.sleptMs, r.longestLap, Math.round(average(r)), r.shortestLap ?? "", r.mhz ?? "", r.mhzTop ?? "", ...JOBS.flatMap((k) => ((j) => [j?.us ?? "", j?.longest ?? "", j?.inLongest ?? ""])(r.jobs.find((x) => x.job === k)))]), [],
     ["slow_job", "at", "took_us", "note"], ...[...slow.values()].sort((a, b) => a.n - b.n).map((e) => [e.job, new Date(repAt - (rep.nowMs - e.atMs)).toISOString(), e.us, `"${e.note.replace(/"/g, '""')}"`])];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([rows.map((x) => x.join(",")).join("\n") + "\n"], { type: "text/csv" }));
@@ -255,6 +271,8 @@ export function jobsSample(send) {
     const big = jobs.reduce((a, j) => (j.longest > a.longest ? j : a));
     for (const j of jobs) j.inLongest = j === big ? j.longest : ["app", "monitor", "leds"].includes(j.job) ? j.longest * Math.random() * 0.6 : US[j.job] * 1.5;
     const longestLap = jobs.reduce((a, j) => a + j.inLongest, 0);
-    send(MSG.JOBS, encodeJobs({ nowMs, windowMs: nap ? 3000 : 1000, laps, longestLap, sleptMs: nap ? 2930 : 0, worstLap: Math.max(worst.app, 82400), worstLapAt: worst.app > 82400 ? T0 + 51000 : T0 - 7000000, slow: count, slowMs: 30, jobs }));
+    const quiet = ["idle2", "ready", "asleep"].includes(phase), sending = !nap && Math.round(s) % 8 === 0;
+    const mhz = quiet ? 40 : 240, mhzTop = quiet && sending ? 80 : mhz, shortestLap = jobs.reduce((a, j) => a + j.us, 0) / laps * 0.45;
+    send(MSG.JOBS, encodeJobs({ mhz, mhzTop, shortestLap, nowMs, windowMs: nap ? 3000 : 1000, laps, longestLap, sleptMs: nap ? 2930 : 0, worstLap: Math.max(worst.app, 82400), worstLapAt: worst.app > 82400 ? T0 + 51000 : T0 - 7000000, slow: count, slowMs: 30, jobs }));
   };
 }

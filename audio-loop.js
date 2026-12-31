@@ -79,7 +79,7 @@ const STEPS = [
     ["Talk button", "setPtt", (r) => ({ s: r.seen.ptt ? on("Pressed") : idle("Up") })],
     ["Microphone", "openMics", (r) => ({ s: r.seen.headsetMicOpen ? on("Headset mic open") : r.seen.builtInOpen ? on("Built-in mics open") : idle("Closed") })],
     ["Phone", "readPhone", (r) => ({ s: r.now.loopback ? warn("Loopback test") : r.now.call ? on("In a call") : idle("No call"), m: r.now.call ? [["Phone", r.level.phoneIn]] : null })],
-    ["Cave canceller", "startLineCanceller", (r) => ({ s: idle(r.now.lineOnCore0 ? "Runs on core 0" : "Runs on core 1"), n: r.seen.testTone ? "A test tone is playing." : "" })],
+    ["Cave canceller", "startLineCanceller", (r) => ({ s: idle(r.now.lineOnCore0 ? "Runs on core 0" : "Runs on core 1"), n: r.seen.testTone ? "A test tone or the warning sound is playing." : "" })],
   ] },
   { id: "clean", name: "Clean", says: "Takes our own sound back out of the inputs.", parts: ["squeal", "beam", "lineCanceller", "headsetCanceller", "speakerAndWait"], rows: [
     ["Sidetone squeal watch", "watchSidetone", (r) => ({ s: r.seen.squealWatch ? on("Watching") : idle("Not needed"), n: list(many(r.count.sidetoneSqueals, "squeal") + " so far", r.seen.squealWatch && `strongest tone ${db(r.toneShare)} over the rest`) })],
@@ -194,8 +194,8 @@ const SPEEDS = [40, 80, 160, 240];
 // Quiet mode: an average over this (ms), and it goes one speed up until a restart
 // (ListenClock::tooSlow() in src/app/listen_clock.h). A message or a sound raises it too.
 const TOO_SLOW = { 40: 6, 80: 7.5 };
-function drawClock(mhz) {
-  const el = $("a-clock"), at = (d, r) => [60 - r * Math.cos((d * Math.PI) / 180), 58 - r * Math.sin((d * Math.PI) / 180)].map((x) => x.toFixed(1)).join(" ");
+export function drawClock(mhz, el = $("a-clock")) {
+  const at = (d, r) => [60 - r * Math.cos((d * Math.PI) / 180), 58 - r * Math.sin((d * Math.PI) / 180)].map((x) => x.toFixed(1)).join(" ");
   if (!el.firstChild) {
     const arc = `d="M${at(0, 40)}A40 40 0 0 1 ${at(180, 40)}" pathLength="180"`;
     el.innerHTML = `<path class="tr" ${arc}/><path class="on" ${arc} stroke-dasharray="180 180"/>` +
@@ -234,7 +234,7 @@ const CHANGE_NAMES = {
   readFailed: "Block missed", garbage: "Garbage from the codecs", dataOut: "Sending data", settling: "Settling after a wake", lineCheck: "Line check",
   neighbourNoise: "Another unit's noise", caveVoice: "Voice on the cave line", ringOut: "Ringing out", ringIn: "Ringing in",
   headsetIn: "Headset plugged in", radioIn: "Radio plugged in", ptt: "Talk pressed", call: "Cell call", headsetMicOpen: "Headset mic open", builtInOpen: "Built-in mics open",
-  testTone: "Test tone", loopback: "Phone loopback", lineProbing: "Measuring the cave line delay", headsetProbing: "Measuring the headset delay", core0Late: "Core 0 late",
+  testTone: "Test tone or warning sound", loopback: "Phone loopback", lineProbing: "Measuring the cave line delay", headsetProbing: "Measuring the headset delay", core0Late: "Core 0 late",
   caveMuted: "Cave line muted", selfTest: "Self-test sound", caveHold: "Cave leveller held", caveGateOpen: "Cave gate open", noPhones: "No phones on the line",
   speakerMuted: "Speaker muted", prompt: "Voice prompt", radioReceiving: "Radio receiving", radioSending: "Sending to the radio", radioKeyed: "Radio keyed", radioBreak: "Radio resting after 60 s",
   radioTones: "Radio heard while keyed", caveNotch: "Squeal cut on the cave line", micNotch: "Squeal cut on the mic", sidetone: "Sidetone", testNoise: "Test noise", phoneTone: "Tone to the phone", overLimit: "Block over 7 ms",

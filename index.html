@@ -214,6 +214,7 @@ table.tasks .warnc{color:var(--red)}
 @media(prefers-reduced-motion:reduce){.aclock .on,.aclock .nd{transition:none}}
 .b0{background:#4f7fa3}.b1{background:#9aa39f}.b2{background:#6cc3b5}.b3{background:#d79a5b}.b4{background:#a98bc4}
 .akey{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;font-variant-numeric:tabular-nums}
+.akey i.lapr{background:var(--teal);opacity:.45}.akey i.lapa{height:3px;border-radius:2px;background:var(--ink);vertical-align:3px}
 .akey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}.akey .free{background:var(--rock3);border:1px solid var(--line)}
 .abud p{margin:8px 0 0;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
 .achg{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:14px;line-height:1.7}
@@ -997,7 +998,9 @@ svg.beamdial .mic{fill:var(--ink)}
           <div class="wtop" id="j-tiles"></div>
           <p class="wfacts" id="j-core" style="margin:14px 0 0"></p>
         </section>
-        <section class="panel card" aria-labelledby="h-jlap"><h3 id="h-jlap">Longest lap in each second</h3><p class="wfacts">A lap is all 16 jobs once, so a tall bar can be several jobs together. Point at a bar to see what it was made of.</p><div id="j-chart" class="cchart"></div><p class="wfacts" id="j-made" style="margin:12px 0 0"></p></section>
+        <section class="panel card" aria-labelledby="h-jlap"><h3 id="h-jlap">How long a lap takes</h3><p class="wfacts">A lap is all 16 jobs once. Each bar is one second: from its shortest lap to its longest. Each line up the scale is ten times the one below. Point at a bar to see what its longest lap was made of.</p>
+          <div class="abudrow" id="j-laps"><div><div id="j-chart" class="cchart"></div><div class="akey" style="margin-top:8px"><span><i class="lapr"></i><span id="j-rkey">Shortest to longest</span></span><span><i class="lapa"></i>Average</span></div></div>
+            <div id="j-clockbox"><svg class="aclock" id="j-clock" viewBox="-6 0 132 84" role="img" aria-label="Processor speed"></svg><p class="small" id="j-clockn" style="margin:4px 0 0;text-align:center"></p></div></div><p class="wfacts" id="j-made" style="margin:12px 0 0"></p></section>
         <section class="panel card" aria-labelledby="h-jobs"><div class="jhead"><h3 id="h-jobs">The 16 jobs</h3><label>Sort by <select id="j-sort"><option value="order">order they run</option><option value="time">time used</option><option value="worst">longest since the start</option></select></label></div>
           <div class="wtab" style="margin-top:0"><table class="nums jtab"><thead><tr><th></th><th>Job</th><th>Doing now</th><th>Average lap</th><th>Of the time</th><th>Longest just now</th><th>Longest since the start</th></tr></thead><tbody id="j-rows"></tbody></table></div>
         </section>
@@ -1119,6 +1122,12 @@ svg.beamdial .mic{fill:var(--ink)}
           <div class="choice" id="s-lights" role="radiogroup" aria-label="Icon lights"></div>
           <label class="sw" id="s-lc" style="margin-top:14px"><input type="checkbox" id="s-lc-on"> Color incoming sound by its level: green, yellow, red</label>
           <p class="small">Works with the last three; sound going out stays blue. Starts with Original, colors off.</p>
+        </section>
+        <section class="setting" id="s-fs" style="margin-top:14px" hidden>
+          <h3>Warning sound</h3>
+          <p class="sub">For testing: three falling notes on the speaker and headset when the Echo Bridge writes a warning or an error in its log. What went wrong is on the Unit log tab.</p>
+          <label class="sw"><input type="checkbox" id="s-fs-on"> Play a sound when something goes wrong</label>
+          <p class="small">Turning it on plays it once, so you know what to listen for. Nobody on the cave line, the radio or the phone hears it. It sounds at most once a minute, and waits while you talk or it rings. Starts on in test versions (ending in -dev) and off in released ones.</p>
         </section>
         <div class="tools" style="margin-top:14px"><button id="s-reset">Back to the defaults</button></div>
       </div>
