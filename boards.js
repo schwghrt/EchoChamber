@@ -1,4 +1,4 @@
-// Hardware ID card on the Self-test tab: what's burned into the connected board, the
+// Hardware ID tab: what's burned into the connected board, the
 // serial number list, and burning a new ID (Sam, 2026-12-31).
 //
 // The list is a CSV file in a private GitHub repository that holds nothing else. This
@@ -281,6 +281,10 @@ export function initBoards(hooks) {
     if (b === "back") (plan = null), msg(""), draw();
   });
   draw();
+}
+// The tab was opened: the list doesn't need a unit.
+export function boardsShown() {
+  if (saved() && !list) work(readList);
 }
 // The unit went away: what's shown was about that one.
 export function boardGone() {

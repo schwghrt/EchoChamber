@@ -43,7 +43,7 @@ Echo Phone: hold Talk while plugging in. Recovery erases saved settings.
 ## Hardware ID
 
 A board with a burned-in ID gets the firmware its ID asks for (type, version, PCB revision: `FILES` in
-`hwid.js`), not the one that matches what's on it. The Hardware ID card on the Self-test tab (`boards.js`)
+`hwid.js`), not the one that matches what's on it. The Hardware ID tab (`boards.js`)
 shows the ID, burns one, and keeps the serial list. All about it: [docs/hardware-id.md](../../docs/hardware-id.md).
 
 ## Self-test

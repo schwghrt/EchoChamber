@@ -13,7 +13,7 @@
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
 import { initTests, testsOnLine } from "./tests.js";
-import { boardGone, initBoards } from "./boards.js";
+import { boardGone, boardsShown, initBoards } from "./boards.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
 import { initPaths, takePaths, clearPaths, pathsRestarted } from "./audio-paths.js";
@@ -47,7 +47,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal"];
+const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal", "hwid"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", paths: "f", sleep: "z", power: "w", line: "c", loop: "j" };
 const WIDE = ["network", "audio", "paths", "sleep", "power", "line", "loop", "terminal"];
@@ -1103,6 +1103,7 @@ async function selectTab(t) {
   if (t === "loop") drawJobs();
   if (t === "network") drawCards(), drawMap(mapState());
   if (t === "terminal") drawTerminal(), $("k-in").focus();
+  if (t === "hwid") boardsShown();
 }
 function onConnected() {
   terminalConnected(true);

@@ -166,7 +166,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .bform input,.bform select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%;min-width:0;box-sizing:border-box}
 .bcheck{display:flex;gap:10px;align-items:center;margin:12px 0;cursor:pointer}.bcheck input{width:18px;height:18px;accent-color:var(--teal)}
 .btab{overflow-x:auto}.btab td,.btab th{white-space:nowrap}.btab table.nums td,.btab table.nums th{padding-right:16px}.btab select{font-size:14px;min-height:36px;padding:4px 8px}.btab .me td{color:var(--teal)}
-.bsetup{margin-top:14px}#p-boards{margin-top:18px}
+.bsetup{margin-top:14px}
 table.nums{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 table.nums td,table.nums th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left}
 table.nums th{font-weight:500;color:var(--mute)}
@@ -667,6 +667,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <button role="tab" id="t-line" aria-controls="p-line" aria-selected="false">Cave line</button>
       <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
       <button role="tab" id="t-terminal" aria-controls="p-terminal" aria-selected="false">Terminal</button>
+      <button role="tab" id="t-hwid" aria-controls="p-hwid" aria-selected="false">Hardware ID</button>
     </div>
   </nav>
 
@@ -1075,6 +1076,25 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
   </div>
 
+  <div role="tabpanel" id="p-hwid" aria-labelledby="t-hwid" hidden>
+    <div class="panel connectbox" id="p-boards">
+      <h2>Hardware ID</h2>
+      <p class="sub" style="margin:0 0 14px">Which board this is: device, PCB revision and serial number, burned into its chip for good. The firmware adapts to it, and an update can't change it.</p>
+      <div id="b-board" aria-live="polite"></div>
+      <div class="tools" style="margin-top:12px"><button id="b-check">Check this board</button><span style="flex:1"></span><button id="b-forget" hidden>Forget the access token</button></div>
+      <div id="b-burn"></div>
+      <div class="msg" id="b-msg" role="status"></div>
+      <div id="b-list"></div>
+      <details id="b-setup" class="bsetup"><summary>For the makers: connect the serial list</summary>
+        <p class="small">The list is in a private GitHub repository. Enter an access token that can only read and write that one repository. It stays in this browser and is sent only to GitHub.</p>
+        <form id="b-key" class="bform" autocomplete="off">
+          <label>Repository<input id="b-repo" value="schwghrt/echo-serials" spellcheck="false"></label>
+          <label>Access token<input id="b-token" type="password" autocomplete="off"></label>
+          <div class="tools wide"><button class="go">Connect the list</button></div>
+        </form></details>
+    </div>
+  </div>
+
   <div role="tabpanel" id="p-terminal" aria-labelledby="t-terminal" hidden>
     <div class="panel connectbox">
       <h2>Terminal</h2>
@@ -1176,22 +1196,6 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="suites" id="x-suites"></div>
       <div class="tools" style="margin-top:14px"><button data-run="quick">Audio self-tests only (about 35 s)</button><button id="x-demo">Show a sample run</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save text</button><button class="go" id="x-pdf" disabled>Save as PDF</button></div>
       <div class="msg" id="x-msg" role="status"></div>
-    </div>
-    <div class="panel connectbox" id="p-boards">
-      <h2>Hardware ID</h2>
-      <p class="sub" style="margin:0 0 14px">Which board this is: device, PCB revision and serial number, burned into its chip for good. The firmware adapts to it, and an update can't change it.</p>
-      <div id="b-board" aria-live="polite"></div>
-      <div class="tools" style="margin-top:12px"><button id="b-check">Check this board</button><span style="flex:1"></span><button id="b-forget" hidden>Forget the access token</button></div>
-      <div id="b-burn"></div>
-      <div class="msg" id="b-msg" role="status"></div>
-      <div id="b-list"></div>
-      <details id="b-setup" class="bsetup"><summary>For the makers: connect the serial list</summary>
-        <p class="small">The list is in a private GitHub repository. Enter an access token that can only read and write that one repository. It stays in this browser and is sent only to GitHub.</p>
-        <form id="b-key" class="bform" autocomplete="off">
-          <label>Repository<input id="b-repo" value="schwghrt/echo-serials" spellcheck="false"></label>
-          <label>Access token<input id="b-token" type="password" autocomplete="off"></label>
-          <div class="tools wide"><button class="go">Connect the list</button></div>
-        </form></details>
     </div>
     <div id="x-results" hidden>
       <div id="x-print"><b>Echo Products · unit test report</b><span id="x-printline"></span></div>
