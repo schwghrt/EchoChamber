@@ -8,19 +8,11 @@
 // on the line while no unit says it's talking. That can't tell one from two, so
 // there's one icon for all of them. Echo Phones send no data yet either.
 
+import { deviceIcon } from "./icons.js";
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// ---------------------------------------------------------------- icons
-// The Bridge's front: four round icons over the speaker, a volume bar each side.
-// The Echo Phone's: speaker, three upright light bars, Talk and Ring. --k is the outline.
-const row = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
-const ICON = {
-  EchoBridgeV2: `<path d="M80 20V5" class="o"/><rect x="5" y="18" width="86" height="58" rx="9" class="box"/>${row(4, (i) => `<circle cx="${27 + i * 14}" cy="31" r="4.6" class="t"/>`)}${row(4, (i) => `<path d="M14 ${40 + i * 8}h3M79 ${40 + i * 8}h3" class="i"/>`)}${row(3, (r) => row(6, (c) => `<circle cx="${33 + c * 6}" cy="${48 + r * 7}" r="1.7" class="d"/>`))}`,
-  EchoPhoneV2: `<rect x="18" y="5" width="60" height="72" rx="9" class="box"/>${row(4, (r) => row(4, (c) => `<circle cx="${28 + c * 6}" cy="${16 + r * 7}" r="1.7" class="d"/>`))}${row(3, (c) => row(4, (r) => `<path d="M${55 + c * 7} ${16 + r * 7}h3" class="i"/>`))}<rect x="26" y="50" width="20" height="17" rx="5" class="t"/><rect x="50" y="50" width="20" height="17" rx="5" class="t"/>`,
-  legacy: `<path d="M18 38h60l7 38H11z" class="box"/><circle cx="48" cy="57" r="11" class="t"/><circle cx="48" cy="57" r="3" class="d"/><path d="M34 38v-9M62 38v-9" class="o"/><path d="M9 25c0-13 16-19 39-19s39 6 39 19c0 5-3 7-7 7h-7c-4 0-6-2-6-6 0-3-7-5-19-5s-19 2-19 5c0 4-2 6-6 6h-7c-4 0-7-2-7-7z" class="box"/>`,
-};
-const icon = (dev) => `<svg viewBox="0 0 96 80" aria-hidden="true">${ICON[dev] || ICON.EchoBridgeV2}</svg>`;
 const KIND = { EchoBridgeV2: "Echo Bridge", EchoPhoneV2: "Echo Phone" };
 
 // ---------------------------------------------------------------- the phone without data
@@ -104,7 +96,7 @@ export function drawMap(s) {
   if (next !== shape) {
     shape = next;
     box.className = down ? "gmap down" : "gmap";
-    box.innerHTML = units.map((u, i) => `${i ? `<div class="gseg" aria-hidden="true"></div>` : ""}<div class="gnode" role="listitem"><div class="gicon">${icon(u.dev)}</div><div class="gtext"><b></b><small></small><span class="gdo"></span><div class="gfacts"></div></div></div>`).join("") +
+    box.innerHTML = units.map((u, i) => `${i ? `<div class="gseg" aria-hidden="true"></div>` : ""}<div class="gnode" role="listitem"><div class="gicon">${deviceIcon(u.dev)}</div><div class="gtext"><b></b><small></small><span class="gdo"></span><div class="gfacts"></div></div></div>`).join("") +
       (alone ? `<div class="gseg open" aria-hidden="true"></div>` : "");
   }
   const nodes = box.querySelectorAll(".gnode"), segs = box.querySelectorAll(".gseg");

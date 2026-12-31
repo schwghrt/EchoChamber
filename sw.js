@@ -30,6 +30,7 @@ const SHELL = [
   "power.js",
   "cave.js",
   "map.js",
+  "icons.js",
   "lights.js",
   "mainloop.js",
   "packets.js",

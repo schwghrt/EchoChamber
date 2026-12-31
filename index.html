@@ -47,7 +47,7 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .dev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:14px;padding:14px;border-radius:10px;background:var(--rock2);border:1px solid var(--line)}
-.dev svg{width:64px;height:64px}
+.dev svg{width:96px;height:80px;--k:var(--teal)}
 .dev b{font:800 20px Archivo,sans-serif;display:block}
 .kv{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}
 .kv span b{font:600 14px Inter,sans-serif;color:var(--ink);display:inline}
@@ -428,11 +428,17 @@ table.logt small{display:block;color:var(--mute)}
 .gnode{--k:#5d6b68;flex:none;width:156px;position:relative;z-index:1;text-align:center}
 .gicon{width:96px;height:80px;margin:0 auto 14px;position:relative}
 .gicon svg{display:block;width:96px;height:80px;position:relative;overflow:visible}
-.gicon .box{fill:var(--rock3);stroke:var(--k);stroke-width:2.5;stroke-linejoin:round}
-.gicon :is(.o,.i,.t){fill:none;stroke:var(--k);stroke-width:2.5;stroke-linecap:round}
-.gicon .t{stroke:var(--ink);stroke-width:2;opacity:.75}.gicon .d{fill:var(--ink);opacity:.75}
+/* The devices as pictures (icons.js), here and on the Update tab */
+.devicon .box{fill:var(--rock3);stroke:var(--k);stroke-width:2.5;stroke-linejoin:round}
+.devicon :is(.o,.t){fill:none;stroke:var(--k);stroke-width:2.5;stroke-linecap:round}
+.devicon .t{stroke:var(--ink);stroke-width:2;opacity:.75}.devicon .d{fill:var(--ink);opacity:.75}
+.devicon .b{fill:#050607;stroke:#6f7b78;stroke-width:.8}
+.devicon :is(.l,.w){fill:var(--ink)}.devicon .g2{fill:#6f7b78}.devicon .a{fill:#e0a21b}
+.devicon :is(.g,.v,.led){fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round}.devicon .g.h{stroke-width:2}
+.devicon .v{stroke:#6f7b78;stroke-width:2;stroke-linejoin:round}
+.devicon .led{stroke:var(--teal);stroke-width:2.2;stroke-linecap:butt;stroke-dasharray:9 1}
 .gnode.talk{--k:var(--teal)}.gnode:is(.ring,.rung){--k:var(--clay)}
-.gnode.gone{--k:#3a4442}.gnode.gone .gicon :is(.t,.d){opacity:.3}
+.gnode.gone{--k:#3a4442}.gnode.gone .devicon :not(.box){opacity:.3}
 .gnode:is(.talk,.ring,.rung) .gicon::before{content:"";position:absolute;inset:-14px;border-radius:24px;background:var(--k);opacity:.2;animation:gpulse 1.4s ease-in-out infinite}
 @keyframes gpulse{50%{opacity:.42}}
 .gtext{display:grid;gap:5px;justify-items:center;padding:0 6px}

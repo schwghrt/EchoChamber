@@ -8,6 +8,7 @@
 // table and app (first install, or a unit with no working updater).
 import { ESPLoader, Transport } from "./vendor/esptool-js-0.5.7.js";
 import { initMonitor } from "./monitor.js";
+import { deviceIcon } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 const DEVICES = {
@@ -294,15 +295,10 @@ function setStep(n, doneUpTo) {
   }
 }
 
-const ICON = {
-  EchoBridgeV2: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="40" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/><circle cx="22" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><circle cx="42" cy="34" r="7" fill="none" stroke="#e8e2d6" stroke-width="2"/><path d="M14 14V6" stroke="#e8e2d6" stroke-width="2" stroke-linecap="round"/></svg>`,
-  EchoPhoneV2: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="46" rx="7" fill="#1b2024" stroke="#6cc3b5" stroke-width="2"/>${[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => `<circle cx="${23 + c * 6}" cy="${24 + r * 6}" r="1.6" fill="#e8e2d6"/>`).join("")).join("")}<rect x="18" y="48" width="28" height="3" rx="1.5" fill="#6cc3b5"/></svg>`,
-};
-
 function showDevice() {
   const d = DEVICES[info.device] || { name: info.device };
   const pend = info.state === "pending";
-  $("devbox").innerHTML = `<div class="dev">${ICON[info.device] || ICON.EchoBridgeV2}<div><b>${esc(d.name)}</b>
+  $("devbox").innerHTML = `<div class="dev">${deviceIcon(info.device)}<div><b>${esc(d.name)}</b>
     <div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span><span>Slot <b>${esc(info.slot)}</b>${pend ? " (confirming)" : ""}</span><span>Room <b>${kb(+info.max || 0)}</b></span></div></div></div>`;
   drawUnitBar();
 }
