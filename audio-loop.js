@@ -189,17 +189,41 @@ function drawRow(cell, d) {
 }
 // The 10 ms there are for a block, split into the steps. Averages of the last second.
 const BUDGET = [["read", "Read"], ["ready", "Look, get ready"], ["clean", "Clean"], ["mix", "Mix"], ["send", "Send"]];
+// The processor's speeds, evenly spread on the gauge.
+const SPEEDS = [40, 80, 160, 240];
+// Quiet mode: an average over this (ms), and it goes one speed up until a restart
+// (ListenClock::tooSlow() in src/app/listen_clock.h). A message or a sound raises it too.
+const TOO_SLOW = { 40: 6, 80: 7.5 };
+function drawClock(mhz) {
+  const el = $("a-clock"), at = (d, r) => [60 - r * Math.cos((d * Math.PI) / 180), 58 - r * Math.sin((d * Math.PI) / 180)].map((x) => x.toFixed(1)).join(" ");
+  if (!el.firstChild) {
+    const arc = `d="M${at(0, 40)}A40 40 0 0 1 ${at(180, 40)}" pathLength="180"`;
+    el.innerHTML = `<path class="tr" ${arc}/><path class="on" ${arc} stroke-dasharray="180 180"/>` +
+      SPEEDS.map((s, i) => `<text x="${at(i * 60, 52).split(" ")[0]}" y="${(+at(i * 60, 52).split(" ")[1] + (i % 3 ? 2 : 8)).toFixed(1)}">${s}</text>`).join("") +
+      `<line class="nd" x1="60" y1="58" x2="28" y2="58"/><circle cx="60" cy="58" r="4"/><text class="v" x="60" y="80"></text>`;
+  }
+  const i = SPEEDS.findIndex((s) => mhz <= s), hi = i < 0 ? 3 : i, lo = Math.max(0, hi - 1);
+  const deg = 60 * (hi === lo ? 0 : lo + Math.min(1, (mhz - SPEEDS[lo]) / (SPEEDS[hi] - SPEEDS[lo])));
+  el.querySelector(".on").style.strokeDashoffset = 180 - deg;
+  el.querySelector(".nd").style.transform = `rotate(${deg}deg)`;
+  el.querySelector(".v").textContent = `${mhz} MHz`;
+  el.setAttribute("aria-label", `Processor speed: ${mhz} MHz`);
+}
 function drawBudget(r) {
+  drawClock(r.time.mhz);
+  const limit = r.now.quietListen ? TOO_SLOW[r.time.mhz] : 0;
   const sum = (s) => STEPS.find((x) => x.id === s).parts.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
   const parts = LOOP_PARTS.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
   // In quiet mode the unit times its reading but not the rest: that's only in its average.
   const gap = r.time.avg * 100 - parts, other = r.now.quietListen && gap > 100 ? gap : 0, total = parts + other;
   // Over the same second as the average: the last 0.1 s alone can be shorter than that, after the clock went up.
   const worst = Math.max(r.time.worst * 100, r.time.longest);
-  $("a-budget").innerHTML = BUDGET.map(([s], i) => `<i class="b${i}" style="width:${Math.min(100, sum(s) / 100)}%"></i>`).join("") + (other ? `<i class="b1" style="width:${other / 100}%"></i>` : "") +
+  $("a-budget").innerHTML = BUDGET.map(([s], i) => [i, sum(s) + (s === "ready" ? other : 0)]).filter(([, us]) => us > 0).map(([i, us]) => `<i class="b${i}" style="width:${Math.min(100, us / 100)}%"></i>`).join("") +
+    (limit ? `<span class="lim" style="left:${limit * 10}%" title="Average over this: one speed up"></span>` : "") +
     `<b style="left:${Math.min(100, worst / 100)}%" title="Longest block in the last second"></b>`;
-  $("a-bkey").innerHTML = BUDGET.map(([s, name], i) => `<span><i class="b${i}"></i>${other && s === "ready" ? "Look, buffer" : name} ${ms(sum(s) + (s === "ready" ? other : 0))}</span>`).join("") + `<span><i class="free"></i>Spare ${ms(Math.max(0, 10000 - total))}</span>`;
-  $("a-btxt").textContent = `${ms(total)} of 10 ms used on average, longest block in the last second ${ms(worst)} ms (white line). Processor at ${r.time.mhz} MHz.`;
+  $("a-bkey").innerHTML = BUDGET.map(([s, name], i) => `<span><i class="b${i}"></i>${other && s === "ready" ? "Look, buffer" : name} ${ms(sum(s) + (s === "ready" ? other : 0))}</span>`).join("") + `<span><i class="free"></i>Spare ${ms(Math.max(0, 10000 - total))}</span>` +
+    (limit ? `<span><i class="lim"></i>Bar past ${limit.toFixed(1)}: up to ${r.time.mhz * 2} MHz</span>` : "");
+  $("a-btxt").textContent = `${ms(total)} of 10 ms used on average, longest block in the last second ${ms(worst)} ms (white line).`;
   for (const s of STEPS) $("at-" + s.id).textContent = s.parts ? `${ms(sum(s.id))} ms${s.partsNote ? " " + s.partsNote : ""}` : "";
 }
 

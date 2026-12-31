@@ -204,6 +204,14 @@ table.tasks .warnc{color:var(--red)}
 .abar i:first-child{border-radius:5px 0 0 5px}
 .abar i{border-right:2px solid var(--rock2)}
 .abar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.abar .lim{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--clay)}
+.akey i.lim{width:0;height:14px;border-radius:0;border-left:2px dashed var(--clay);margin:0 8px 0 5px;vertical-align:-2px}
+.abudrow{display:grid;grid-template-columns:1fr 132px;gap:24px;align-items:center}
+.aclock{width:100%;display:block}.aclock path{fill:none;stroke-width:9}.aclock .tr{stroke:var(--line)}.aclock .on{stroke:var(--teal);transition:stroke-dashoffset .25s}
+.aclock .nd{stroke:var(--ink);stroke-width:3;stroke-linecap:round;transform-origin:60px 58px;transition:transform .25s}.aclock circle{fill:var(--ink)}
+.aclock text{fill:var(--mute);font:500 10px Inter,system-ui,sans-serif;text-anchor:middle}.aclock .v{fill:var(--ink);font-size:14px;font-weight:700}
+@media(max-width:560px){.abudrow{grid-template-columns:1fr 84px;gap:12px}}
+@media(prefers-reduced-motion:reduce){.aclock .on,.aclock .nd{transition:none}}
 .b0{background:#4f7fa3}.b1{background:#9aa39f}.b2{background:#6cc3b5}.b3{background:#d79a5b}.b4{background:#a98bc4}
 .akey{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;font-variant-numeric:tabular-nums}
 .akey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}.akey .free{background:var(--rock3);border:1px solid var(--line)}
@@ -783,7 +791,8 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="msg" id="a-msg" role="status"></div>
       <div id="a-body" hidden>
         <section class="panel card abud" aria-labelledby="h-abud"><h3 id="h-abud">Where the 10 ms go</h3>
-          <div class="abar" id="a-budget"></div><div class="akey" id="a-bkey"></div><p id="a-btxt"></p></section>
+          <div class="abudrow"><div><div class="abar" id="a-budget"></div><div class="akey" id="a-bkey"></div><p id="a-btxt"></p></div>
+            <svg class="aclock" id="a-clock" viewBox="-6 0 132 84" role="img" aria-label="Processor speed"></svg></div></section>
         <div id="a-steps"></div>
         <section class="panel card" aria-labelledby="h-achg"><h3 id="h-achg">What just changed</h3><ul class="achg" id="a-changes"></ul></section>
         <p class="alegend"><span class="chip on">doing its job</span><span class="chip">ready, nothing to do</span><span class="chip warn">held back or turned down</span><span class="chip bad">fault</span><span class="chip off">switched off</span><span>Levels are the loudest sample, in dBFS (0 is full scale). The line across a bar is the level it has to beat.</span></p>
