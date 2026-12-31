@@ -194,10 +194,12 @@ function drawBudget(r) {
   const parts = LOOP_PARTS.reduce((a, p) => a + (r.time.parts[p] || 0), 0);
   // In quiet mode the unit times its reading but not the rest: that's only in its average.
   const gap = r.time.avg * 100 - parts, other = r.now.quietListen && gap > 100 ? gap : 0, total = parts + other;
+  // Over the same second as the average: the last 0.1 s alone can be shorter than that, after the clock went up.
+  const worst = Math.max(r.time.worst * 100, r.time.longest);
   $("a-budget").innerHTML = BUDGET.map(([s], i) => `<i class="b${i}" style="width:${Math.min(100, sum(s) / 100)}%"></i>`).join("") + (other ? `<i class="b1" style="width:${other / 100}%"></i>` : "") +
-    `<b style="left:${Math.min(100, r.time.longest / 100)}%" title="Longest block just now"></b>`;
+    `<b style="left:${Math.min(100, worst / 100)}%" title="Longest block in the last second"></b>`;
   $("a-bkey").innerHTML = BUDGET.map(([s, name], i) => `<span><i class="b${i}"></i>${other && s === "ready" ? "Look, buffer" : name} ${ms(sum(s) + (s === "ready" ? other : 0))}</span>`).join("") + `<span><i class="free"></i>Spare ${ms(Math.max(0, 10000 - total))}</span>`;
-  $("a-btxt").textContent = `${ms(total)} of 10 ms used on average, longest just now ${ms(r.time.longest)} ms (white line), worst in the last second ${(r.time.worst / 10).toFixed(1)} ms. Processor at ${r.time.mhz} MHz.`;
+  $("a-btxt").textContent = `${ms(total)} of 10 ms used on average, longest block in the last second ${ms(worst)} ms (white line). Processor at ${r.time.mhz} MHz.`;
   for (const s of STEPS) $("at-" + s.id).textContent = s.parts ? `${ms(sum(s.id))} ms${s.partsNote ? " " + s.partsNote : ""}` : "";
 }
 
