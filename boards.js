@@ -121,7 +121,7 @@ async function ask(text, ms = 3000) {
   if (a.word === "ERR") throw new Error(a.text);
   return a;
 }
-const typeOf = (tag) => (/^EchoPhone/.test(tag) ? "phone" : "bridge");
+const typeOf = (tag) => (/^EchoPhone/.test(tag) ? "phone" : /^EchoDev/.test(tag) ? "dev" : "bridge");
 // The board's own values as a row of the list.
 const rowOf = (a, mac) => ({ serial: a.serial, type: typeOf(a.device), version: a.version, rev: a.rev, date: a.date, batch: a.batch, variant: a.variant, mac });
 
@@ -159,7 +159,7 @@ const planRow = (what) => work(async () => {
   const row = { ...rowAt(what), mac: board.mac };
   const type = typeOf(board.build);
   if (board.state !== "none") throw new Error("this board already has an ID");
-  if (type !== row.type || +board.build.match(/V(\d+)/)[1] !== +row.version) throw new Error(`${sn(row.serial)} is for an ${TAGS[row.type]} V${row.version}, but the connected unit is an ${TAGS[type]} V${board.build.match(/V(\d+)/)[1]}`);
+  if (type !== row.type || +board.build.match(/V(\d+)/)[1] !== +row.version) throw new Error(`${sn(row.serial)} is a row for ${TAGS[row.type]} V${row.version}, but the connected unit is ${TAGS[type]} V${board.build.match(/V(\d+)/)[1]}`);
   reserve(list.rows, row); // throws if the number or the board is taken
   const want = Object.fromEntries(FIELDS.map((k) => [k, row[k]]));
   const a = await sendPlan(want);
@@ -204,7 +204,7 @@ const addToList = () => work(async () => {
   msg("It's in the list now.", "ok");
 });
 // ---------------------------------------------------------------- the rows
-const V_NOW = { bridge: "2", phone: "2" }; // what New row makes
+const V_NOW = { bridge: "2", phone: "2", dev: "1" }; // what New row makes
 const rowAt = (what) => {
   const [type, serial] = what.split(" ");
   const row = list?.rows.find((r) => r.type === type && r.serial === serial);

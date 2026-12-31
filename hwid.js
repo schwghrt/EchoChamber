@@ -3,7 +3,7 @@
 //
 // The ID's bytes: src/board/hw_id_format.h says what each one is. Keep the two in step.
 
-export const TAGS = { bridge: "Echo Bridge", phone: "Echo Phone" };
+export const TAGS = { bridge: "Echo Bridge", phone: "Echo Phone", dev: "Dev board" };
 // The firmware files, and the boards each one is for: type, hardware version, PCB
 // revisions, and the memory in the module's chip. A revision with other pins can share a
 // file (the firmware looks at the ID), one with another module can't. Matches TYPE,
@@ -18,7 +18,7 @@ export const fileFor = (id) =>
 // The ID in a FWINFO line (hw=EchoBridgeV2 hwrev=A1 hwserial=12 hwdate=2026-12-31 hwbatch=3),
 // null = none.
 export function idOf(info) {
-  const m = /^Echo(Bridge|Phone|Unknown)V(\d+)$/.exec(info.hw || "");
+  const m = /^Echo(Bridge|Phone|Dev|Unknown)V(\d+)$/.exec(info.hw || "");
   return m && { type: m[1].toLowerCase(), version: +m[2], rev: (info.hwrev || "-")[0], variant: +(info.hwrev || "").slice(1) || 0, serial: info.hwserial };
 }
 export const idName = (id) => `${TAGS[id.type] || "unknown device"} V${id.version}${id.rev === "-" ? "" : " Rev " + revName(id.rev, id.variant)}`;
@@ -45,10 +45,10 @@ const two = (n) => String(n).padStart(2, "0");
 export function decodeId(b) {
   if (b.every((x) => x === 0)) return { state: "none" };
   if (b[0] !== 0x45 || b[1] !== 0x43 || crc16(b.slice(0, 23)) !== (b[23] | (b[24] << 8))) return { state: "bad" };
-  const type = { 1: "bridge", 2: "phone" }[b[3]] || "unknown";
+  const type = { 1: "bridge", 2: "phone", 3: "dev" }[b[3]] || "unknown";
   const date = b[12] | (b[13] << 8);
   return {
-    state: "ok", type, version: b[4], device: `Echo${{ bridge: "Bridge", phone: "Phone" }[type] || "Unknown"}V${b[4]}`,
+    state: "ok", type, version: b[4], device: `Echo${{ bridge: "Bridge", phone: "Phone", dev: "Dev" }[type] || "Unknown"}V${b[4]}`,
     rev: b[5] ? String.fromCharCode(64 + b[5]) : "-", variant: b[6], batch: b[14] | (b[15] << 8),
     serial: (b[8] | (b[9] << 8) | (b[10] << 16) | (b[11] << 24)) >>> 0,
     date: `${2020 + (date >> 9)}-${two((date >> 5) & 15)}-${two(date & 31)}`,
@@ -73,7 +73,7 @@ export const revName = (rev, variant = 0) => (!rev || rev === "-" ? (+variant ? 
 // unit with no ID in its chip, typed in (Sam, 2026-12-31). use, sold_to, sold_date and
 // note are in the list only, never in the chip.
 // Bridges and Phones count for themselves, across hardware versions: there is a Bridge
-// SN01 and a Phone SN01. A number is never used again, whatever its status.
+// SN01 and a Phone SN01. Dev boards, for trying this out, never use up a real number. A number is never used again, whatever its status.
 export const COLUMNS = ["serial", "type", "version", "rev", "date", "batch", "variant", "use", "status", "mac", "sold_to", "sold_date", "note"];
 const LATER = ["sold_to", "sold_date"]; // a list from before these is fine
 export const CHIP = ["serial", "version", "rev", "date", "batch", "variant"];

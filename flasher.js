@@ -23,7 +23,8 @@ const FILTERS = [
 // what's on it. "" = this page has none for that board.
 const boardOf = (i) => (idOf(i) ? fileFor(idOf(i)) || "" : i.hwwait ? "" : i.device);
 const devName = (tag) => DEVICES[tag]?.name || tag;
-const unitTitle = (i) => (idOf(i) ? idName(idOf(i)) : devName(i.device));
+const unitTitle = (i) => (idOf(i) ? idName(idOf(i)) : onlyIds(i) ? "Dev board V1" : devName(i.device));
+const onlyIds = (i) => /^EchoDev/.test(i.device); // env EchoDevBoard
 const CONFIRM_S = 20; // fw_update.cpp CONFIRM_MS
 const PROMPTS_ADDR = 0x2d0000; // partitions.csv "prompts"
 
@@ -353,6 +354,10 @@ async function connect() {
       link = null;
       msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
       return;
+    }
+    if (onlyIds(info)) {
+      showDevice();
+      return msg1("Dev board connected. It only does the Hardware ID tab.", "ok");
     }
     if (!DEVICES[boardOf(info)]) {
       msg1(idOf(info) ? `This is an ${idName(idOf(info))}. This page has no firmware for it yet.` : info.hwwait ? "The firmware on this unit is for a different ESP32 module, and the board has no hardware ID that says which one it needs. Use the Recovery install on the Update tab." : `This unit reports "${info.device}", which this page doesn't know.`, "bad");
@@ -697,7 +702,7 @@ mon = initMonitor({
     Object.assign(info, { hw: a.device, hwrev: a.rev + (a.rev !== "-" && +a.variant ? a.variant : ""), hwserial: a.serial, hwdate: a.date, hwbatch: a.batch });
     showDevice();
   },
-  current: () => (connected && link?.alive && info ? { link, info } : null),
+  current: () => ((connected || (info && onlyIds(info))) && link?.alive && info ? { link, info } : null),
 });
 // The connect bar looks different while it's stuck at the top (.unitbar.stuck).
 const barStuck = () => $("unitbar").classList.toggle("stuck", scrollY > 0 && $("unitbar").getBoundingClientRect().top <= 0);
