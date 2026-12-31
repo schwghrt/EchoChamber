@@ -523,13 +523,23 @@ function setLocalName(name) {
 }
 
 // ---------------------------------------------------------------- incoming lines
-function onLine(line) {
-  terminalOnLine(line);
-  testsOnLine(line);
-  transcriptOnLine(line);
+let nameHeard = null; // the unit's name, when it came while the sample data was still on
+// sample = made up here, for the live tabs alone: never among what a unit prints (Sam, 2026-12-31).
+const sampleLine = (line) => mode === "demo" && onLine(line, true);
+function onLine(line, sample = false) {
+  if (!sample) {
+    terminalOnLine(line);
+    testsOnLine(line);
+    transcriptOnLine(line);
+    if (mode === "demo") { // a unit is being connected: onConnected() ends the sample
+      const n = line.match(/^\s*NAME(?: (.*?))?\s*$/);
+      if (n) nameHeard = n[1] || "";
+      if (!logReading) return;
+    }
+  }
   if (/^VOX [A-Za-z0-9+/=]{16,}/.test(line)) return; // transcript audio, not an event
   const nm = line.match(/^\s*NAME(?: (.*?))?\s*$/); // the answer to `name`, typed here or by the page
-  if (nm && mode !== "demo") setLocalName(nm[1] || "");
+  if (nm && !sample && mode !== "demo") setLocalName(nm[1] || "");
   let m;
   // Names are worth keeping without the live view too: the Transcript tab shows them.
   if (!mode && (m = line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/))) {
@@ -1085,6 +1095,12 @@ async function selectTab(t) {
 }
 function onConnected() {
   terminalConnected(true);
+  if (mode === "demo") { // a real unit: nothing made up stays on the page
+    stopDemo();
+    showLive(false);
+    if (nameHeard != null) setLocalName(nameHeard);
+  }
+  nameHeard = null;
   if (wanted() && !mode) startLive();
   if (tab === "settings") loadSettings();
 }
@@ -1132,7 +1148,7 @@ function startDemo() {
   clearCave(true);
   clearJobs(true);
   clearPaths();
-  startLoopDemo(onLine);
+  startLoopDemo(sampleLine);
   let t0 = performance.now(), step = 0, lastPhase = "";
   const others = [
     { id: "EP-51C0", dev: "EchoPhoneV2", db: -44, pct: 64, name: "Main shaft" },
@@ -1140,15 +1156,15 @@ function startDemo() {
     { id: "EB-90D4", dev: "EchoBridgeV2", db: -63, pct: 91 },
   ];
   const zz = sleepSample();
-  const ww = powerSample((msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
-  const ff = (msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
+  const ww = powerSample((msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
+  const ff = (msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
   const cc = caveSample(ff), jj = jobsSample(ff);
   const noise = (db, j = 3) => Math.round(db + (Math.random() - 0.5) * j * 2);
   // A message from another unit, and how loud it arrived.
   const from = (o, type, p) => {
     o.seq = ((o.seq ?? 40) + 1) & 255;
-    onLine("BUS " + toHex(typeof p === "function" ? p(o.seq) : encodeFrame(type, p, o.id, o.dev, o.seq)));
-    onLine(`[line] ${o.id} #${o.seq} ${Object.keys(MSG).find((k) => MSG[k] === type)}, ${typeof p === "function" ? 49 : 9 + p.length} bytes, ${(o.db + Math.random() * 2).toFixed(1)} dBFS: sample`);
+    sampleLine("BUS " + toHex(typeof p === "function" ? p(o.seq) : encodeFrame(type, p, o.id, o.dev, o.seq)));
+    sampleLine(`[line] ${o.id} #${o.seq} ${Object.keys(MSG).find((k) => MSG[k] === type)}, ${typeof p === "function" ? 49 : 9 + p.length} bytes, ${(o.db + Math.random() * 2).toFixed(1)} dBFS: sample`);
   };
   const hello = (o) => { // as decodeHello() reads it
     const p = new Uint8Array(49), v = new DataView(p.buffer), put = (at, s) => [...s].forEach((c, i) => (p[at + i] = c.charCodeAt(0)));
@@ -1198,7 +1214,7 @@ function startDemo() {
       radio: ["awake", "audio level", 15], call: ["awake", "call"], idle2: ["quiet", "", 51 - cyc], ready: ["ready", ""], asleep: ["asleep", ""],
     }[phase];
     if (step % 4 === 0 || power?.state !== pow[0])
-      onLine("BUS " + toHex(encodeFrame(MSG.POWER, encodePower({ state: pow[0], why: pow[1], nextS: pow[2], woke: s > 60 ? "button" : "", onBattery: true, standbyOn: true }), "EB-3F2A", "EchoBridgeV2", step)));
+      sampleLine("BUS " + toHex(encodeFrame(MSG.POWER, encodePower({ state: pow[0], why: pow[1], nextS: pow[2], woke: s > 60 ? "button" : "", onBattery: true, standbyOn: true }), "EB-3F2A", "EchoBridgeV2", step)));
     if (step % 4 === 0) ww(phase);
     cc(phase, s, step);
     if (step % 4 === 0) jj(phase, s);
@@ -1231,7 +1247,7 @@ function startDemo() {
       cpu: talk.call ? 41 : 27,
     };
     // Same path as a real unit: encode to an Echo Bus frame, then decode.
-    onLine("BUS " + toHex(encodeStatus(r, step)));
+    sampleLine("BUS " + toHex(encodeStatus(r, step)));
     if (step % 4 === 0) {
       const busy = talk.call ? 1.4 : 1;
       const j = (v) => Math.max(0, v * busy + (Math.random() - 0.5) * v * 0.2);
@@ -1246,7 +1262,7 @@ function startDemo() {
       tasks[0].load = 100 - c0;
       tasks[1].load = 100 - c1;
       tasks.sort((a, b) => b.load - a.load);
-      onLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
+      sampleLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
     }
     const says = phase === "cave" && cyc < 22.5 ? others[0] : phase === "call" && talk.cave ? others[cyc < 40 ? 1 : 2] : null;
     if (says !== talker || (says && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
@@ -1281,7 +1297,7 @@ function startDemo() {
 // The Sleep tab's part of it: a made-up night of 3 hours on a line with a hum
 // that keeps waking it, then the same minute over and over.
 function sleepSample() {
-  const T0 = 3 * 3600000, send = (msg, p) => onLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
+  const T0 = 3 * 3600000, send = (msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
   const night = [
     [4, 41.5, "ring"], [48, 22, "cave voice", "false"], [70.3, 3.2, "cave voice", "false"], [73.8, 0.6, "cave voice", "false"], [74.7, 1.9, "cave voice", "false"],
     [78, 0, "cave voice (VAD)", "", 6], [82, 26, "cave voice", "real", "audio level"], [111, 9, "button"], [122, 14, "radio voice", "real", "audio level"], [140, 0, "phone", "", 1], [143, 31, "button"],
@@ -1330,6 +1346,17 @@ function stopDemo() {
   stopLoopDemo();
   if (mode === "demo") {
     mode = null;
+    rec = power = localId = null;
+    v1Rings = false;
+    units.clear();
+    heard.clear();
+    events.length = bus.length = 0;
+    clearMap();
+    drawPower();
+    drawEvents();
+    drawBus();
+    $("n-cards").innerHTML = "";
+    drawCards();
     clearSleep();
     clearPower();
     clearCave();

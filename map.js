@@ -69,6 +69,8 @@ export function clearMap() {
   ringing = null;
   legacyAt = ringAt = legacyRang = 0;
   legacyOn = legacyRing = voiceOn = false;
+  shape = $("g-line").innerHTML = "";
+  put($("g-say"), "Waiting for the unit…");
 }
 
 // ---------------------------------------------------------------- drawing
