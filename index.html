@@ -1107,14 +1107,22 @@ svg.beamdial .mic{fill:var(--ink)}
           <div class="tools wide"><button class="go">Save</button><button type="button" id="e-cancel">Cancel</button><span style="flex:1"></span><button type="button" id="e-remove">Remove this row</button></div>
         </div>
       </form>
-      <section id="b-vars" aria-label="Notes on versions and parts variants" hidden>
+      <section id="b-vars" aria-label="Notes on versions, revisions and parts variants" hidden>
         <h4 class="parts">Version notes</h4>
         <div id="b-nlist"></div>
         <details id="b-nadd" class="bsetup"><summary>Add or change a version note</summary>
           <form id="n-form" class="bform">
             <label>Hardware version<input id="n-version" inputmode="numeric" required value="2"></label>
-            <label>PCB revision<select id="n-rev"><option value="all">All</option><option>-</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
             <label class="wide">Note<input id="n-note" maxlength="1000" required autocomplete="off"></label>
+            <div class="tools wide"><button class="go">Save the note</button></div>
+          </form></details>
+        <h4 class="parts" style="margin-top:26px">Revision notes</h4>
+        <div id="b-rlist"></div>
+        <details id="b-radd" class="bsetup"><summary>Add or change a revision note</summary>
+          <form id="r-form" class="bform">
+            <label>Hardware version<input id="r-version" inputmode="numeric" required value="2"></label>
+            <label>PCB revision<select id="r-rev"><option>-</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+            <label class="wide">Note<input id="r-note" maxlength="1000" required autocomplete="off"></label>
             <div class="tools wide"><button class="go">Save the note</button></div>
           </form></details>
         <h4 class="parts" style="margin-top:26px">Parts variants</h4>
