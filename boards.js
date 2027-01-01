@@ -262,30 +262,31 @@ const remove = () => work(async () => {
   msg(`${TAGS[type]} ${sn(serial)} is out of the list.`, "ok");
 });
 
-// What each parts variant is, per device.
-const V_FORM = ["version", "rev", "variant", "note"];
+// What each version ("n-" fields) and each parts variant ("v-") is, per device.
 const vOf = (key) => {
   const [version, rev, variant] = key.split(" ");
   return { type: tab, version, rev, variant };
 };
-const vName = (v) => `${TAGS[v.type]} V${v.version} ${revName(v.rev, v.variant)}`;
-const saveVariant = (ev) => (ev.preventDefault(), work(async () => {
-  const v = { type: tab, ...Object.fromEntries(V_FORM.map((k) => [k, $("v-" + k).value.trim()])) };
-  await changeVariants((rows) => setVariant(rows, v), `Parts variant: ${vName(v)}`);
-  $("v-note").value = "";
-  $("b-vadd").open = false;
+const vName = (v) => `${TAGS[v.type]} V${v.version}${v.rev === "all" ? "" : " " + revName(v.rev, v.variant)}`;
+const saveNote = (k) => (ev) => (ev.preventDefault(), work(async () => {
+  const get = (f) => $(`${k}-${f}`).value.trim();
+  const v = { type: tab, version: get("version"), rev: get("rev"), variant: k === "v" ? get("variant") : "0", note: get("note") };
+  if (k === "v" && !+v.variant) throw new Error("the parts variant has to be 1 to 255. A board built as drawn goes under Version notes");
+  await changeVariants((rows) => setVariant(rows, v), `Note: ${vName(v)}`);
+  $(k + "-note").value = "";
+  $(`b-${k}add`).open = false;
   msg(`The note for ${vName(v)} is saved.`, "ok");
 }));
-const dropVariant = (key) => work(async () => {
+const dropNote = (key) => work(async () => {
   const { rows } = await readList(), v = vOf(key);
-  await changeVariants((all) => removeVariant(all, v, rows), `Remove parts variant: ${vName(v)}`);
+  await changeVariants((all) => removeVariant(all, v, rows), `Remove note: ${vName(v)}`);
   msg(`The note for ${vName(v)} is out of the list.`, "ok");
 });
-function editVariant(key) {
-  const v = variantOf(variants.rows, vOf(key));
-  for (const k of V_FORM) $("v-" + k).value = v[k];
-  $("b-vadd").open = true;
-  $("v-note").focus();
+function editNote(key) {
+  const v = variantOf(variants.rows, vOf(key)), k = +v.variant ? "v" : "n";
+  for (const f of ["version", "rev", "note", ...(k === "v" ? ["variant"] : [])]) $(`${k}-${f}`).value = v[f];
+  $(`b-${k}add`).open = true;
+  $(k + "-note").focus();
 }
 // Under the variant's number in the row's form.
 function hint() {
@@ -339,12 +340,12 @@ function drawList() {
     : `<p class="small">No ${esc(TAGS[tab])}s yet. Add the older ones first: New row takes the number after the highest.</p>`)
     + `<div class="tools"><button class="go" data-b="new">New row</button><button data-b="older">Add an older unit</button><span style="flex:1"></span><a class="small" href="https://github.com/${esc(saved()?.repo)}/blob/HEAD/${FILE}" target="_blank" rel="noopener">The list on GitHub</a></div>`;
 }
-function drawVariants() {
-  const all = variants.rows.filter((v) => v.type === tab).sort((a, b) => a.version - b.version || a.rev.localeCompare(b.rev) || a.variant - b.variant);
+function drawNotes(k) {
+  const all = variants.rows.filter((v) => v.type === tab && (k === "v") === !!+v.variant).sort((a, b) => a.version - b.version || a.rev.localeCompare(b.rev) || a.variant - b.variant);
   if (!all.length) return `<p class="small">None yet.</p>`;
-  return `<div class="btab"><table class="nums"><thead><tr><th>Version</th><th>Rev</th><th>What's different</th><th></th></tr></thead><tbody>${all.map((v) => {
+  return `<div class="btab"><table class="nums"><thead><tr><th>Version</th><th>Rev</th><th>${k === "v" ? "What's different" : "Note"}</th><th></th></tr></thead><tbody>${all.map((v) => {
     const key = esc(`${v.version} ${v.rev} ${v.variant}`), n = esc(vName(v));
-    return `<tr><td>V${esc(v.version)}</td><td>${esc(revName(v.rev, v.variant))}</td><td class="note">${esc(v.note)}</td><td><button data-b="vedit" data-unit="${key}" aria-label="Edit ${n}">Edit</button> <button data-b="vdrop" data-unit="${key}" aria-label="Remove ${n}">Remove</button></td></tr>`;
+    return `<tr><td>V${esc(v.version)}</td><td>${v.rev === "all" ? "All" : esc(revName(v.rev, v.variant))}</td><td class="note">${esc(v.note)}</td><td><button data-b="vedit" data-unit="${key}" aria-label="Edit ${n}">Edit</button> <button data-b="vdrop" data-unit="${key}" aria-label="Remove ${n}">Remove</button></td></tr>`;
   }).join("")}</tbody></table></div>`;
 }
 function draw() {
@@ -357,7 +358,7 @@ function draw() {
   $("b-list").innerHTML = drawList();
   $("b-setup").hidden = !!key;
   $("b-vars").hidden = !list;
-  $("b-vlist").innerHTML = list ? drawVariants() : "";
+  for (const k of ["n", "v"]) $(`b-${k}list`).innerHTML = list ? drawNotes(k) : "";
   if (!list) editing = null;
   $("e-form").hidden = !editing;
   if (editing) {
@@ -379,7 +380,7 @@ export function initBoards(hooks) {
   $("b-forget").addEventListener("click", forgetKey);
   const p = $("p-boards");
   $("b-burn").addEventListener("cancel", () => (plan = null)); // Esc
-  $("v-form").addEventListener("submit", saveVariant);
+  for (const k of ["n", "v"]) $(k + "-form").addEventListener("submit", saveNote(k));
   for (const k of ["version", "rev", "variant"]) $("e-" + k).addEventListener("input", hint);
   for (const e of $("e-form").querySelectorAll("[data-clear]")) e.addEventListener("click", () => ($(e.dataset.clear).value = ""));
   $("e-form").addEventListener("submit", save);
@@ -393,8 +394,8 @@ export function initBoards(hooks) {
     if (b === "burn" && plan) burn(plan);
     if (b === "add") addToList();
     if (b === "tab") showTab(unit);
-    if (b === "vedit") editVariant(unit);
-    if (b === "vdrop") dropVariant(unit);
+    if (b === "vedit") editNote(unit);
+    if (b === "vdrop") dropNote(unit);
     if (b === "new") addRow();
     if (b === "older") openForm({});
     if (b === "edit") openForm(rowAt(unit));
