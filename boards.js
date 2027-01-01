@@ -253,7 +253,7 @@ const remove = () => work(async () => {
 });
 
 // ---------------------------------------------------------------- drawing
-const USES = ["bench", "shipped"];
+const USES = ["bench", "backstock", "shipped"];
 const options = (all, now) => all.map((u) => `<option${u === now ? " selected" : ""}>${esc(u)}</option>`).join("");
 const facts = (o) => `<table class="nums">${o.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 const today = () => {
