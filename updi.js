@@ -9,7 +9,7 @@
 
 const SYNC = 0x55, ACK = 0x40;
 const CS = { STATUSA: 0, CTRLA: 2, CTRLB: 3, KEY_STATUS: 7, RESET_REQ: 8, SYS_STATUS: 11 };
-const NVM = 0x1000, SIGROW = 0x1100, FUSES = 0x1280, FLASH = 0x8000;
+const NVM = 0x1000, SIGROW = 0x1100, FUSES = 0x1280, USERROW = 0x1300, FLASH = 0x8000;
 const CMD = { ERASE_WRITE: 3, CLEAR_BUFFER: 4 };
 export const CHIP = { name: "ATtiny1616", id: "1e9421", flash: 16384, page: 64 };
 export const BAUD = 115200;
@@ -178,7 +178,8 @@ export class Updi {
         if (performance.now() > end) throw new Error(s & 1 ? "the chip is locked" : "the chip didn't go into programming mode");
       }
     }
-    const id = hex(await this.read(SIGROW, 3));
+    const sig = await this.read(SIGROW, 13), id = hex(sig.subarray(0, 3));
+    this.serial = hex(sig.subarray(3)); // from the factory, different in every chip
     if (id !== CHIP.id) throw new Error(`this chip is a different one (${id}), not the Echo Phone V1's ${CHIP.name}`);
     this.fuses = await this.read(FUSES, 9);
     this.log(`(${CHIP.name}, fuses ${hex(this.fuses)})`);
@@ -222,6 +223,21 @@ export class Updi {
       progress((a + CHIP.page) / CHIP.flash);
     }
     return full;
+  }
+  // The user row: 32 bytes next to the EEPROM that neither an update nor a chip erase
+  // touches (datasheet, Memories, User Row). Written like the EEPROM: only the bytes put
+  // in the page buffer change.
+  readUserRow() {
+    return this.read(USERROW, 32);
+  }
+  async writeUserRow(bytes) {
+    if (bytes.length > 32) throw new Error("too long for the chip's user row");
+    await this.nvmReady();
+    await this.writeByte(NVM, CMD.CLEAR_BUFFER);
+    await this.nvmReady();
+    for (let i = 0; i < bytes.length; i++) await this.writeByte(USERROW + i, bytes[i]);
+    await this.writeByte(NVM, CMD.ERASE_WRITE);
+    await this.nvmReady();
   }
   // Lets the firmware run again and switches the chip's UPDI off until the next break.
   async release() {
@@ -272,3 +288,42 @@ export function firmwareTag(bytes) {
 }
 export const isBlank = (bytes) => bytes.every((b) => b === 0xff);
 export const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+// ---------------------------------------------------------------- firmware without a tag
+// `past` is v1/past.json (EchoPhone, tools/past.py): every version up to 1.1.1, the
+// releases with their image. Gives { version, rev } for a release, { after, before, date,
+// rev } for a version in between, { like: [versions], rev } for one that isn't the same
+// as any but most like these, null = none of them. rev is left out where nothing says it.
+export async function pastVersion(flash, past) {
+  const full = new Uint8Array(CHIP.flash).fill(0xff);
+  full.set(flash);
+  const sha = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", full)));
+  const releases = past.filter((p) => p.image), same = past.find((p) => p.sha256 === sha);
+  if (same?.version) return { version: same.version, rev: same.rev };
+  if (same) return { after: same.after, before: releases.filter((p) => p.version > same.after).map((p) => p.version).sort()[0], date: same.date, rev: same.rev };
+  const mine = pieces(flash), scored = releases.map((p) => ({ ...p, score: alike(mine, pieces(Uint8Array.from(atob(p.image), (c) => c.charCodeAt(0)))) }));
+  const best = Math.max(...scored.map((p) => p.score));
+  // The same code built with another megaTinyCore scores about 75 %, another release's
+  // code 65 % or less, except 1.1.0 and 1.1.1, which are too close to tell apart then.
+  if (!(best >= 0.7)) return null;
+  const near = scored.filter((p) => p.score > best - 0.05);
+  return { like: [...new Set(near.map((p) => p.version))].sort(), rev: near.every((p) => p.rev === near[0].rev) ? near[0].rev : undefined };
+}
+// Every run of 4 instructions, without the addresses and numbers in them: those move when
+// anything before them gets longer.
+function pieces(b) {
+  const end = b.length - [...b].reverse().findIndex((x) => x !== 0xff), w = [], out = new Set();
+  for (let i = 0; i + 1 < end; i += 2) {
+    const x = b[i] | (b[i + 1] << 8);
+    const long = (x & 0xfc0f) === 0x9000 || (x & 0xfe0c) === 0x940c; // lds, sts, jmp, call
+    w.push((x & 0xe000) === 0xc000 ? x & 0xf000 : (x & 0xf000) === 0xe000 ? x & 0xf0f0 : x); // rjmp, rcall, ldi
+    if (long) i += 2;
+  }
+  for (let i = 0; i + 4 <= w.length; i++) out.add(w.slice(i, i + 4).join());
+  return out;
+}
+function alike(a, b) {
+  let n = 0;
+  for (const x of a) if (b.has(x)) n++;
+  return n / (a.size + b.size - n);
+}

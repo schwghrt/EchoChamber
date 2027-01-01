@@ -40,6 +40,7 @@ const SHELL = [
   "updi.js",
   "phone-v1.js",
   "v1/manifest.json",
+  "v1/past.json",
   "terminal.js",
   "transcript.js",
   "transcribe-worker.js",

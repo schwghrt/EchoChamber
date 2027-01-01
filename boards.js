@@ -420,6 +420,13 @@ export async function unitSeen(type, serial, fw) {
     if (!working && !$("b-msg").textContent) msg(`The firmware version isn't saved in the list: ${e.message}.`, "bad");
   }
 }
+// The list's row for a unit, for the Echo Phone V1's label (phone-v1.js): undefined = not
+// in the list, null = this browser has no access to it.
+export async function listRow(type, serial) {
+  if (!saved()) return null;
+  if (!list) await readAll(), draw();
+  return list.rows.find((r) => r.type === type && +r.serial === +serial);
+}
 // The unit went away: what's shown was about that one.
 export function boardGone() {
   if (!api || working) return;

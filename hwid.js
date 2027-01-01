@@ -41,9 +41,26 @@ export function crc16(d) {
 }
 const two = (n) => String(n).padStart(2, "0");
 
+// The same bytes for an Echo Phone V1, whose chip keeps them in its user row (updi.js). It
+// can be rewritten there, and a phone from before can have no date. Without the last
+// seven bytes, which aren't the ID's.
+export function encodeId({ type, version, rev, variant = 0, serial, date = "", batch = 0 }) {
+  const t = { bridge: 1, phone: 2, dev: 3 }[type], r = rev === "-" ? 0 : rev?.charCodeAt(0) - 64;
+  if (!t || !/^[1-9]\d?$/.test(version)) throw new Error("the ID needs a device");
+  if (!/^(-|[A-Z])$/.test(rev)) throw new Error("pick the PCB revision");
+  if (!/^[1-9]\d{0,5}$/.test(serial)) throw new Error("the serial number has to be 1 to 999999");
+  if (!/^\d{1,3}$/.test(variant) || +variant > 255) throw new Error("the parts variant has to be 0 to 255");
+  const [, y, m, d] = (/^(20[2-9]\d)-(\d\d)-(\d\d)$/.exec(date) || []).map(Number);
+  if (date && !y) throw new Error("the MFG date isn't a date");
+  const when = date ? ((y - 2020) << 9) | (m << 5) | d : 0, b = new Uint8Array(25);
+  b.set([0x45, 0x43, 1, t, +version, r, +variant, 0, serial & 255, (serial >> 8) & 255, serial >> 16, 0, when & 255, when >> 8, batch & 255, batch >> 8]);
+  const c = crc16(b.subarray(0, 23));
+  b.set([c & 255, c >> 8], 23);
+  return b;
+}
 // The 32 bytes -> { state: "none" | "bad" | "ok", device, type, version, rev, serial, ... }
 export function decodeId(b) {
-  if (b.every((x) => x === 0)) return { state: "none" };
+  if (b.every((x) => x === 0) || b.slice(0, 25).every((x) => x === 0xff)) return { state: "none" };
   if (b[0] !== 0x45 || b[1] !== 0x43 || crc16(b.slice(0, 23)) !== (b[23] | (b[24] << 8))) return { state: "bad" };
   const type = { 1: "bridge", 2: "phone", 3: "dev" }[b[3]] || "unknown";
   const date = b[12] | (b[13] << 8);
@@ -51,7 +68,7 @@ export function decodeId(b) {
     state: "ok", type, version: b[4], device: `Echo${{ bridge: "Bridge", phone: "Phone", dev: "Dev" }[type] || "Unknown"}V${b[4]}`,
     rev: b[5] ? String.fromCharCode(64 + b[5]) : "-", variant: b[6], batch: b[14] | (b[15] << 8),
     serial: (b[8] | (b[9] << 8) | (b[10] << 16) | (b[11] << 24)) >>> 0,
-    date: `${2020 + (date >> 9)}-${two((date >> 5) & 15)}-${two(date & 31)}`,
+    date: date ? `${2020 + (date >> 9)}-${two((date >> 5) & 15)}-${two(date & 31)}` : "",
   };
 }
 

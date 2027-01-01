@@ -775,6 +775,19 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="row"><button id="v1-connect">Connect to the V1 phone</button></div>
       <div id="v1-dev"></div>
       <div class="msg" id="v1-msg" role="status"></div>
+      <details id="v1-label" class="bsetup" hidden><summary id="v1-lsum">Give this phone an ID label</summary>
+        <p class="small">The label is saved in the phone's chip and survives updates. From then on this page knows the phone and picks its firmware. You can change the label later.</p>
+        <form id="v1-idform">
+          <div class="bform">
+            <label>Serial number<input id="v1-sn" required autocomplete="off" placeholder="SN07"></label>
+            <label>PCB revision<select id="v1-lrev"><option value="">Pick the revision</option><option value="-">- (V1.0.0)</option><option value="A">A (V1.0.3)</option><option value="B">B (V1.1.0)</option></select></label>
+            <label>Parts variant, 0 = as designed<input id="v1-var" inputmode="numeric" required value="0"></label>
+            <label>MFG date, empty = unknown<input id="v1-date" type="date"></label>
+          </div>
+          <div class="msg" id="v1-lmsg" role="status"></div>
+          <div class="row" style="margin-top:12px"><button class="go" id="v1-write">Write the label</button></div>
+        </form>
+      </details>
       <div id="v1-choose" style="margin-top:14px" hidden>
         <div class="row">
           <label>Firmware <select id="v1-ver"></select></label>
