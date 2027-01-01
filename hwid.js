@@ -158,7 +158,6 @@ function checked(rows, unit, self) {
   if (!/^[1-9]\d?$/.test(unit.version)) throw new Error("the hardware version has to be a number, like 1");
   if (!/^\d{1,5}$/.test(unit.batch) || +unit.batch > 65535) throw new Error("the PCB batch has to be 0 to 65535");
   if (!/^\d{1,3}$/.test(unit.variant) || +unit.variant > 255) throw new Error("the parts variant has to be 0 to 255");
-  if (unit.status === "new" && !unit.date) throw new Error("the MFG date is missing");
   const taken = find(rows, unit.type, unit.serial);
   if (taken && taken !== self) throw new Error(`${name(unit)} is already taken`);
   return unit;
@@ -193,7 +192,7 @@ export function removeRow(rows, type, serial) {
 }
 
 // Gives the row to the board, just before burning it. `board` is the row plus the board's
-// MAC. Returns the new rows, or throws why not. The same board with the same values again
+// MAC, and a date if the row had none. Returns the new rows, or throws why not. The same board with the same values again
 // is fine: a burn that was cut short goes on.
 export function reserve(rows, board) {
   const mine = rows.find((r) => r.mac === board.mac);
@@ -202,8 +201,8 @@ export function reserve(rows, board) {
   const row = find(rows, board.type, board.serial);
   if (!row) throw new Error(`${name(board)} isn't in the list any more`);
   if (row !== mine && row.status !== "new") throw new Error(`${name(board)} is already taken`);
-  if (CHIP.some((k) => String(row[k]) !== String(board[k]))) throw new Error(`${name(board)} was changed on another computer meanwhile. Look at it again`);
-  return rows.map((r) => (r === row ? { ...r, mac: board.mac, status: "reserved" } : r));
+  if (!board.date || CHIP.some((k) => String(row[k]) !== String(board[k]) && !(k === "date" && !row.date))) throw new Error(`${name(board)} was changed on another computer meanwhile. Look at it again`);
+  return rows.map((r) => (r === row ? { ...r, date: board.date, mac: board.mac, status: "reserved" } : r));
 }
 // After the board read back right (or a board with an ID that the list doesn't know).
 export function confirm(rows, board) {

@@ -166,7 +166,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .bform input,.bform select{font:16px Inter,sans-serif;background:var(--rock2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%;min-width:0;box-sizing:border-box}
 .bcheck{display:flex;gap:10px;align-items:center;margin:12px 0;cursor:pointer}.bcheck input{width:18px;height:18px;accent-color:var(--teal)}
 .btab{overflow-x:auto}.btab td,.btab th{white-space:nowrap}.btab table.nums td,.btab table.nums th{padding-right:13px}.btab select{font-size:14px;min-height:36px;padding:4px 8px}.btab .me td{color:var(--teal)}.btab table.nums td:last-child{text-align:left}.btab td.note:not(:empty){white-space:normal;min-width:8em}.btab td small{display:block;color:var(--mute);font-size:12.5px}.btab+.tools{margin-top:14px}.btab button{font-size:14px;min-height:36px;padding:4px 12px}
-#e-fwbox[hidden]{display:none}#b-vars{margin-top:26px}#b-burn td:last-child{text-align:right;overflow-wrap:anywhere}.bsetup{margin-top:14px}#b-burn{background:var(--rock2);color:var(--ink);border:2px solid var(--clay);border-radius:16px;padding:22px 24px;width:min(460px,92vw);box-sizing:border-box}#b-burn::backdrop{background:rgba(0,0,0,.7)}#b-burn h3{margin:0 0 10px;font-size:22px}#h-unit:not(:empty){margin:0 0 14px}.btabs{margin:18px 0 8px}.btabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--teal)}fieldset.bform{border:0;padding:0;margin:10px 0 12px}fieldset.bform:disabled{opacity:.55}
+#e-form .dated{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:start}#e-form .dated button{margin-top:24px;min-height:46px;padding:4px 10px;font-size:14px}#e-fwbox[hidden]{display:none}#b-vars{margin-top:26px}#b-burn td:last-child{text-align:right;overflow-wrap:anywhere}.bsetup{margin-top:14px}#b-burn{background:var(--rock2);color:var(--ink);border:2px solid var(--clay);border-radius:16px;padding:22px 24px;width:min(460px,92vw);box-sizing:border-box}#b-burn::backdrop{background:rgba(0,0,0,.7)}#b-burn h3{margin:0 0 10px;font-size:22px}#h-unit:not(:empty){margin:0 0 14px}.btabs{margin:18px 0 8px}.btabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--teal)}fieldset.bform{border:0;padding:0;margin:10px 0 12px}fieldset.bform:disabled{opacity:.55}
 table.nums{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 table.nums td,table.nums th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left}
 table.nums th{font-weight:500;color:var(--mute)}
@@ -1093,14 +1093,14 @@ svg.beamdial .mic{fill:var(--ink)}
           <label>Serial number<input id="e-serial" required></label>
           <label>Hardware version<input id="e-version" inputmode="numeric" required></label>
           <label>PCB revision<select id="e-rev"></select></label>
-          <label>MFG date<input id="e-date" type="date"></label>
+          <div class="dated"><label>MFG date<input id="e-date" type="date"></label><button type="button" data-clear="e-date">Unknown</button></div>
           <label>PCB batch, 0 = unknown<input id="e-batch" inputmode="numeric" required></label>
           <label>Parts variant, 1 = -1 or A1, 0 = none<input id="e-variant" inputmode="numeric" required><small id="e-vhint"></small></label>
         </fieldset>
         <div class="bform">
           <label>Use<select id="e-use"></select></label>
           <label>Sold to<input id="e-sold_to" maxlength="120" autocomplete="off"></label>
-          <label>Sold date<input id="e-sold_date" type="date"></label>
+          <div class="dated"><label>Sold date<input id="e-sold_date" type="date"></label><button type="button" data-clear="e-sold_date">Clear</button></div>
           <label id="e-fwbox">Firmware, if known<input id="e-fw" maxlength="80" autocomplete="off"></label>
           <label class="wide">Note<input id="e-note" maxlength="200" autocomplete="off"></label>
           <p class="small wide" style="margin:0">Use, sold to, sold date and note are only in the list, never in the chip.</p>

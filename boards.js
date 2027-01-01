@@ -167,6 +167,7 @@ const FIELDS = ["type", "version", "rev", "serial", "date", "batch", "variant"];
 const planRow = (what) => work(async () => {
   await look();
   const row = { ...rowAt(what), mac: board.mac };
+  row.date ||= today(); // not known yet: the day it's burned
   const type = typeOf(board.build);
   if (board.state !== "none") throw new Error("this board already has an ID");
   if (type !== row.type || +board.build.match(/V(\d+)/)[1] !== +row.version) throw new Error(`${sn(row.serial)} is a row for ${TAGS[row.type]} V${row.version}, but the connected unit is ${TAGS[type]} V${board.build.match(/V(\d+)/)[1]}`);
@@ -362,7 +363,6 @@ function draw() {
     $("e-why").textContent = !editing.status ? "For a unit with no ID in its chip. Nothing is burned; its number just counts as taken." : locked(editing) ? "The first six are in its chip and can't change." : "";
     $("e-fwbox").hidden = !!editing.status && editing.status !== "by hand";
     $("e-chip").disabled = locked(editing);
-    $("e-date").required = editing.status === "new";
     $("e-remove").hidden = !editing.status || locked(editing);
   }
   $("b-forget").hidden = !key;
@@ -378,6 +378,7 @@ export function initBoards(hooks) {
   $("b-burn").addEventListener("cancel", () => (plan = null)); // Esc
   $("v-form").addEventListener("submit", saveVariant);
   for (const k of ["version", "rev", "variant"]) $("e-" + k).addEventListener("input", hint);
+  for (const e of $("e-form").querySelectorAll("[data-clear]")) e.addEventListener("click", () => ($(e.dataset.clear).value = ""));
   $("e-form").addEventListener("submit", save);
   $("e-remove").addEventListener("click", remove);
   $("e-cancel").addEventListener("click", () => ((editing = null), msg(""), draw()));
