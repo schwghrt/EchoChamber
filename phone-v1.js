@@ -24,7 +24,7 @@ export function initPhoneV1(log) {
     $("v1-bar").style.width = (100 * (from + (to - from) * f)).toFixed(1) + "%";
     $("v1-prog").textContent = what;
   };
-  const named = (t) => (t ? `${t.version}, for revision ${t.rev}` : "older than Echo Chamber");
+  const named = (t) => (t ? `${t.version}, for revision ${t.rev}` : "1.1.1 or older (it doesn't say)");
 
   // Opens the chip, does the job, lets the phone run again whatever happened.
   async function withChip(job) {

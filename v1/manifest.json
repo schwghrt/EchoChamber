@@ -1,12 +1,11 @@
 {
   "releases": [
     {
-      "version": "1.0.0",
-      "beta": true,
-      "notes": "The September 11, 2026 firmware, unchanged, now with its version inside.",
+      "version": "1.1.1",
+      "notes": "The released V1.1.1, unchanged, now with its version number inside.",
       "files": {
-        "A": "EchoPhoneV1A-1.0.0.bin",
-        "B": "EchoPhoneV1B-1.0.0.bin"
+        "A": "EchoPhoneV1A-1.1.1.bin",
+        "B": "EchoPhoneV1B-1.1.1.bin"
       }
     }
   ]
