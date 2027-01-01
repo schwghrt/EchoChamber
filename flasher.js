@@ -301,6 +301,12 @@ function setStep(n, doneUpTo) {
 }
 
 const idSpans = (i) => idFacts(i).map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join("");
+// The serial list on the Hardware ID tab keeps the firmware of a unit with an ID. Not
+// while it's still proving itself: it may go back.
+function noteFirmware() {
+  const id = info && idOf(info);
+  if (id && info.state !== "pending") mon?.unitSeen(id.type, id.serial, fwName(info));
+}
 function showDevice() {
   const dev = boardOf(info), d = { name: unitTitle(info) };
   const pend = info.state === "pending";
@@ -357,6 +363,7 @@ async function connect() {
     }
     if (onlyIds(info)) {
       showDevice();
+      noteFirmware();
       return msg1("Dev board connected. It only does the Hardware ID tab.", "ok");
     }
     if (!DEVICES[boardOf(info)]) {
@@ -375,6 +382,7 @@ async function connect() {
     buildChoices();
     connected = true;
     mon?.onConnected();
+    noteFirmware();
   } catch (e) {
     msg1("Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
   } finally {
@@ -520,6 +528,7 @@ async function install() {
     const after = link?.alive ? await askInfo(link) : await reconnect();
     if (after) info = after;
     showDevice();
+    noteFirmware();
     if (info.slot === target && info.state === "valid") {
       msg($("s3msg"), `Done. The ${devName(info.device)} is running firmware ${fwName(info)}. You can unplug it.`, "ok");
       setStep(3, 3);
@@ -697,6 +706,7 @@ mon = initMonitor({
   busy: () => busy,
   named: (name) => ((unitName = name), drawUnitBar()),
   // The ID just burned: the unit only says it in fwinfo, asked at connect.
+  firmware: () => (info && info.state !== "pending" ? fwName(info) : ""),
   gotId: (a) => {
     if (!info) return;
     Object.assign(info, { hw: a.device, hwrev: a.rev + (a.rev !== "-" && +a.variant ? a.variant : ""), hwserial: a.serial, hwdate: a.date, hwbatch: a.batch });

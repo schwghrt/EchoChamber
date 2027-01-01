@@ -13,7 +13,7 @@
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
 import { initTests, testsOnLine } from "./tests.js";
-import { boardGone, boardsShown, initBoards } from "./boards.js";
+import { boardGone, boardsShown, initBoards, unitSeen } from "./boards.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
 import { initLoop, takeLoop, loopLive, loopGone, startLoopDemo, stopLoopDemo, sampleTimes } from "./audio-loop.js";
 import { initPaths, takePaths, clearPaths, pathsRestarted } from "./audio-paths.js";
@@ -1081,7 +1081,7 @@ export function initMonitor(hooks) {
     startDemo();
   } else if (TABS.includes(asked)) selectTab(asked);
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
-  return { onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
+  return { unitSeen, onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
 }
 
 async function selectTab(t) {

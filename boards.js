@@ -11,7 +11,7 @@
 // Each device has its own table and its own numbers. New row fills in the next one, and
 // Burn on that row burns it (Sam, 2026-12-31). The row becomes "reserved" before the board
 // is burned and "burned" after it read back right, so a crash in between never frees it.
-import { FILES, TAGS, addByHand, confirm, editRow, locked, newRow, nextSerial, parseHwid, parseList, removeRow, reserve, revName, sn, writeList } from "./hwid.js";
+import { FILES, TAGS, addByHand, confirm, editRow, locked, newRow, nextSerial, parseHwid, parseList, removeRow, reserve, revName, sawFirmware, sn, writeList } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -73,6 +73,7 @@ async function changeList(change, why) {
   for (let tries = 0; ; tries++) {
     const { rows, sha } = await readList();
     const next = change(rows);
+    if (next === rows) return list;
     try {
       const r = await gh(`/contents/${FILE}`, { method: "PUT", body: JSON.stringify({ message: why, content: toB64(writeList(next)), sha }) });
       return (list = { rows: next, sha: r.content.sha });
@@ -193,14 +194,15 @@ const burn = (p) => ((plan = null), work(async () => {
   if (board.state !== "ok" || FIELDS.some((k) => String(rowOf(board, board.mac)[k]) !== String(rowOf(again, board.mac)[k])))
     throw new Error(`the ID doesn't read back right. ${what} stays reserved in the list; don't use it for another board`);
   try {
-    await changeList((rows) => confirm(rows, rowOf(board, board.mac)), `Burned ${what}`);
+    await changeList((rows) => withFw(confirm(rows, rowOf(board, board.mac))), `Burned ${what}`);
   } catch (e) {
     throw new Error(`${what} is burned and reads back right, but the list still says "reserved": ${e.message}. Press "Put it in the list" when GitHub works again`);
   }
   msg(`Done. This board is ${what} for good. It reads back right and it's in the list.`, "ok");
 }));
+const withFw = (rows) => sawFirmware(rows, typeOf(board.device), board.serial, api.firmware(), today());
 const addToList = () => work(async () => {
-  await changeList((rows) => confirm(rows, rowOf(board, board.mac)), `Burned ${TAGS[typeOf(board.device)]} ${sn(board.serial)}`);
+  await changeList((rows) => withFw(confirm(rows, rowOf(board, board.mac))), `Burned ${TAGS[typeOf(board.device)]} ${sn(board.serial)}`);
   msg("It's in the list now.", "ok");
 });
 // ---------------------------------------------------------------- the rows
@@ -222,7 +224,7 @@ const addRow = () => work(async () => {
   const { rows } = await changeList((rows) => newRow(rows, type, V_NOW[type], today()), `New ${TAGS[type]} row`);
   msg(`${sn(rows.at(-1).serial)} is ready. Edit it if something is different, or burn it.`, "ok");
 });
-const IN_FORM = ["serial", "version", "rev", "date", "batch", "variant", "use", "sold_to", "sold_date", "note"];
+const IN_FORM = ["serial", "version", "rev", "date", "batch", "variant", "use", "sold_to", "sold_date", "fw", "note"];
 function openForm(row) {
   editing = row;
   const v = row.status ? row : { serial: nextSerial(list.rows, tab), version: "1", rev: "-", batch: "0", variant: "0", use: "bench" };
@@ -237,6 +239,7 @@ const save = (ev) => (ev.preventDefault(), work(async () => {
   const was = editing, type = tab;
   const v = Object.fromEntries(IN_FORM.map((k) => [k, $("e-" + k).value.trim()]));
   v.serial = v.serial.replace(/^(SN)?0*/i, "");
+  if (was.status && was.status !== "by hand") delete v.fw; // that one fills itself in
   const what = `${TAGS[type]} ${sn(v.serial)}`; // no buyer in the history's titles
   await changeList((rows) => (was.status ? editRow(rows, was, v) : addByHand(rows, { type, ...v })), `${was.status ? "Edit" : "Add"} ${what}`);
   editing = null;
@@ -273,17 +276,18 @@ function drawPlan() {
       <label class="bcheck"><input type="checkbox" id="b-sure"> I've checked every value</label>
       <div class="tools"><button class="go" data-b="burn" disabled>${plan.practice ? "Practise burning" : "Burn permanently"}</button><button data-b="back">Cancel</button></div>`;
 }
+const firmware = (r) => esc(r.fw) + (r.fw_date ? `<small>seen ${esc(r.fw_date)}</small>` : "") + (r.first_fw && r.first_fw !== r.fw ? `<small>first: ${esc(r.first_fw)}</small>` : "");
 const STATUS = { new: "not burned", "by hand": "older, no ID" };
 function drawList() {
   if (!list) return "";
   const of = (type) => list.rows.filter((r) => r.type === type).sort((a, b) => a.serial - b.serial);
   const rows = of(tab);
-  const heads = ["Serial", "Version", "Rev", "MFG date", "Batch", "Status", "Use", "Sold to", "Sold date", "Note", ""];
+  const heads = ["Serial", "Version", "Rev", "MFG date", "Batch", "Status", "Use", "Sold to", "Sold date", "Firmware", "Note", ""];
   const line = (r) => {
     const id = esc(`${r.type} ${r.serial}`), n = esc(sn(r.serial));
     const burnable = r.status === "new" || r.status === "reserved";
     return `<tr${r.mac && r.mac === board?.mac ? ' class="me"' : ""}><td><b>${n}</b></td><td>V${esc(r.version)}</td><td>${esc(revName(r.rev, r.variant))}</td><td>${esc(r.date || "unknown")}</td><td>${esc(+r.batch || "")}</td><td>${esc(STATUS[r.status] || r.status)}</td>
-      <td>${esc(r.use)}</td><td class="note">${esc(r.sold_to)}</td><td>${esc(r.sold_date)}</td><td class="note">${esc(r.note)}</td>
+      <td>${esc(r.use)}</td><td class="note">${esc(r.sold_to)}</td><td>${esc(r.sold_date)}</td><td class="note">${firmware(r)}</td><td class="note">${esc(r.note)}</td>
       <td>${burnable ? `<button data-b="plan" data-unit="${id}" aria-label="Burn ${n}">Burn</button> ` : ""}<button data-b="edit" data-unit="${id}" aria-label="Edit ${n}">Edit</button></td></tr>`;
   };
   return `<div class="tabs btabs"><div role="group" aria-label="Device">${Object.keys(TAGS).map((t) => `<button data-b="tab" data-unit="${t}" aria-pressed="${t === tab}">${esc(TAGS[t])}s (${of(t).length})</button>`).join("")}</div></div>` + (rows.length
@@ -305,6 +309,7 @@ function draw() {
   if (editing) {
     $("e-title").textContent = editing.status ? `Edit ${TAGS[tab]} ${sn(editing.serial)}` : `Add an older ${TAGS[tab]}`;
     $("e-why").textContent = !editing.status ? "For a unit with no ID in its chip. Nothing is burned; its number just counts as taken." : locked(editing) ? "The first six are in its chip and can't change." : "";
+    $("e-fwbox").hidden = !!editing.status && editing.status !== "by hand";
     $("e-chip").disabled = locked(editing);
     $("e-date").required = editing.status === "new";
     $("e-remove").hidden = !editing.status || locked(editing);
@@ -342,6 +347,17 @@ export function initBoards(hooks) {
 // The tab was opened: the list doesn't need a unit.
 export function boardsShown() {
   if (saved() && !list) work(readList);
+}
+// A unit with an ID was connected or updated: note its firmware. Quietly, since nobody
+// asked for it just now; without the token nothing happens.
+export async function unitSeen(type, serial, fw) {
+  if (!api || !saved()) return;
+  try {
+    await changeList((rows) => sawFirmware(rows, type, serial, fw, today()), `${TAGS[type]} ${sn(serial)}: firmware ${fw}`);
+    if (!working) $("b-list").innerHTML = drawList();
+  } catch (e) {
+    if (!working && !$("b-msg").textContent) msg(`The firmware version isn't saved in the list: ${e.message}.`, "bad");
+  }
 }
 // The unit went away: what's shown was about that one.
 export function boardGone() {

@@ -74,8 +74,9 @@ export const revName = (rev, variant = 0) => (!rev || rev === "-" ? (+variant ? 
 // note are in the list only, never in the chip.
 // Bridges and Phones count for themselves, across hardware versions: there is a Bridge
 // SN01 and a Phone SN01. Dev boards, for trying this out, never use up a real number. A number is never used again, whatever its status.
-export const COLUMNS = ["serial", "type", "version", "rev", "date", "batch", "variant", "use", "status", "mac", "sold_to", "sold_date", "note"];
-const LATER = ["sold_to", "sold_date"]; // a list from before these is fine
+export const COLUMNS = ["serial", "type", "version", "rev", "date", "batch", "variant", "use", "status", "mac", "sold_to", "sold_date", "first_fw", "fw", "fw_date", "note"];
+const LATER = ["sold_to", "sold_date", "first_fw", "fw", "fw_date"]; // a list from before these is fine
+const BLANK = Object.fromEntries(LATER.map((k) => [k, ""]));
 export const CHIP = ["serial", "version", "rev", "date", "batch", "variant"];
 
 export function parseList(text) {
@@ -98,7 +99,7 @@ export function parseList(text) {
   // A list we can't read must stop everything: an empty one would hand out number 1 again.
   if (!head || !COLUMNS.every((c) => LATER.includes(c) || head.includes(c))) throw new Error("the serial list doesn't have the columns this page expects");
   return rows.filter((r) => r.some((c) => c.trim())).map((r, n) => {
-    const o = { sold_to: "", sold_date: "", ...Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])) };
+    const o = { ...BLANK, ...Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])) };
     if (!/^[1-9]\d{0,5}$/.test(o.serial) || !TAGS[o.type]) throw new Error(`line ${n + 2} of the serial list has no valid serial number or type`);
     return o;
   });
@@ -120,7 +121,7 @@ export const locked = (r) => r.status === "reserved" || r.status === "burned";
 export function newRow(rows, type, version, date) {
   const last = rows.filter((r) => r.type === type && +r.version === +version && r.status !== "by hand").sort((a, b) => b.serial - a.serial)[0];
   const { rev = "-", batch = "0", variant = "0" } = last || {};
-  return [...rows, { serial: String(nextSerial(rows, type)), type, version: String(version), rev, date, batch, variant, use: "bench", status: "new", mac: "", sold_to: "", sold_date: "", note: "" }];
+  return [...rows, { serial: String(nextSerial(rows, type)), type, version: String(version), rev, date, batch, variant, use: "bench", status: "new", mac: "", ...BLANK, note: "" }];
 }
 function checked(rows, unit, self) {
   if (!TAGS[unit.type]) throw new Error("pick the device");
@@ -135,16 +136,25 @@ function checked(rows, unit, self) {
 }
 // An older unit, typed in. The date can be unknown.
 export const addByHand = (rows, unit) =>
-  [...rows, checked(rows, { rev: "-", date: "", batch: "0", variant: "0", use: "", sold_to: "", sold_date: "", note: "", ...unit, mac: "", status: "by hand" })];
+  [...rows, checked(rows, { rev: "-", date: "", batch: "0", variant: "0", use: "", ...BLANK, note: "", ...unit, mac: "", status: "by hand" })];
 // What's in a chip can't change, so those values can't either. `was` is the row as it was
 // when the form opened: someone else may have changed or burned it since.
 export function editRow(rows, was, change) {
   const row = find(rows, was.type, was.serial);
-  if (!row || COLUMNS.some((c) => (row[c] ?? "") !== (was[c] ?? ""))) throw new Error(`${name(was)} was changed on another computer meanwhile. Open it again`);
+  // (Not the firmware: that fills itself in.)
+  if (!row || COLUMNS.some((c) => !/fw/.test(c) && (row[c] ?? "") !== (was[c] ?? ""))) throw new Error(`${name(was)} was changed on another computer meanwhile. Open it again`);
   const next = { ...row, ...change };
   if (locked(row)) for (const k of CHIP) if (next[k] !== row[k]) throw new Error(`${name(row)} is ${row.status}: what's in its chip can't change`);
   if (!locked(row)) checked(rows, next, row);
   return rows.map((r) => (r === row ? next : r));
+}
+// The firmware a unit with an ID runs, each time it's connected here: the first one seen
+// stays, the newest one and the day it was first seen change (Sam, 2026-12-31). Returns
+// the same rows if there's nothing new.
+export function sawFirmware(rows, type, serial, fw, date) {
+  const row = find(rows, type, serial);
+  if (!fw || row?.status !== "burned" || row.fw === fw) return rows;
+  return rows.map((r) => (r === row ? { ...r, first_fw: r.first_fw || fw, fw, fw_date: date } : r));
 }
 // Only a number that never went near a chip can be taken back.
 export function removeRow(rows, type, serial) {
@@ -172,6 +182,6 @@ export function confirm(rows, board) {
   if (taken && taken.mac !== board.mac) throw new Error(`another unit has ${TAGS[board.type]} ${sn(board.serial)} in the list`);
   const other = rows.find((r) => r.mac === board.mac && r !== taken);
   if (other) throw new Error(`the list has this board as ${TAGS[other.type]} ${sn(other.serial)}`);
-  const row = { use: "bench", sold_to: "", sold_date: "", note: "", ...taken, ...board, status: "burned" };
+  const row = { use: "bench", ...BLANK, note: "", ...taken, ...board, status: "burned" };
   return taken ? rows.map((r) => (r === taken ? row : r)) : [...rows, row];
 }
