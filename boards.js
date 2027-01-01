@@ -237,7 +237,7 @@ const addRow = () => work(async () => {
 const IN_FORM = ["serial", "version", "rev", "date", "batch", "variant", "use", "sold_to", "sold_date", "fw", "note"];
 function openForm(row) {
   editing = row;
-  const v = row.status ? row : { serial: nextSerial(list.rows, tab), version: "1", rev: "-", batch: "0", variant: "0", use: "bench" };
+  const v = row.status ? { ...row, use: useName(row.use) } : { serial: nextSerial(list.rows, tab), version: "1", rev: "-", batch: "0", variant: "0", use: "Bench" };
   for (const [id, all] of [["rev", ["-", "A", "B", "C", "D"]], ["use", USES]]) $("e-" + id).innerHTML = options(all.includes(v[id]) ? all : [v[id], ...all], v[id]);
   for (const k of IN_FORM) if (k !== "rev" && k !== "use") $("e-" + k).value = v[k] ?? "";
   msg("");
@@ -294,7 +294,10 @@ function hint() {
 }
 
 // ---------------------------------------------------------------- drawing
-const USES = ["bench", "backstock", "shipped"];
+const USES = ["Bench", "Stock", "Shipped"];
+// Rows from before the capitals (Sam, 2026-12-31) say "bench".
+const useName = (u) => (u === "backstock" ? "Stock" : cap(u));
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 const options = (all, now) => all.map((u) => `<option${u === now ? " selected" : ""}>${esc(u)}</option>`).join("");
 const facts = (o) => `<table class="nums">${o.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 const today = () => {
@@ -318,7 +321,7 @@ function drawPlan() {
       <div class="tools"><button class="go" data-b="burn" disabled>${plan.practice ? "Practise burning" : "Burn permanently"}</button><button data-b="back">Cancel</button></div>`;
 }
 const firmware = (r) => esc(r.fw) + (r.fw_date ? `<small>seen ${esc(r.fw_date)}</small>` : "") + (r.first_fw && r.first_fw !== r.fw ? `<small>first: ${esc(r.first_fw)}</small>` : "");
-const STATUS = { new: "not burned", "by hand": "older, no ID" };
+const STATUS = { new: "Not burned", "by hand": "Older, no ID" };
 function drawList() {
   if (!list) return "";
   const of = (type) => list.rows.filter((r) => r.type === type).sort((a, b) => a.serial - b.serial);
@@ -327,8 +330,8 @@ function drawList() {
   const line = (r) => {
     const id = esc(`${r.type} ${r.serial}`), n = esc(sn(r.serial));
     const burnable = r.status === "new" || r.status === "reserved";
-    return `<tr${r.mac && r.mac === board?.mac ? ' class="me"' : ""}><td><b>${n}</b></td><td>V${esc(r.version)}</td><td>${esc(revName(r.rev, r.variant))}</td><td>${esc(r.date || "unknown")}</td><td>${esc(+r.batch || "")}</td><td>${esc(STATUS[r.status] || r.status)}</td>
-      <td>${esc(r.use)}</td><td class="note">${esc(r.sold_to)}</td><td>${esc(r.sold_date)}</td><td class="note">${firmware(r)}</td><td class="note">${esc(r.note)}</td>
+    return `<tr${r.mac && r.mac === board?.mac ? ' class="me"' : ""}><td><b>${n}</b></td><td>V${esc(r.version)}</td><td>${esc(revName(r.rev, r.variant))}</td><td>${esc(r.date || "Unknown")}</td><td>${esc(+r.batch || "")}</td><td>${esc(STATUS[r.status] || cap(r.status))}</td>
+      <td>${esc(useName(r.use))}</td><td class="note">${esc(r.sold_to)}</td><td>${esc(r.sold_date)}</td><td class="note">${firmware(r)}</td><td class="note">${esc(r.note)}</td>
       <td>${burnable ? `<button data-b="plan" data-unit="${id}" aria-label="Burn ${n}">Burn</button> ` : ""}<button data-b="edit" data-unit="${id}" aria-label="Edit ${n}">Edit</button></td></tr>`;
   };
   return `<div class="tabs btabs"><div role="group" aria-label="Device">${Object.keys(TAGS).map((t) => `<button data-b="tab" data-unit="${t}" aria-pressed="${t === tab}">${esc(TAGS[t])}s (${of(t).length})</button>`).join("")}</div></div>` + (rows.length

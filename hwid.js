@@ -150,7 +150,7 @@ export const locked = (r) => r.status === "reserved" || r.status === "burned";
 export function newRow(rows, type, version, date) {
   const last = rows.filter((r) => r.type === type && +r.version === +version && r.status !== "by hand").sort((a, b) => b.serial - a.serial)[0];
   const { rev = "-", batch = "0", variant = "0" } = last || {};
-  return [...rows, { serial: String(nextSerial(rows, type)), type, version: String(version), rev, date, batch, variant, use: "bench", status: "new", mac: "", ...BLANK, note: "" }];
+  return [...rows, { serial: String(nextSerial(rows, type)), type, version: String(version), rev, date, batch, variant, use: "Bench", status: "new", mac: "", ...BLANK, note: "" }];
 }
 function checked(rows, unit, self) {
   if (!TAGS[unit.type]) throw new Error("pick the device");
@@ -210,6 +210,6 @@ export function confirm(rows, board) {
   if (taken && taken.mac !== board.mac) throw new Error(`another unit has ${TAGS[board.type]} ${sn(board.serial)} in the list`);
   const other = rows.find((r) => r.mac === board.mac && r !== taken);
   if (other) throw new Error(`the list has this board as ${TAGS[other.type]} ${sn(other.serial)}`);
-  const row = { use: "bench", ...BLANK, note: "", ...taken, ...board, status: "burned" };
+  const row = { use: "Bench", ...BLANK, note: "", ...taken, ...board, status: "burned" };
   return taken ? rows.map((r) => (r === taken ? row : r)) : [...rows, row];
 }
