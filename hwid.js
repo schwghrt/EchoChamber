@@ -21,10 +21,10 @@ export function idOf(info) {
   const m = /^Echo(Bridge|Phone|Dev|Unknown)V(\d+)$/.exec(info.hw || "");
   return m && { type: m[1].toLowerCase(), version: +m[2], rev: (info.hwrev || "-")[0], variant: +(info.hwrev || "").slice(1) || 0, serial: info.hwserial };
 }
-export const idName = (id) => `${TAGS[id.type] || "unknown device"} V${id.version}${id.rev === "-" ? "" : " Rev " + revName(id.rev, id.variant)}`;
+export const idName = (id) => `${TAGS[id.type] || "unknown device"} V${id.version}${id.rev !== "-" ? " Rev " + revName(id.rev, id.variant) : id.variant ? ` variant ${id.variant}` : ""}`;
 // What Update, Home and Overview show of it. [] = firmware from before IDs.
 export const idFacts = (info) =>
-  idOf(info) ? [["Serial", sn(info.hwserial)], ["PCB revision", info.hwrev || "-"], ...(info.hwdate ? [["MFG date", info.hwdate]] : []), ...(+info.hwbatch ? [["PCB batch", info.hwbatch]] : [])]
+  idOf(info) ? [["Serial", sn(info.hwserial)], ["PCB revision", revName(idOf(info).rev, idOf(info).variant)], ...(info.hwdate ? [["MFG date", info.hwdate]] : []), ...(+info.hwbatch ? [["PCB batch", info.hwbatch]] : [])]
   : info.hw === "none" ? [["Hardware ID", "none"]] : info.hw === "bad" ? [["Hardware ID", "can't be read"]] : [];
 export const EFUSE_PSRAM = 0x60007054; // EFUSE_RD_MAC_SPI_SYS_4_REG, PSRAM_CAP in bits 3-4
 export const psramMb = (reg) => ({ 1: 8, 2: 2 })[(reg >>> 3) & 3] || 0;
@@ -79,7 +79,7 @@ const LATER = ["sold_to", "sold_date", "first_fw", "fw", "fw_date"]; // a list f
 const BLANK = Object.fromEntries(LATER.map((k) => [k, ""]));
 export const CHIP = ["serial", "version", "rev", "date", "batch", "variant"];
 
-export function parseList(text) {
+function parseCsv(text) {
   const rows = [];
   let row = [], cell = "", quoted = false;
   const t = text.replace(/^\uFEFF/, "");
@@ -95,6 +95,14 @@ export function parseList(text) {
     else if (c !== "\r") cell += c;
   }
   if (cell || row.length) row.push(cell), rows.push(row);
+  return rows;
+}
+const writeCsv = (cols, rows) => {
+  const q = (v) => (/[",\r\n]/.test((v = String(v ?? ""))) ? `"${v.replace(/"/g, '""')}"` : v);
+  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((r) => r.map(q).join(",") + "\n").join("");
+};
+export function parseList(text) {
+  const rows = parseCsv(text);
   const head = rows.shift()?.map((h) => h.trim().toLowerCase());
   // A list we can't read must stop everything: an empty one would hand out number 1 again.
   if (!head || !COLUMNS.every((c) => LATER.includes(c) || head.includes(c))) throw new Error("the serial list doesn't have the columns this page expects");
@@ -105,9 +113,30 @@ export function parseList(text) {
   });
 }
 export function writeList(rows) {
-  const q = (v) => (/[",\r\n]/.test((v = String(v ?? ""))) ? `"${v.replace(/"/g, '""')}"` : v);
   const cols = [...COLUMNS, ...new Set(rows.flatMap((r) => Object.keys(r)).filter((k) => !COLUMNS.includes(k)))];
-  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((r) => r.map(q).join(",") + "\n").join("");
+  return writeCsv(cols, rows);
+}
+// What each parts variant is (Sam, 2026-12-31): variants.csv, next to the list.
+const VCOLS = ["type", "version", "rev", "variant", "note"];
+export function parseVariants(text) {
+  const [head, ...rows] = parseCsv(text);
+  if (!VCOLS.every((c, i) => head?.[i]?.trim() === c)) throw new Error("the list of parts variants doesn't have the columns this page expects");
+  return rows.filter((r) => r.length >= VCOLS.length).map((r) => Object.fromEntries(VCOLS.map((c, i) => [c, r[i].trim()])));
+}
+export const writeVariants = (rows) => writeCsv(VCOLS, rows);
+const sameVariant = (a) => (b) => VCOLS.slice(0, 4).every((c) => String(a[c]) === String(b[c]));
+export const variantOf = (variants, unit) => variants.find(sameVariant(unit));
+export function setVariant(variants, v) {
+  if (!/^[1-9]\d?$/.test(v.version)) throw new Error("the hardware version has to be a number, like 2");
+  if (!/^[1-9]\d{0,2}$/.test(v.variant) || +v.variant > 255) throw new Error("the parts variant has to be 1 to 255. 0 means built as drawn");
+  if (!v.note) throw new Error("write down what's different");
+  const old = variantOf(variants, v);
+  return old ? variants.map((x) => (x === old ? v : x)) : [...variants, v];
+}
+export function removeVariant(variants, v, rows) {
+  const user = rows.find(sameVariant(v));
+  if (user) throw new Error(`${name(user)} is that variant, so its note stays`);
+  return variants.filter((x) => !sameVariant(v)(x));
 }
 export const sn = (serial) => "SN" + String(serial).padStart(2, "0");
 export const nextSerial = (rows, type) => rows.reduce((n, r) => (r.type === type ? Math.max(n, +r.serial) : n), 0) + 1;

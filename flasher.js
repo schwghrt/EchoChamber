@@ -709,7 +709,7 @@ mon = initMonitor({
   firmware: () => (info && info.state !== "pending" ? fwName(info) : ""),
   gotId: (a) => {
     if (!info) return;
-    Object.assign(info, { hw: a.device, hwrev: a.rev + (a.rev !== "-" && +a.variant ? a.variant : ""), hwserial: a.serial, hwdate: a.date, hwbatch: a.batch });
+    Object.assign(info, { hw: a.device, hwrev: a.rev + (+a.variant || ""), hwserial: a.serial, hwdate: a.date, hwbatch: a.batch });
     showDevice();
   },
   current: () => ((connected || (info && onlyIds(info))) && link?.alive && info ? { link, info } : null),

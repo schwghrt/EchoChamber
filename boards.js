@@ -11,16 +11,17 @@
 // Each device has its own table and its own numbers. New row fills in the next one, and
 // Burn on that row burns it (Sam, 2026-12-31). The row becomes "reserved" before the board
 // is burned and "burned" after it read back right, so a crash in between never frees it.
-import { FILES, TAGS, addByHand, confirm, editRow, locked, newRow, nextSerial, parseHwid, parseList, removeRow, reserve, revName, sawFirmware, sn, writeList } from "./hwid.js";
+import { FILES, TAGS, addByHand, confirm, editRow, locked, newRow, nextSerial, parseHwid, parseList, parseVariants, removeRow, removeVariant, reserve, revName, sawFirmware, setVariant, sn, variantOf, writeList, writeVariants } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const FILE = "boards.csv";
+const FILE = "boards.csv", VFILE = "variants.csv";
 const STORE = "ec-serial-list";
 
 let api = null;
 let board = null;   // the connected board's HWID answer
 let list = null;    // { rows, sha } as last read
+let variants = { rows: [], sha: undefined }; // the same for what each parts variant is
 let plan = null;    // what's waiting for the last click
 let tab = "bridge"; // the device whose table shows
 let editing = null; // the row in the form, {} = an older unit to add
@@ -62,26 +63,33 @@ async function gh(path, opts = {}, key = saved()) {
 const toB64 = (s) => btoa(Array.from(new TextEncoder().encode(s), (c) => String.fromCharCode(c)).join(""));
 const fromB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
 
-async function readList() {
-  const f = await gh(`/contents/${FILE}`);
+async function readFile(name, parse) {
+  const f = await gh(`/contents/${name}`);
   if (f.encoding !== "base64") throw new Error("the serial list is too big to read this way");
-  return (list = { rows: parseList(fromB64(f.content)), sha: f.sha });
+  return { rows: parse(fromB64(f.content)), sha: f.sha };
 }
+const readList = async () => (list = await readFile(FILE, parseList));
+const readVariants = async () => (variants = await readFile(VFILE, parseVariants).catch((e) => {
+  if (e.status === 404) return { rows: [], sha: undefined }; // none yet
+  throw e;
+}));
+const readAll = () => Promise.all([readList(), readVariants()]);
 // change(rows) gives the new rows or throws. Always from a fresh copy; if someone else
 // wrote in between, GitHub answers 409 and it starts again from theirs.
-async function changeList(change, why) {
+async function changeFile(name, read, write, change, why) {
   for (let tries = 0; ; tries++) {
-    const { rows, sha } = await readList();
-    const next = change(rows);
-    if (next === rows) return list;
+    const now = await read(), next = change(now.rows);
+    if (next === now.rows) return now;
     try {
-      const r = await gh(`/contents/${FILE}`, { method: "PUT", body: JSON.stringify({ message: why, content: toB64(writeList(next)), sha }) });
-      return (list = { rows: next, sha: r.content.sha });
+      const r = await gh(`/contents/${name}`, { method: "PUT", body: JSON.stringify({ message: why, content: toB64(write(next)), sha: now.sha }) });
+      return { rows: next, sha: r.content.sha };
     } catch (e) {
       if (e.status !== 409 || tries >= 3) throw e;
     }
   }
 }
+const changeList = async (change, why) => (list = await changeFile(FILE, readList, writeList, change, why));
+const changeVariants = async (change, why) => (variants = await changeFile(VFILE, readVariants, writeVariants, change, why));
 async function saveKey(ev) {
   ev.preventDefault();
   const key = { repo: $("b-repo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/*$/, ""), token: $("b-token").value.trim() };
@@ -98,13 +106,14 @@ async function saveKey(ev) {
     }
     localStorage.setItem(STORE, JSON.stringify(key));
     $("b-token").value = "";
-    await readList();
+    await readAll();
     msg("The serial list is connected. This browser remembers the access token.", "ok");
   });
 }
 function forgetKey() {
   localStorage.removeItem(STORE);
   list = plan = null;
+  variants = { rows: [], sha: undefined };
   msg("The access token is gone from this browser. The list itself is still on GitHub.");
   draw();
 }
@@ -145,7 +154,7 @@ async function look() {
   if (!api.current()) await api.connect();
   if (!api.current()) throw new Error("not connected. The bar at the top says what went wrong");
   board = await ask("hwid");
-  if (saved()) await readList();
+  if (saved()) await readAll();
 }
 const check = () => work(async () => {
   await look();
@@ -252,6 +261,37 @@ const remove = () => work(async () => {
   msg(`${TAGS[type]} ${sn(serial)} is out of the list.`, "ok");
 });
 
+// What each parts variant is, per device.
+const V_FORM = ["version", "rev", "variant", "note"];
+const vOf = (key) => {
+  const [version, rev, variant] = key.split(" ");
+  return { type: tab, version, rev, variant };
+};
+const vName = (v) => `${TAGS[v.type]} V${v.version} ${revName(v.rev, v.variant)}`;
+const saveVariant = (ev) => (ev.preventDefault(), work(async () => {
+  const v = { type: tab, ...Object.fromEntries(V_FORM.map((k) => [k, $("v-" + k).value.trim()])) };
+  await changeVariants((rows) => setVariant(rows, v), `Parts variant: ${vName(v)}`);
+  $("v-note").value = "";
+  $("b-vadd").open = false;
+  msg(`The note for ${vName(v)} is saved.`, "ok");
+}));
+const dropVariant = (key) => work(async () => {
+  const { rows } = await readList(), v = vOf(key);
+  await changeVariants((all) => removeVariant(all, v, rows), `Remove parts variant: ${vName(v)}`);
+  msg(`The note for ${vName(v)} is out of the list.`, "ok");
+});
+function editVariant(key) {
+  const v = variantOf(variants.rows, vOf(key));
+  for (const k of V_FORM) $("v-" + k).value = v[k];
+  $("b-vadd").open = true;
+  $("v-note").focus();
+}
+// Under the variant's number in the row's form.
+function hint() {
+  const n = $("e-variant").value.trim(), v = { type: tab, version: $("e-version").value.trim(), rev: $("e-rev").value, variant: n };
+  $("e-vhint").textContent = !+n ? "" : variantOf(variants.rows, v)?.note || "No note for this one yet: add it under Parts variants.";
+}
+
 // ---------------------------------------------------------------- drawing
 const USES = ["bench", "backstock", "shipped"];
 const options = (all, now) => all.map((u) => `<option${u === now ? " selected" : ""}>${esc(u)}</option>`).join("");
@@ -260,7 +300,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-const idFacts = (r) => [["Device", `${TAGS[r.type]} V${r.version}`], ["PCB revision", revName(r.rev, r.variant)], ["Serial number", sn(r.serial)], ["MFG date", r.date], ["PCB batch", +r.batch || "not given"], ["Parts variant", +r.variant || "none"]];
+const idFacts = (r) => [["Device", `${TAGS[r.type]} V${r.version}`], ["PCB revision", revName(r.rev, r.variant)], ["Serial number", sn(r.serial)], ["MFG date", r.date], ["PCB batch", +r.batch || "not given"], ["Parts variant", +r.variant ? `${+r.variant}: ${variantOf(variants.rows, r)?.note || "no note yet"}` : "none"]];
 
 function drawBoard() {
   if (!board) return `<p class="small">Connect a unit and press Check this board.</p>`;
@@ -295,6 +335,14 @@ function drawList() {
     : `<p class="small">No ${esc(TAGS[tab])}s yet. Add the older ones first: New row takes the number after the highest.</p>`)
     + `<div class="tools"><button class="go" data-b="new">New row</button><button data-b="older">Add an older unit</button><span style="flex:1"></span><a class="small" href="https://github.com/${esc(saved()?.repo)}/blob/HEAD/${FILE}" target="_blank" rel="noopener">The list on GitHub</a></div>`;
 }
+function drawVariants() {
+  const all = variants.rows.filter((v) => v.type === tab).sort((a, b) => a.version - b.version || a.rev.localeCompare(b.rev) || a.variant - b.variant);
+  if (!all.length) return `<p class="small">None yet.</p>`;
+  return `<div class="btab"><table class="nums"><thead><tr><th>Version</th><th>Rev</th><th>What's different</th><th></th></tr></thead><tbody>${all.map((v) => {
+    const key = esc(`${v.version} ${v.rev} ${v.variant}`), n = esc(vName(v));
+    return `<tr><td>V${esc(v.version)}</td><td>${esc(revName(v.rev, v.variant))}</td><td class="note">${esc(v.note)}</td><td><button data-b="vedit" data-unit="${key}" aria-label="Edit ${n}">Edit</button> <button data-b="vdrop" data-unit="${key}" aria-label="Remove ${n}">Remove</button></td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
 function draw() {
   const key = saved();
   $("b-board").innerHTML = drawBoard();
@@ -304,9 +352,12 @@ function draw() {
   if (!plan && box.open) box.close();
   $("b-list").innerHTML = drawList();
   $("b-setup").hidden = !!key;
+  $("b-vars").hidden = !list;
+  $("b-vlist").innerHTML = list ? drawVariants() : "";
   if (!list) editing = null;
   $("e-form").hidden = !editing;
   if (editing) {
+    hint();
     $("e-title").textContent = editing.status ? `Edit ${TAGS[tab]} ${sn(editing.serial)}` : `Add an older ${TAGS[tab]}`;
     $("e-why").textContent = !editing.status ? "For a unit with no ID in its chip. Nothing is burned; its number just counts as taken." : locked(editing) ? "The first six are in its chip and can't change." : "";
     $("e-fwbox").hidden = !!editing.status && editing.status !== "by hand";
@@ -325,6 +376,8 @@ export function initBoards(hooks) {
   $("b-forget").addEventListener("click", forgetKey);
   const p = $("p-boards");
   $("b-burn").addEventListener("cancel", () => (plan = null)); // Esc
+  $("v-form").addEventListener("submit", saveVariant);
+  for (const k of ["version", "rev", "variant"]) $("e-" + k).addEventListener("input", hint);
   $("e-form").addEventListener("submit", save);
   $("e-remove").addEventListener("click", remove);
   $("e-cancel").addEventListener("click", () => ((editing = null), msg(""), draw()));
@@ -336,6 +389,8 @@ export function initBoards(hooks) {
     if (b === "burn" && plan) burn(plan);
     if (b === "add") addToList();
     if (b === "tab") showTab(unit);
+    if (b === "vedit") editVariant(unit);
+    if (b === "vdrop") dropVariant(unit);
     if (b === "new") addRow();
     if (b === "older") openForm({});
     if (b === "edit") openForm(rowAt(unit));
@@ -346,7 +401,7 @@ export function initBoards(hooks) {
 }
 // The tab was opened: the list doesn't need a unit.
 export function boardsShown() {
-  if (saved() && !list) work(readList);
+  if (saved() && !list) work(readAll);
 }
 // A unit with an ID was connected or updated: note its firmware. Quietly, since nobody
 // asked for it just now; without the token nothing happens.
