@@ -1095,7 +1095,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <label>PCB revision<select id="e-rev"></select></label>
           <label>MFG date<input id="e-date" type="date"></label>
           <label>PCB batch, 0 = unknown<input id="e-batch" inputmode="numeric" required></label>
-          <label>Parts variant, 1 = A1, 0 = none<input id="e-variant" inputmode="numeric" required><small id="e-vhint"></small></label>
+          <label>Parts variant, 1 = -1 or A1, 0 = none<input id="e-variant" inputmode="numeric" required><small id="e-vhint"></small></label>
         </fieldset>
         <div class="bform">
           <label>Use<select id="e-use"></select></label>
@@ -1115,7 +1115,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <form id="v-form" class="bform">
             <label>Hardware version<input id="v-version" inputmode="numeric" required value="2"></label>
             <label>PCB revision<select id="v-rev"><option>-</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
-            <label>Parts variant, 1 = A1<input id="v-variant" inputmode="numeric" required value="1"></label>
+            <label>Parts variant, 1 = -1 or A1<input id="v-variant" inputmode="numeric" required value="1"></label>
             <label class="wide">What's different<input id="v-note" maxlength="400" required autocomplete="off"></label>
             <div class="tools wide"><button class="go">Save the variant</button></div>
           </form></details>

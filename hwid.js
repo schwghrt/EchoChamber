@@ -21,7 +21,7 @@ export function idOf(info) {
   const m = /^Echo(Bridge|Phone|Dev|Unknown)V(\d+)$/.exec(info.hw || "");
   return m && { type: m[1].toLowerCase(), version: +m[2], rev: (info.hwrev || "-")[0], variant: +(info.hwrev || "").slice(1) || 0, serial: info.hwserial };
 }
-export const idName = (id) => `${TAGS[id.type] || "unknown device"} V${id.version}${id.rev !== "-" ? " Rev " + revName(id.rev, id.variant) : id.variant ? ` variant ${id.variant}` : ""}`;
+export const idName = (id) => `${TAGS[id.type] || "unknown device"} V${id.version}${id.rev !== "-" || id.variant ? " Rev " + revName(id.rev, id.variant) : ""}`;
 // What Update, Home and Overview show of it. [] = firmware from before IDs.
 export const idFacts = (info) =>
   idOf(info) ? [["Serial", sn(info.hwserial)], ["PCB revision", revName(idOf(info).rev, idOf(info).variant)], ...(info.hwdate ? [["MFG date", info.hwdate]] : []), ...(+info.hwbatch ? [["PCB batch", info.hwbatch]] : [])]
@@ -64,8 +64,8 @@ export function parseHwid(line) {
   return o;
 }
 
-// Revision and parts variant as one name: "-" (the first V2 boards), "A", "A1", "A2".
-export const revName = (rev, variant = 0) => (!rev || rev === "-" ? (+variant ? `- variant ${+variant}` : "-") : rev + (+variant || ""));
+// Revision and parts variant as one name: "-" (the first V2 boards), "-1", "A", "A1", "A2".
+export const revName = (rev, variant = 0) => (rev || "-") + (+variant || "");
 
 // ---------------------------------------------------------------- the list (CSV)
 // status: "new" is a row that's ready to burn, "reserved" is written with the board's
