@@ -1093,7 +1093,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <label>Serial number<input id="e-serial" required></label>
           <label>Hardware version<input id="e-version" inputmode="numeric" required></label>
           <label>PCB revision<select id="e-rev"></select></label>
-          <label>Parts variant, 0 = none<input id="e-variant" inputmode="numeric" required><small id="e-vhint"></small></label>
+          <label>Parts variant, 0 = as designed<input id="e-variant" inputmode="numeric" required><small id="e-vhint"></small></label>
           <div class="dated"><label>MFG date<input id="e-date" type="date"></label><button type="button" data-clear="e-date">Unknown</button></div>
           <label>PCB batch, 0 = unknown<input id="e-batch" inputmode="numeric" required></label>
         </fieldset>
@@ -1126,13 +1126,13 @@ svg.beamdial .mic{fill:var(--ink)}
             <div class="tools wide"><button class="go">Save the note</button></div>
           </form></details>
         <h4 class="parts" style="margin-top:26px">Parts variants</h4>
-        <p class="small">What's different on boards that weren't built, or didn't stay, as drawn. The chip only keeps the number.</p>
+        <p class="small">0 is the board as designed, 1 the first set of changes to it. The chip only keeps the number.</p>
         <div id="b-vlist"></div>
         <details id="b-vadd" class="bsetup"><summary>Add or change a variant</summary>
           <form id="v-form" class="bform">
             <label>Hardware version<input id="v-version" inputmode="numeric" required value="2"></label>
             <label>PCB revision<select id="v-rev"><option>-</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
-            <label>Parts variant, 1 = -1 or A1<input id="v-variant" inputmode="numeric" required value="1"></label>
+            <label>Parts variant, 0 = as designed<input id="v-variant" inputmode="numeric" required value="1"></label>
             <label class="wide">What's different<input id="v-note" maxlength="400" required autocomplete="off"></label>
             <div class="tools wide"><button class="go">Save the variant</button></div>
           </form></details>

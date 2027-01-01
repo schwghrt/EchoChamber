@@ -264,16 +264,15 @@ const remove = () => work(async () => {
 
 // What each version ("n-" fields), PCB revision ("r-") and parts variant ("v-") is, per device.
 const KINDS = ["n", "r", "v"];
-const kindOf = (v) => (+v.variant ? "v" : v.rev === "all" ? "n" : "r");
+const kindOf = (v) => (v.rev === "all" ? "n" : v.variant === "all" ? "r" : "v");
 const vOf = (key) => {
   const [version, rev, variant] = key.split(" ");
   return { type: tab, version, rev, variant };
 };
-const vName = (v) => `${TAGS[v.type]} V${v.version}${v.rev === "all" ? "" : " " + revName(v.rev, v.variant)}`;
+const vName = (v) => `${TAGS[v.type]} V${v.version}${v.rev === "all" ? "" : " " + revName(v.rev, +v.variant)}${v.variant === "0" ? " as designed" : ""}`;
 const saveNote = (k) => (ev) => (ev.preventDefault(), work(async () => {
   const get = (f) => $(`${k}-${f}`).value.trim();
-  const v = { type: tab, version: get("version"), rev: k === "n" ? "all" : get("rev"), variant: k === "v" ? get("variant") : "0", note: get("note") };
-  if (k === "v" && !+v.variant) throw new Error("the parts variant has to be 1 to 255. A board built as drawn goes under Revision notes");
+  const v = { type: tab, version: get("version"), rev: k === "n" ? "all" : get("rev"), variant: k === "v" ? get("variant") : "all", note: get("note") };
   await changeVariants((rows) => setVariant(rows, v), `Note: ${vName(v)}`);
   $(k + "-note").value = "";
   $(`b-${k}add`).open = false;
@@ -293,7 +292,7 @@ function editNote(key) {
 // Under the variant's number in the row's form.
 function hint() {
   const n = $("e-variant").value.trim(), v = { type: tab, version: $("e-version").value.trim(), rev: $("e-rev").value, variant: n };
-  $("e-vhint").textContent = !+n ? "" : variantOf(variants.rows, v)?.note || "No note for this one yet: add it under Parts variants.";
+  $("e-vhint").textContent = variantOf(variants.rows, v)?.note || (+n ? "No note for this one yet: add it under Parts variants." : "");
 }
 
 // ---------------------------------------------------------------- drawing
@@ -307,7 +306,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-const idFacts = (r) => [["Device", `${TAGS[r.type]} V${r.version}`], ["PCB revision", revName(r.rev, r.variant)], ["Serial number", sn(r.serial)], ["MFG date", r.date], ["PCB batch", +r.batch || "not given"], ["Parts variant", +r.variant ? `${+r.variant}: ${variantOf(variants.rows, r)?.note || "no note yet"}` : "none"]];
+const idFacts = (r) => [["Device", `${TAGS[r.type]} V${r.version}`], ["PCB revision", revName(r.rev, r.variant)], ["Serial number", sn(r.serial)], ["MFG date", r.date], ["PCB batch", +r.batch || "not given"], ["Parts variant", +r.variant ? `${+r.variant}: ${variantOf(variants.rows, r)?.note || "no note yet"}` : "none, as designed"]];
 
 function drawBoard() {
   if (!board) return `<p class="small">Connect a unit and press Check this board.</p>`;
@@ -343,11 +342,11 @@ function drawList() {
     + `<div class="tools"><button class="go" data-b="new">New row</button><button data-b="older">Add an older unit</button><span style="flex:1"></span><a class="small" href="https://github.com/${esc(saved()?.repo)}/blob/HEAD/${FILE}" target="_blank" rel="noopener">The list on GitHub</a></div>`;
 }
 function drawNotes(k) {
-  const all = variants.rows.filter((v) => v.type === tab && kindOf(v) === k).sort((a, b) => a.version - b.version || a.rev.localeCompare(b.rev) || a.variant - b.variant);
+  const all = variants.rows.filter((v) => v.type === tab && kindOf(v) === k).sort((a, b) => a.version - b.version || a.rev.localeCompare(b.rev) || (+a.variant || 0) - (+b.variant || 0));
   if (!all.length) return `<p class="small">None yet.</p>`;
   return `<div class="btab"><table class="nums"><thead><tr><th>Version</th>${k === "n" ? "" : "<th>Rev</th>"}<th>${k === "v" ? "What's different" : "Note"}</th><th></th></tr></thead><tbody>${all.map((v) => {
     const key = esc(`${v.version} ${v.rev} ${v.variant}`), n = esc(vName(v));
-    return `<tr><td>V${esc(v.version)}</td>${k === "n" ? "" : `<td>${esc(revName(v.rev, v.variant))}</td>`}<td class="note">${esc(v.note)}</td><td><button data-b="vedit" data-unit="${key}" aria-label="Edit ${n}">Edit</button> <button data-b="vdrop" data-unit="${key}" aria-label="Remove ${n}">Remove</button></td></tr>`;
+    return `<tr><td>V${esc(v.version)}</td>${k === "n" ? "" : `<td>${esc(revName(v.rev, +v.variant))}${v.variant === "0" ? " (as designed)" : ""}</td>`}<td class="note">${esc(v.note)}</td><td><button data-b="vedit" data-unit="${key}" aria-label="Edit ${n}">Edit</button> <button data-b="vdrop" data-unit="${key}" aria-label="Remove ${n}">Remove</button></td></tr>`;
   }).join("")}</tbody></table></div>`;
 }
 function draw() {

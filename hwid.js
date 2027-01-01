@@ -117,7 +117,8 @@ export function writeList(rows) {
   return writeCsv(cols, rows);
 }
 // What each version and each parts variant is (Sam, 2026-12-31): variants.csv, next to the
-// list. Variant 0 = a note on the version itself, for one PCB revision or "all" of them.
+// list. Variant 0 = built as designed; "all" = a note on the PCB revision itself, and with
+// revision "all" on the whole version.
 const VCOLS = ["type", "version", "rev", "variant", "note"];
 export function parseVariants(text) {
   const [head, ...rows] = parseCsv(text);
@@ -129,7 +130,7 @@ const sameVariant = (a) => (b) => VCOLS.slice(0, 4).every((c) => String(a[c]) ==
 export const variantOf = (variants, unit) => variants.find(sameVariant(unit));
 export function setVariant(variants, v) {
   if (!/^[1-9]\d?$/.test(v.version)) throw new Error("the hardware version has to be a number, like 2");
-  if (!/^(0|[1-9]\d{0,2})$/.test(v.variant) || +v.variant > 255) throw new Error("the parts variant has to be 1 to 255");
+  if (!/^(all|0|[1-9]\d{0,2})$/.test(v.variant) || +v.variant > 255) throw new Error("the parts variant has to be 0 to 255");
   if (!v.note) throw new Error("the note is empty");
   const old = variantOf(variants, v);
   return old ? variants.map((x) => (x === old ? v : x)) : [...variants, v];
