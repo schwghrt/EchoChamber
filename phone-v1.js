@@ -12,9 +12,28 @@ import { deviceIcon } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // The CH340 on Adafruit's UPDI Friend, and other makers' adapters.
-const FILTERS = [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x0403 }, { usbVendorId: 0x067b }];
+export const FILTERS = [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x0403 }, { usbVendorId: 0x067b }];
 const LIST = new URL("v1/manifest.json", location.href), PAST = new URL("v1/past.json", location.href);
 const day = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+
+// What the firmware on a phone is, from its flash: its tag, or what pastVersion() says.
+export async function identify(flash, log) {
+  const t = firmwareTag(flash);
+  if (t || isBlank(flash)) return t;
+  try {
+    const r = await fetch(PAST);
+    if (!r.ok) throw new Error(r.status);
+    return await pastVersion(flash, await r.json());
+  } catch (e) {
+    log("(can't compare with older Echo Phone V1 firmware: " + e.message + ")");
+    return null;
+  }
+}
+export function named(t) {
+  if (!t) return "a version this page doesn't know";
+  const what = t.version || (t.like ? `not exactly a release, closest to ${t.like.join(" or ")}` : `from ${day(t.date)}, between ${t.after} and ${t.before}`);
+  return what + (t.rev ? `, for revision ${t.rev}` : "");
+}
 
 export function initPhoneV1(log) {
   let port = null, onChip = null, releases = [], image = null, busy = false;
@@ -30,23 +49,6 @@ export function initPhoneV1(log) {
     $("v1-bar").style.width = (100 * (from + (to - from) * f)).toFixed(1) + "%";
     $("v1-prog").textContent = what;
   };
-  const named = (t) => {
-    if (!t) return "a version this page doesn't know";
-    const what = t.version || (t.like ? `not exactly a release, closest to ${t.like.join(" or ")}` : `from ${day(t.date)}, between ${t.after} and ${t.before}`);
-    return what + (t.rev ? `, for revision ${t.rev}` : "");
-  };
-  async function identify(flash) {
-    const t = firmwareTag(flash);
-    if (t || isBlank(flash)) return t;
-    try {
-      const r = await fetch(PAST);
-      if (!r.ok) throw new Error(r.status);
-      return await pastVersion(flash, await r.json());
-    } catch (e) {
-      log("(can't compare with older Echo Phone V1 firmware: " + e.message + ")");
-      return null;
-    }
-  }
   const unit = () => (label ? `Echo Phone V1 ${sn(label.serial)}` : "The phone");
   const board = () => label?.rev || $("v1-rev").value;
 
@@ -108,7 +110,7 @@ export function initPhoneV1(log) {
         row = await u.readUserRow();
         return u.readFlash(progress("Reading", 0, 1));
       }, true);
-      known = await identify(flash);
+      known = await identify(flash, log);
       onChip = flash;
       gotLabel(row);
       $("v1-prog").textContent = "";
@@ -208,7 +210,7 @@ export function initPhoneV1(log) {
         if (!r.ok) throw new Error(`download failed (${r.status})`);
         data = new Uint8Array(await r.arrayBuffer());
       }
-      const d = parseFirmware(data), t = file ? await identify(d) : firmwareTag(d);
+      const d = parseFirmware(data), t = file ? await identify(d, log) : firmwareTag(d);
       if (!file && (t?.rev !== rev || t?.version !== rel.version)) throw new Error("the file on this page isn't the one its list names");
       if ($("v1-ver").value !== v || board() !== rev) return; // changed meanwhile
       image = d;
@@ -234,7 +236,7 @@ export function initPhoneV1(log) {
       const back = await u.readFlash(progress("Checking", 0.8, 1));
       if (!sameBytes(back, full)) throw new Error("the phone didn't keep everything that was written. Press Install again");
       onChip = back;
-      known = await identify(back);
+      known = await identify(back, log);
     }).catch((e) => {
       // Before the first page nothing has changed yet.
       throw !started || /didn't keep/.test(e.message) ? e : new Error(`it stopped halfway: ${e.message}. The phone won't work until an install finishes. Check the cable and press Install again`);

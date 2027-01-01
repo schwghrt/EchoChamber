@@ -21,13 +21,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The serial port as bytes in and out. Everything sent comes back too: one wire.
 export class Wire {
-  constructor(port) {
+  constructor(port, parity = "even") {
     this.port = port;
+    this.parity = parity;
     this.got = [];
     this.wake = null;
   }
   async open(baudRate = BAUD, stopBits = 2) {
-    await this.port.open({ baudRate, dataBits: 8, parity: "even", stopBits, bufferSize: 4096 });
+    await this.port.open({ baudRate, dataBits: 8, parity: this.parity, stopBits, bufferSize: 4096 });
     try {
       await this.port.setSignals({ requestToSend: false, dataTerminalReady: false });
     } catch {}
@@ -151,8 +152,8 @@ export class Updi {
     return (await this.readCs(CS.STATUSA)) !== 0;
   }
 
-  // Wakes the chip's UPDI, checks it's the right chip and holds the firmware in reset.
-  async connect() {
+  // Wakes the chip's UPDI. The firmware keeps running.
+  async wake() {
     let ok = false;
     try {
       await this.w.write([0]); // a plain break is enough when it's fresh
@@ -166,6 +167,18 @@ export class Updi {
       await this.w.doubleBreak();
       if (!(await this.setup())) throw new Error("no answer from the chip");
     }
+  }
+  // Checks it's the right chip.
+  async identify() {
+    const sig = await this.read(SIGROW, 13), id = hex(sig.subarray(0, 3));
+    this.serial = hex(sig.subarray(3)); // from the factory, different in every chip
+    if (id !== CHIP.id) throw new Error(`this chip is a different one (${id}), not the Echo Phone V1's ${CHIP.name}`);
+    this.fuses = await this.read(FUSES, 9);
+    this.log(`(${CHIP.name}, fuses ${hex(this.fuses)})`);
+  }
+  // For programming: the firmware is held in reset from here to release().
+  async connect() {
+    await this.wake();
     if (!((await this.readCs(CS.SYS_STATUS)) & 8)) {
       await this.send([SYNC, 0xe0]);
       await this.send(Array.from("NVMProg ", (c) => c.charCodeAt(0)).reverse());
@@ -178,11 +191,14 @@ export class Updi {
         if (performance.now() > end) throw new Error(s & 1 ? "the chip is locked" : "the chip didn't go into programming mode");
       }
     }
-    const sig = await this.read(SIGROW, 13), id = hex(sig.subarray(0, 3));
-    this.serial = hex(sig.subarray(3)); // from the factory, different in every chip
-    if (id !== CHIP.id) throw new Error(`this chip is a different one (${id}), not the Echo Phone V1's ${CHIP.name}`);
-    this.fuses = await this.read(FUSES, 9);
-    this.log(`(${CHIP.name}, fuses ${hex(this.fuses)})`);
+    await this.identify();
+  }
+  // For looking at the phone while its firmware runs (test-v1.js): all memory and registers
+  // can be read and written like that too, only the flash and the like can't be programmed.
+  async attach() {
+    await this.wake();
+    if ((await this.readCs(CS.SYS_STATUS)) & 1) throw new Error("the chip is locked");
+    await this.identify();
   }
   async reset() {
     await this.writeCs(CS.RESET_REQ, 0x59);

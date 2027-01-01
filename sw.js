@@ -39,6 +39,8 @@ const SHELL = [
   "boards.js",
   "updi.js",
   "phone-v1.js",
+  "link-v1.js",
+  "test-v1.js",
   "v1/manifest.json",
   "v1/past.json",
   "terminal.js",

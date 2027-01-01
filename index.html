@@ -101,6 +101,8 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
   .verdict,.tiles>*,.xsuite,.xgrp,.xrow,table.mx{break-inside:avoid}
   .xsuite{margin-top:12px}
   @page{margin:12mm}
+  body:not(.print-v1) #v1t,.print-v1 #x-results,#v1t summary,#vt-start,#vt-now,#vt-tools,#vt-msg{display:none!important}
+  #vt-list{break-inside:auto}#vt-list .xr{break-inside:avoid}#vt-list .parts{break-after:avoid}
 }
 /* Tabs */
 .tabs{margin:0 0 18px}
@@ -515,6 +517,7 @@ h4.parts{font:600 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppe
 .cd i{display:block;height:100%;background:var(--teal);transition:width 1s linear}
 .spin{flex:none;width:18px;height:18px;border-radius:50%;border:3px solid var(--rock3);border-top-color:var(--teal);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+#v1t [hidden]{display:none!important}#v1t .full{margin-top:12px}#v1t .full b.in{font:inherit;font-weight:700;color:var(--ink)}#v1t .xr{grid-template-columns:22px minmax(0,1fr)}.verdict .why{margin:4px 0;font-size:15px}.vtother{display:flex;gap:10px;align-items:flex-start;margin:0 0 4px;font-size:15px}.vtother input{flex:none;width:18px;height:18px;margin-top:3px;accent-color:var(--teal)}
 @media(max-width:520px){.full{grid-template-columns:1fr}.now button.quiet{margin-left:0}}
 .verdict{display:flex;gap:16px;align-items:center;padding:18px 20px;margin-top:16px}
 .verdict .vi{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 26px Archivo,sans-serif;border:3px solid var(--line);color:var(--mute)}
@@ -1294,6 +1297,22 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="tiles" id="x-tiles"></div>
       <div id="x-detail"></div>
     </div>
+    <details id="v1t">
+      <summary>Echo Phone V1</summary>
+      <div class="panel recov" id="vt-start">
+        <p>Tests a V1 phone while it's running: its chips, lights, buttons, speaker, ring and talking. It takes about 3 minutes, and the phone restarts a few times. Nothing on it is changed.</p>
+        <label class="vtother"><input type="checkbox" id="vt-other" checked> Another phone is connected to the cave line, to talk and ring with</label>
+        <div class="full"><div><b>Over UPDI</b><p>The phone stays closed, and any firmware will do. Plug the plain Adafruit UPDI Friend, set to 3V, into K2. <b class="in">Not the High Voltage one.</b> The headset can't be tested, because the adapter is in its connector.</p></div><button class="go" data-vt="updi">Test over UPDI</button></div>
+        <div class="full"><div><b>Over serial</b><p>Tests the headset too, because K2 stays free. Open the case and connect a 3.3 V serial adapter to the header inside: ground to ground, and its RX and TX crossed over. The phone needs firmware 1.1.2-beta.1 or later.</p></div><button class="go" data-vt="serial">Test over serial</button></div>
+      </div>
+      <div id="vt-results" hidden>
+        <div class="panel now" id="vt-now" hidden aria-live="polite"></div>
+        <div class="panel verdict" id="vt-verdict" role="status"></div>
+        <div class="panel card xsuite" id="vt-list" hidden></div>
+        <div class="tools" id="vt-tools" style="margin-top:14px" hidden><button id="vt-copy">Copy text</button><button class="go" id="vt-pdf">Save as PDF</button></div>
+        <div class="msg" id="vt-msg" role="status"></div>
+      </div>
+    </details>
   </div>
 
   <details>
