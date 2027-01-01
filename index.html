@@ -763,6 +763,31 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="prog"><span id="rprog"></span><span></span></div>
     </div>
   </details>
+
+  <details id="v1">
+    <summary>Echo Phone V1</summary>
+    <div class="panel recov">
+      <p>The V1 phone has no USB. It's updated through its K2 connector with a UPDI adapter.</p>
+      <ol>
+        <li>Use the plain Adafruit UPDI Friend, set to 3V. <b>Not the High Voltage one</b>: it can put 12 V on the K2 connector when this page opens it.</li>
+        <li>With the phone's battery in, plug the programming cable into its K2 connector.</li>
+      </ol>
+      <div class="row"><button id="v1-connect">Connect to the V1 phone</button></div>
+      <div id="v1-dev"></div>
+      <div class="msg" id="v1-msg" role="status"></div>
+      <div id="v1-choose" style="margin-top:14px" hidden>
+        <div class="row">
+          <label>Firmware <select id="v1-ver"></select></label>
+          <label id="v1-revrow">Board <select id="v1-rev"><option value="">Pick the revision</option><option value="A">Revision A (V1.0.3)</option><option value="B">Revision B (V1.1.0)</option></select></label>
+          <input type="file" id="v1-file" accept=".hex,.bin" aria-label="Firmware file" hidden>
+        </div>
+        <div class="msg" id="v1-pick" role="status"></div>
+        <div class="row" style="margin-top:12px"><button class="go" id="v1-install" disabled>Install</button><button id="v1-save">Save what's on it now</button></div>
+        <div class="bar" aria-hidden="true"><i id="v1-bar"></i></div>
+        <div class="prog"><span id="v1-prog"></span><span></span></div>
+      </div>
+    </div>
+  </details>
   </div>
 
   <div role="tabpanel" id="p-monitor" aria-labelledby="t-monitor" hidden>

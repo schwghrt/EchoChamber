@@ -9,6 +9,7 @@
 import { ESPLoader, Transport } from "./vendor/esptool-js-0.5.7.js";
 import { initMonitor } from "./monitor.js";
 import { deviceIcon } from "./icons.js";
+import { initPhoneV1 } from "./phone-v1.js";
 import { EFUSE_PSRAM, EFUSE_USER_DATA, FILES as DEVICES, decodeId, fileFor, idFacts, idName, idOf, psramMb, sn } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
@@ -718,4 +719,5 @@ mon = initMonitor({
 const barStuck = () => $("unitbar").classList.toggle("stuck", scrollY > 0 && $("unitbar").getBoundingClientRect().top <= 0);
 addEventListener("scroll", barStuck, { passive: true });
 addEventListener("resize", barStuck);
+initPhoneV1(log);
 loadManifest();

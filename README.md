@@ -9,6 +9,16 @@ Edge (Web Serial). No app to install, no Wi-Fi or Bluetooth.
 The Home tab opens first: how to install the page as an app (Chrome and Edge), and what
 each tab is for. A link such as `#transcript` opens that tab instead.
 
+## Echo Phone V1
+
+The V1 phone is an ATtiny1616 with no USB. `updi.js` programs it over its one UPDI wire
+through a USB adapter (Adafruit UPDI Friend), `phone-v1.js` is its part of the Update tab.
+Its firmware is in the `schwghrt/EchoPhone` repository, whose `tools/release.py` writes
+`v1/` on the site. `v1/` isn't kept here, and `publish_flasher.py` leaves it alone.
+
+Test, against a simulated chip: `node tools/updi_test/test.mjs`. The simulated chip was
+checked with megaTinyCore's own programmer on 2027-01-01.
+
 ## How an update works
 
 1. **Connect.** The page opens the unit's USB serial port and sends
