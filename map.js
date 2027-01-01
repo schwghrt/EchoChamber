@@ -24,6 +24,7 @@ const GAP_MS = 700;     // silence that ends a stretch of speech
 const RING_MS = 2000;   // the end of a ring isn't speech
 const RANG_LATE_MS = 5000; // a unit's "rang, it's over" comes within this
 let spell = null;       // { from, last, unit, was }: speech on the line now
+let over = null;        // the one before, while nobody has said it was theirs
 let legacyAt = 0;       // when it was last heard, 0 = never
 let legacyOn = false, voiceOn = false, ringAt = 0;
 let ringing = null;     // { from, last, was, wasRang }: the ring no unit announced, on the line now or just over
@@ -47,6 +48,7 @@ export function mapVoice(r, others, now = Date.now()) {
   if (spell && now - spell.last > GAP_MS) {
     // Too short for ONSET_MS, but speech all the same ("OK").
     if (!spell.unit && spell.last - spell.from > HOLD_MS + SHORT_MS) legacyAt = spell.last;
+    over = spell.unit ? null : spell;
     spell = null;
   }
   if (voiceOn) {
@@ -61,6 +63,14 @@ export function mapVoice(r, others, now = Date.now()) {
   }
   legacyOn = voiceOn && !spell.unit && now - spell.from >= ONSET_MS;
   if (legacyOn) legacyAt = now;
+}
+// An Echo Phone V1 only says who it is when it's done talking: the speech until now was its, not
+// a legacy phone's.
+export function thatWasMe(now = Date.now()) {
+  if (spell && !spell.unit) (legacyAt = spell.was), (spell.unit = now);
+  else if (over && now - over.last < 3000) legacyAt = over.was;
+  over = null;
+  legacyOn = false;
 }
 // For the sample data: a legacy phone that was heard a while ago (Sam, 2026-12-31).
 export const heardLegacy = (msAgo) => (legacyAt = Date.now() - msAgo);
@@ -93,19 +103,19 @@ function doing(u, now) {
   if (u.talk.call) return u.talk.caller ? ["Cell phone is talking", "talk"] : ["On a cell call", ""];
   if (u.local) return ["Not talking", ""];
   if (now - (u.rangAt || 0) < RANG_MS) return [`Rang ${ago(now - u.rangAt)} ago`, ""];
+  if (now - (u.talkedAt || 0) < RANG_MS) return [`Talked ${ago(now - u.talkedAt)} ago`, ""];
   return u.late ? [`Not heard for ${ago(now - u.at)}`, "gone"] : [`Heard ${ago(now - u.at)} ago`, ""];
 }
 const PORTS = [["radio", "radio"], ["phone", "cell phone"], ["hs", "headset"]];
 function facts(u) {
-  if (u.dev === "legacy") return `<small>Known only by its voice or ring. It may be more than one, or an Echo Phone V1.</small>`;
-  if (u.dev === "EchoPhoneV1") return `<small>Sample only: a Bridge can't tell it from a legacy phone yet.</small>`;
+  if (u.dev === "legacy") return `<small>Known only by its voice or ring. It may be more than one, or an Echo Phone V1 with firmware older than 1.1.2.</small>`;
   const plugged = PORTS.filter(([k]) => u.plug?.[k]).map(([, name]) => name).join(", ");
   const b = u.batt;
   return (b ? `<span class="gbat${b.pct <= 10 ? " crit" : b.pct <= 20 ? " low" : ""}"><i><u style="width:${b.pct}%"></u></i>${b.pct} %${b.charging ? ", charging" : ""}</span>` : "") +
     (plugged ? `<small>${esc(plugged[0].toUpperCase() + plugged.slice(1))} plugged in</small>` : "");
 }
 
-const who = (u) => (u.dev === "legacy" ? "a legacy phone" : u.dev === "EchoPhoneV1" ? "an Echo Phone V1" : u.name || `${KIND[u.dev] || ""} ${u.id}`.trim());
+const who = (u) => (u.dev === "legacy" ? "a legacy phone" : u.name || `${KIND[u.dev] || ""} ${u.id}`.trim());
 let shape = "";
 const put = (el, h) => el._h !== h && (el.innerHTML = el._h = h);
 const look = (el, c) => el.className !== c && (el.className = c); // 4 times a second: only what changed
@@ -132,7 +142,7 @@ export function drawMap(s) {
     const [words, how] = states[i], n = nodes[i], name = u.dev === "legacy" ? "Legacy phone" : u.name || KIND[u.dev] || u.id;
     look(n, `gnode ${how}`);
     put(n.querySelector("b"), esc(name));
-    put(n.querySelector("small"), u.dev === "legacy" || u.dev === "EchoPhoneV1" ? "sends no data" : esc([u.name && KIND[u.dev], !(u.name && u.local) && u.id, u.local && "this device"].filter(Boolean).join(" · ")));
+    put(n.querySelector("small"), u.dev === "legacy" ? "sends no data" : esc([u.name && KIND[u.dev], !(u.name && u.local) && u.id, u.local && "this device"].filter(Boolean).join(" · ")));
     put(n.querySelector(".gdo"), esc(words));
     put(n.querySelector(".gfacts"), facts(u));
   });

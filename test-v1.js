@@ -56,6 +56,11 @@ async function chips(r) {
   r.add("Volume lights' driver (LP5024)", there.volume, there.volume ? "answers" : all);
   const v = await r.phone.battery(), volts = v.toFixed(2) + " V";
   r.add("Battery voltage", v >= 3.4 && v <= 4.35, v < 2.5 ? `reads ${volts}: the measuring is broken, or there's hardly any battery` : v < 3.4 ? `${volts}, nearly empty. Charge it` : v <= 4.35 ? volts : `${volts} is more than a cell can have: look at the two resistors that measure it`);
+  // For the messages on the cave line: the firmware takes the factory's figure into account.
+  const c = await r.phone.clock(), off = c && c.ratio - c.factory, pct = (x) => `${(Math.round(1000 * x) / 10 || 0).toLocaleString("en", { signDisplay: "exceptZero", minimumFractionDigits: 1 })} %`;
+  const good = Math.abs(off) <= 0.0075;
+  if (c && c.unsure <= 0.01) r.add("Clock", good, `${pct(c.ratio)}, ${pct(off)} after the factory's correction. ${good ? "Close enough" : "Too far off"} for its messages on the cave line (0.7 %)`);
+  else r.skip("Clock", "couldn't be measured: the adapter answers too slowly");
   const p = await r.phone.pins();
   const stuck = [p.ring && "Ring", p.talk && "Talk"].filter(Boolean);
   r.add("Buttons at rest", !stuck.length, stuck.length ? `${stuck.join(" and ")} read${stuck.length > 1 ? "" : "s"} as pressed with nobody pressing` : "neither is stuck");

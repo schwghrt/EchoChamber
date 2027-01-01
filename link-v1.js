@@ -89,7 +89,7 @@ export class SerialLink {
 
 // ---------------------------------------------------------------- the phone's own parts
 // Registers of the ATtiny1616, and what the board has on its pins (EchoPhone.ino).
-const TCA0 = 0x0a00, TCA_RUN = 0x0b, TWI0 = 0x0810, ADC1_RES = 0x0650;
+const TCA0 = 0x0a00, TCB1 = 0x0a50, TCA_RUN = 0x0b, TWI0 = 0x0810, ADC1_RES = 0x0650;
 const M = { CTRLB: TWI0 + 4, STATUS: TWI0 + 5, ADDR: TWI0 + 7, DATA: TWI0 + 8 };
 export const CODEC = 0x1a, LED_BATTERY = 0x28, LED_VOLUME = 0x29;
 
@@ -156,6 +156,34 @@ export class PhoneV1 {
   async battery() {
     const [lo, hi] = await this.hold(() => this.link.read(ADC1_RES, 2));
     return (lo | (hi << 8)) * 0.00984;
+  }
+  // How far off the chip's clock runs, 0.01 = 1 % fast: its timer TCB1, which the firmware
+  // only uses while it sends a message on the cave line, against this computer's clock for 5 s.
+  // ratio = measured, unsure = how wrong that can be because the answers take a while,
+  // factory = what the chip's maker measured and wrote into it.
+  async clock(ms = 5000, time = () => performance.now()) {
+    const now = async () => {
+      // The quickest of a few answers says best when it was read.
+      let best;
+      for (let i = 0; i < 6; i++) {
+        const t = time(), [lo, hi] = await this.link.read(TCB1 + 0x0a, 2), took = time() - t;
+        if (!best || took < best.took) best = { took, at: t + took / 2, n: lo | (hi << 8) };
+      }
+      return best;
+    };
+    for (let tries = 0; tries < 3; tries++) {
+      for (const [a, v] of [[0, 0], [5, 0], [1, 0], [0xc, 0xff], [0xd, 0xff], [0, 5]]) await this.link.write(TCB1 + a, v); // on TCA0's clock, 10 MHz / 64
+      const first = await now(), hz = 156250;
+      // It turns over every 0.42 s. So it's enough to know the time to a tenth of a second.
+      await sleep(ms);
+      const last = await now(), ok = (await this.link.read(TCB1))[0] === 5;
+      if (!ok) { await sleep(1000); continue; } // the firmware took it, to send a message
+      await this.link.write(TCB1, 0);
+      const s = (last.at - first.at) / 1000, turns = Math.round((s * hz - (last.n - first.n)) / 65536);
+      const e = (await this.link.read(0x1124))[0];
+      return { ratio: (turns * 65536 + last.n - first.n) / (s * hz) - 1, unsure: (first.took + last.took) / 2000 / s, factory: (e > 127 ? e - 256 : e) / 1024 };
+    }
+    return null;
   }
   // All lights in one color: 4 for the battery, 5 for the volume, 2 headset, 1 speaker.
   // Inside hold(), for as long as they're looked at: up to 1.1.1 at least, the firmware

@@ -20,7 +20,7 @@ import { initPaths, takePaths, clearPaths, pathsRestarted } from "./audio-paths.
 import { initSleep, takeSleep, takeSleepLog, takeSleepPower, clearSleep, drawSleep, sleepLive, powerHtml, dur } from "./sleep.js";
 import { initPower, takePowerUse, takePowerTrend, takePowerState, takeCell, clearPower, drawPowerTab, powerLive, powerSample } from "./power.js";
 import { initCave, takeLine, takeLineLog, takeCavePower, clearCave, drawCave, caveLive, caveSample } from "./cave.js";
-import { mapVoice, drawMap, clearMap, heardLegacy } from "./map.js";
+import { mapVoice, drawMap, clearMap, heardLegacy, thatWasMe } from "./map.js";
 import { initLights } from "./lights.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
@@ -28,7 +28,7 @@ import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, desc
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const DEV_NAME = { EchoBridgeV2: "Echo Bridge V2", EchoPhoneV2: "Echo Phone V2" };
+const DEV_NAME = { EchoBridgeV2: "Echo Bridge V2", EchoPhoneV2: "Echo Phone V2", EchoPhoneV1: "Echo Phone V1" };
 const KEEPALIVE_MS = 60000; // the unit stops after 180 s without one
 const STALE_MS = 2000;
 const MAX_LINES = 2000;
@@ -337,7 +337,10 @@ function heardFrame(h) {
   u.dev = h.dev || u.dev;
   u.at = Date.now();
   u.n++;
-  if (h.msg === MSG.BATTERY) u.bat = decodeBattery(h.payload) || u.bat;
+  if (h.msg === MSG.BATTERY) {
+    u.bat = decodeBattery(h.payload) || u.bat;
+    if (h.dev === "EchoPhoneV1") (u.talkedAt = u.at), thatWasMe(); // it sends this after each talk
+  }
   else if (h.msg === MSG.AUDIO) (u.audio = decodeAudio(h.payload) || u.audio), (u.audioAt = u.at);
   else if (h.msg === MSG.RING && h.payload.length >= 2) (u.ringAt = h.payload[0] | h.payload[1] ? u.at : 0), (u.rangAt = u.at);
   else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
@@ -348,7 +351,8 @@ function heardFrame(h) {
   drawMap(mapState());
 }
 // STATUS comes every ~30 s: late at 45 s (Sam). Older firmware only sends BATTERY, every ~60 s.
-const isLate = (u, now) => now - u.at > (u.st ? 45000 : 150000);
+// An Echo Phone V1 only says its name every 10 min, and can't hear whether it got through: two may be lost.
+const isLate = (u, now) => now - u.at > (u.st ? 45000 : u.dev === "EchoPhoneV1" ? 32 * 60000 : 150000);
 function heardAgo(ms) {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
@@ -411,19 +415,11 @@ function mapOthers(now = Date.now()) {
     const a = u.audio && now - u.audioAt < AUDIO_LATE_MS ? u.audio : null, t = a?.talk || 0, b = u.bat || (u.st?.bat.in ? { pct: u.st.bat.pct, charging: u.st.bat.chg === "charging" } : null);
     const plug = u.audio ? u.audio.plug : null;
     return {
-      id, dev: u.dev, name: nameOf(id), at: u.at, ring: rings(u) ? "out" : "", rangAt: u.rangAt, late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
+      id, dev: u.dev, name: nameOf(id), at: u.at, ring: rings(u) ? "out" : "", rangAt: u.rangAt, talkedAt: u.talkedAt, late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
       talk: { ptt: t & 3, hs: t & 2, radio: t & 8, call: t & 16, caller: a?.ports.some((p) => p.name === "cell" && p.receiving) },
       batt: b?.pct == null ? null : b, plug: plug == null ? u.st?.plug : { hs: plug & 1, radio: plug & 2, phone: plug & 8 },
     };
   });
-}
-// An Echo Phone V1 for the sample data (Sam, 2026-12-31). A real one sends no data and
-// can't be told from a legacy phone yet; its ring may give it away (docs/todo.md).
-let v1At = 0;
-let v1Rings = false;
-function sampleV1() {
-  if (v1Rings) v1At = Date.now();
-  return { id: "V1", dev: "EchoPhoneV1", at: v1At, ring: v1Rings ? "out" : "", talk: {} };
 }
 function mapState() {
   const r = localId && units.get(localId)?.rec;
@@ -433,7 +429,6 @@ function mapState() {
     talk: { ...r.talk, caller: r.in?.cell > -50 }, plug: r.plug, batt: r.bat.in && r.bat.pct != null ? { pct: r.bat.pct, charging: r.bat.chg === "charging" } : null,
   };
   const others = mapOthers();
-  if (mode === "demo") others.push(sampleV1());
   return { units: [here, ...others], line: r.line };
 }
 
@@ -654,7 +649,7 @@ function take(r) {
   feedMeters(r);
   takeCell(r.bat);
   render(r); // its card on the Cave Network tab follows once a second
-  mapVoice(r, mode === "demo" ? [...mapOthers(), sampleV1()] : mapOthers());
+  mapVoice(r, mapOthers());
   drawMap(mapState());
 }
 
@@ -1147,8 +1142,6 @@ function startDemo() {
   units.clear();
   heard.clear();
   clearMap();
-  v1At = Date.now() - 90000;
-  v1Rings = false;
   heardLegacy(40000); // on the Map from the start; it talks once a minute
   events.length = 0;
   bus.length = 0;
@@ -1168,6 +1161,7 @@ function startDemo() {
     { id: "EP-7A12", dev: "EchoPhoneV2", db: -52, pct: 38 },
     { id: "EB-90D4", dev: "EchoBridgeV2", db: -63, pct: 91 },
   ];
+  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "Phone SN07", fw: "1.1.2" }; // it only sends HELLO, RING when it rang, BATTERY when it talked
   const zz = sleepSample();
   const ww = powerSample((msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
   const ff = (msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
@@ -1182,7 +1176,7 @@ function startDemo() {
   const hello = (o) => { // as decodeHello() reads it
     const p = new Uint8Array(49), v = new DataView(p.buffer), put = (at, s) => [...s].forEach((c, i) => (p[at + i] = c.charCodeAt(0)));
     p[0] = 1;
-    put(5, "2.0.0");
+    put(5, o.fw || "2.0.0");
     v.setUint32(25, Math.floor(Date.now() / 1000) - 5 * 86400, true);
     put(29, o.name || "");
     return p;
@@ -1216,10 +1210,10 @@ function startDemo() {
         asleep: [],
       }[phase];
       for (const e of ev) addEvent(e);
-      // Main shaft, the V1 phone and the legacy phone take turns to ring; only the first can announce it.
+      // Main shaft, the V1 phone and the legacy phone take turns to ring. The first announces it, the V1 says so afterwards.
       if (phase === "ringin" && s % 180 < 60) from(others[0], MSG.RING, new Uint8Array([0x88, 0x13]));
       if (phase === "ptt" && s % 180 < 60) from(others[0], MSG.RING, new Uint8Array(2));
-      v1Rings = phase === "ringin" && s % 180 >= 60 && s % 180 < 120;
+      if (phase === "ptt" && s % 180 >= 60 && s % 180 < 120) from(v1, MSG.RING, new Uint8Array(2));
       lastPhase = phase;
     }
     const pow = {
@@ -1280,6 +1274,18 @@ function startDemo() {
     const says = phase === "cave" && cyc < 22.5 ? others[0] : phase === "call" && talk.cave ? others[cyc < 40 ? 1 : 2] : null;
     if (says !== talker || (says && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
     talker = says;
+    const battery = (o) => {
+      const bp = new Uint8Array(13), bv = new DataView(bp.buffer);
+      bv.setInt8(0, o.pct);
+      bv.setUint16(1, 3600 + o.pct * 6, true);
+      bv.setInt16(3, o === v1 ? -32768 : -120, true);
+      bp[5] = 1 | 128 | (o.pct < 20 ? 16 : 0);
+      bv.setInt8(6, o === v1 ? -128 : 14);
+      bv.setUint16(9, o === v1 ? 0xffff : Math.round(o.pct * 34.5), true);
+      bv.setUint16(11, o === v1 ? 0xffff : 3450, true);
+      from(o, MSG.BATTERY, bp);
+    };
+    if (comes(s, 0.6, 600)) battery(v1), from(v1, MSG.HELLO, hello(v1));
     others.forEach((o, i) => {
       if (comes(s, 0.3 + i, 30)) {
         const b = {
@@ -1291,17 +1297,7 @@ function startDemo() {
         from(o, MSG.STATUS, (seq) => encodeStatus(b, seq));
       }
       if (comes(s, 0.8 + i, 600)) from(o, MSG.HELLO, hello(o));
-      if (comes(s, 3.5 + i / 2, 60)) {
-        const bp = new Uint8Array(13), bv = new DataView(bp.buffer);
-        bv.setInt8(0, o.pct);
-        bv.setUint16(1, 3600 + o.pct * 6, true);
-        bv.setInt16(3, -120, true);
-        bp[5] = 1 | 128 | (o.pct < 20 ? 16 : 0);
-        bv.setInt8(6, 14);
-        bv.setUint16(9, Math.round(o.pct * 34.5), true);
-        bv.setUint16(11, 3450, true);
-        from(o, MSG.BATTERY, bp);
-      }
+      if (comes(s, 3.5 + i / 2, 60)) battery(o);
     });
     lastS = s;
     step++;
@@ -1360,7 +1356,6 @@ function stopDemo() {
   if (mode === "demo") {
     mode = null;
     rec = power = localId = null;
-    v1Rings = false;
     units.clear();
     heard.clear();
     events.length = bus.length = 0;
