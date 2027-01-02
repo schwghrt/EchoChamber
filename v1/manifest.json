@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.1.2-beta.4",
+      "beta": true,
+      "notes": "Quieter: the data messages fade in and out, and no longer pop or hiss. Less noise from the phone itself: the battery lights aren't rewritten all the time, and the processor's sound pin is disconnected after the starting notes.",
+      "files": {
+        "A": "EchoPhoneV1A-1.1.2-beta.4.bin",
+        "B": "EchoPhoneV1B-1.1.2-beta.4.bin"
+      }
+    },
+    {
       "version": "1.1.2-beta.3",
       "beta": true,
       "notes": "Says who is talking right when Talk is pressed, with headset and volumes, and when it stops. Warns the Bridges before it rings, so that they go quiet in time. The microphone opens 0.1 s later, the ring starts 0.2 s later.",
