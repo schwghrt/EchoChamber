@@ -82,6 +82,8 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .home h2{margin-top:0}.home h3{font:600 16px Inter,sans-serif;margin:16px 0 6px}
 .home img{display:block;margin-bottom:14px;border-radius:16px}
 .home .v1how{grid-column:1/-1}.home .v1how>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 32px}.home .v1how h3{margin-top:0}
+/* Three side by side where they fit (Sam, 2027-01-02), else the V1's goes below the other two. The columns stay when a unit is connected and the V1's is gone. */
+@media screen and (min-width:1120px){main:not(.wide)>#p-home{max-width:1240px}.home{grid-template-columns:repeat(3,minmax(0,1fr))}.home .v1how{grid-column:auto}.home .v1how h3{margin-top:14px}}
 .home .small{font-size:14px;margin:0;padding-top:14px;border-top:1px solid var(--line)}
 .go2{display:grid;gap:8px}
 .go2 button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;text-align:left;align-items:baseline;padding:10px 14px}
