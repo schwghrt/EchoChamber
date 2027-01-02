@@ -73,7 +73,7 @@ export function initPhoneV1(log, hooks) {
   function explain(e) {
     log("(Echo Phone V1: " + e.message + ")");
     return /open serial port|open the port|already open/i.test(e.message) ? "The adapter's port can't be opened. Close any other program that uses it, such as the Arduino IDE."
-      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector? On the oldest boards the resistor in the programming line has to be 100 ohms, not 1k.")
+      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector?")
       : e.message[0].toUpperCase() + e.message.slice(1) + ".";
   }
   // One thing at a time. An adapter that's unplugged meanwhile is noticed when it's over.
