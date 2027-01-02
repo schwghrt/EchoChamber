@@ -14,7 +14,7 @@ import { deviceIcon } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const KIND = { EchoBridgeV2: "Echo Bridge", EchoPhoneV2: "Echo Phone", EchoPhoneV1: "Echo Phone V1" };
+const KIND = { EchoBridgeV2: "Echo Bridge V2", EchoPhoneV2: "Echo Phone V2", EchoPhoneV1: "Echo Phone V1" };
 
 // ---------------------------------------------------------------- the phone without data
 const ONSET_MS = 700;   // a unit's own message comes within ~0.5 s of its talk; after this it's a legacy phone
