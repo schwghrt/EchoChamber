@@ -48,7 +48,7 @@ const PWR = { active: "Awake", quiet: "Quiet: amps off, LEDs dim", dark: "Idle o
 const CHG = { battery: "On battery", usb: "On USB, not charging", charging: "Charging", full: "Charged" };
 
 let api = null; // { connect(), current() } from flasher.js
-const TABS = ["home", "update", "network", "settings", "transcript", "tests", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal", "hwid"];
+const TABS = ["home", "update", "network", "settings", "transcript", "tests", "hwid", "monitor", "loop", "audio", "paths", "power", "sleep", "line", "log", "terminal"];
 // The tabs with a live view, and what their element ids start with. Those in WIDE fill the page.
 const LIVE = { monitor: "m", network: "n", audio: "a", paths: "f", sleep: "z", power: "w", line: "c", loop: "j" };
 const WIDE = ["network", "audio", "paths", "sleep", "power", "line", "loop", "terminal", "hwid"];
@@ -1104,12 +1104,11 @@ function fitV1(on, serial) {
   b.toggle("v1serial", on && serial);
 }
 
-// Debug opens the one of its tabs that was open last. With a V1 only some of them are there.
+// Debug opens the one of its tabs that was open last. None of them work with a V1, so it's gone then.
 const isDebug = (t) => $("debugtabs").contains($("t-" + t));
 let lastDebug = "monitor";
 function openDebug() {
-  const gone = (t) => document.body.classList.contains("v1phone") && $("t-" + t).classList.contains("nov1");
-  if (!isDebug(tab)) selectTab(gone(lastDebug) ? TABS.find((t) => isDebug(t) && !gone(t)) : lastDebug);
+  if (!isDebug(tab)) selectTab(lastDebug);
 }
 
 async function selectTab(t) {
