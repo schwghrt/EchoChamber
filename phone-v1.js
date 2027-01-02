@@ -8,7 +8,7 @@
 import { BAUD, NAME, NAME_MAX, OSC_20MHZ, Updi, Wire, firmwareTag, isBlank, parseFirmware, pastVersion, rowName, sameBytes } from "./updi.js";
 import { decodeId, encodeId, idName, revName, sn } from "./hwid.js";
 import { SerialLink } from "./link-v1.js";
-import { listRow } from "./boards.js";
+import { labelWritten, listRow } from "./boards.js";
 import { deviceIcon } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
@@ -100,7 +100,7 @@ export function initPhoneV1(log, hooks) {
   function explain(e) {
     log("(Echo Phone V1: " + e.message + ")");
     return /open serial port|open the port|already open/i.test(e.message) ? PORT_TAKEN
-      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector?")
+      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, the cable all the way in the K2 connector, and the ground wire good?")
       : e.message[0].toUpperCase() + e.message.slice(1) + ".";
   }
   // One thing at a time. An adapter that's unplugged meanwhile is noticed when it's over.
@@ -274,8 +274,9 @@ export function initPhoneV1(log, hooks) {
     const row = await withChip(async (u) => (await u.writeUserRow(bytes), u.readUserRow()));
     if (!sameBytes(row.subarray(0, bytes.length), bytes)) throw new Error("the label doesn't read back right. Write it again");
     gotLabel(row);
+    const inList = await labelWritten(label, known?.version).then((ok) => (ok ? "The serial list has it too." : "This browser doesn't have the serial list, so it isn't noted there."), (e) => `But the serial list couldn't be updated: ${e.message}.`);
     await found();
-    labelMsg(`Done. This phone is ${sn(label.serial)} now. Its firmware is unchanged.`, "ok");
+    labelMsg(`Done. This phone is ${sn(label.serial)} now. Its firmware is unchanged. ${inList}`, /^But/.test(inList) ? "note" : "ok");
   }, labelMsg));
 
   // ---------------------------------------------------------------- the name

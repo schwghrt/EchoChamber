@@ -11,7 +11,7 @@
 // Each device has its own table and its own numbers. New row fills in the next one, and
 // Burn on that row burns it (Sam, 2026-12-31). The row becomes "reserved" before the board
 // is burned and "burned" after it read back right, so a crash in between never frees it.
-import { FILES, TAGS, addByHand, confirm, editRow, locked, newRow, nextSerial, parseHwid, parseList, parseVariants, removeRow, removeVariant, reserve, revName, sawFirmware, setVariant, sn, variantOf, writeList, writeVariants } from "./hwid.js";
+import { FILES, TAGS, addByHand, confirm, editRow, locked, newRow, nextSerial, parseHwid, parseList, parseVariants, removeRow, removeVariant, reserve, revName, sawFirmware, sawLabel, setVariant, sn, variantOf, writeList, writeVariants } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -285,11 +285,13 @@ function pickFw() {
   $("e-fw").value = other ? "" : $("e-fwpick").value;
   if (other) $("e-fw").focus();
 }
+const fwByHand = (r) => !r.status || r.status === "by hand" || r.status === "label";
 const save = (ev) => (ev.preventDefault(), work(async () => {
   const was = editing, type = tab;
   const v = Object.fromEntries(IN_FORM.map((k) => [k, $("e-" + k).value.trim()]));
   v.serial = v.serial.replace(/^(SN)?0*/i, "");
-  if (was.status && was.status !== "by hand") delete v.fw; // that one fills itself in
+  if (!fwByHand(was)) delete v.fw; // that one fills itself in
+  else if (was.status && v.fw !== was.fw) v.fw_date = ""; // not seen, typed
   const what = `${TAGS[type]} ${sn(v.serial)}`; // no buyer in the history's titles
   await changeList((rows) => (was.status ? editRow(rows, was, v) : addByHand(rows, { type, ...v })), `${was.status ? "Edit" : "Add"} ${what}`);
   editing = null;
@@ -363,7 +365,7 @@ function drawPlan() {
       <div class="tools"><button class="go" data-b="burn" disabled>${plan.practice ? "Practise burning" : "Burn permanently"}</button><button data-b="back">Cancel</button></div>`;
 }
 const firmware = (r) => esc(r.fw) + (r.fw_date ? `<small>seen ${esc(r.fw_date)}</small>` : "") + (r.first_fw && r.first_fw !== r.fw ? `<small>first: ${esc(r.first_fw)}</small>` : "");
-const STATUS = { new: "Not burned", "by hand": "Older, no ID" };
+const STATUS = { new: "Not burned", "by hand": "Older, no ID", label: "ID label" };
 function drawList() {
   if (!list) return "";
   const of = (type) => list.rows.filter((r) => r.type === type).sort((a, b) => a.serial - b.serial);
@@ -405,8 +407,8 @@ function draw() {
   if (editing) {
     hint();
     $("e-title").textContent = editing.status ? `Edit ${TAGS[tab]} ${sn(editing.serial)}` : `Add an older ${TAGS[tab]}`;
-    $("e-why").textContent = !editing.status ? "For a unit with no ID in its chip. Nothing is burned; its number just counts as taken." : locked(editing) ? "The first six are in its chip and can't change." : "";
-    $("e-fwbox").hidden = !!editing.status && editing.status !== "by hand";
+    $("e-why").textContent = !editing.status ? "For a unit with no ID in its chip. Nothing is burned; its number just counts as taken." : locked(editing) ? "The first six are in its chip and can't change." : editing.status === "label" ? "This phone has an ID label in its chip. Changes here don't change that label." : "";
+    $("e-fwbox").hidden = !fwByHand(editing);
     $("e-chip").disabled = locked(editing);
     $("e-remove").hidden = !editing.status || locked(editing);
   }
@@ -461,6 +463,14 @@ export async function unitSeen(type, serial, fw) {
   } catch (e) {
     if (!working && !$("b-msg").textContent) msg(`The firmware version isn't saved in the list: ${e.message}.`, "bad");
   }
+}
+// A label was written into an Echo Phone V1 (phone-v1.js): the same goes in the list.
+// false = this browser has no access to it.
+export async function labelWritten(label, fw) {
+  if (!saved()) return false;
+  await changeList((rows) => sawFirmware(sawLabel(rows, label), "phone", label.serial, fw, today()), `Label ${TAGS.phone} ${sn(label.serial)}`);
+  if (!working) $("b-list").innerHTML = drawList();
+  return true;
 }
 // The list's row for a unit, for the Echo Phone V1's label (phone-v1.js): undefined = not
 // in the list, null = this browser has no access to it.

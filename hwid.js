@@ -200,8 +200,23 @@ export function editRow(rows, was, change) {
 // the same rows if there's nothing new.
 export function sawFirmware(rows, type, serial, fw, date) {
   const row = find(rows, type, serial);
-  if (!fw || row?.status !== "burned" || row.fw === fw) return rows;
-  return rows.map((r) => (r === row ? { ...r, first_fw: r.first_fw || fw, fw, fw_date: date } : r));
+  const label = row && hasLabel(row);
+  if (!fw || !row || (row.status !== "burned" && !label) || (row.fw === fw && (!label || row.status === "label"))) return rows;
+  const next = { ...row, first_fw: row.first_fw || row.fw || fw, fw, fw_date: row.fw === fw ? row.fw_date : date };
+  if (label) next.status = "label";
+  return rows.map((r) => (r === row ? next : r));
+}
+// An Echo Phone V1 has a label in its chip instead of a burned ID (phone-v1.js). It can be
+// written again, so its row stays open for changes too: status "label". Only asked about
+// phones that do have one.
+const hasLabel = (r) => r.type === "phone" && +r.version === 1 && !locked(r);
+// That label was just written: the list gets the same values, in a new row if it has none.
+export function sawLabel(rows, { serial, rev, variant, date }) {
+  const row = find(rows, "phone", serial), chip = { rev, variant: String(variant), ...(date ? { date } : {}) };
+  if (!row) return [...rows, { serial: String(serial), type: "phone", version: "1", date: "", batch: "0", ...chip, use: "Bench", status: "label", mac: "", ...BLANK, note: "" }];
+  if (!hasLabel(row)) throw new Error(`the list has ${name(row)} as another phone`);
+  if (row.status === "label" && Object.keys(chip).every((k) => row[k] === chip[k])) return rows;
+  return rows.map((r) => (r === row ? { ...r, ...chip, status: "label" } : r));
 }
 // Only a number that never went near a chip can be taken back.
 export function removeRow(rows, type, serial) {
