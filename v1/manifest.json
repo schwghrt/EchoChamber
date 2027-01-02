@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.1.2-beta.8",
+      "beta": true,
+      "notes": "For testing: a Ring or Talk button that stays down no longer keeps the line busy (ring 5 s at most, talk 60 s). Tells its sidetone along with the volumes.",
+      "files": {
+        "A": "EchoPhoneV1A-1.1.2-beta.8.bin",
+        "B": "EchoPhoneV1B-1.1.2-beta.8.bin"
+      }
+    },
+    {
       "version": "1.1.2-beta.7",
       "beta": true,
       "notes": "For testing: the phone can have a name, given on the Settings tab. It tells the Bridges.",
@@ -34,15 +43,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.1.2-beta.4.bin",
         "B": "EchoPhoneV1B-1.1.2-beta.4.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.3",
-      "beta": true,
-      "notes": "Says who is talking right when Talk is pressed, with headset and volumes, and when it stops. Warns the Bridges before it rings, so that they go quiet in time. The microphone opens 0.1 s later, the ring starts 0.2 s later.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.3.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.3.bin"
       }
     },
     {

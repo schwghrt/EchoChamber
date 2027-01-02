@@ -397,7 +397,7 @@ function card(id, now) {
     if (a.ports.length) h += `<div class="pm"><span></span><span class="h">In</span><span class="h">Out</span>`; // an Echo Phone V1 can't measure levels
     for (const p of a.ports)
       h += `<span class="lab">${esc(PORT_NAME[p.name] || p.name)}</span><div class="lv${p.receiving ? " act" : ""}" title="${p.in ?? "–"} dBFS"><i style="width:${pctOf(p.in)}%"></i></div><div class="lv${p.sending ? " act" : ""}" title="${p.out ?? "–"} dBFS"><i style="width:${pctOf(p.out)}%"></i></div>`;
-    h += `${a.ports.length ? "</div>" : ""}<div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
+    h += `${a.ports.length ? "</div>" : ""}<div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.sidetone == null ? "" : ` · sidetone ${a.sidetone ? a.sidetone + "/10" : "off"}`}${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
   }
   if (st) {
     const talk = [st.talk?.ptt ? "PTT" : "", st.talk?.radio ? "radio in" : "", st.talk?.call ? "cell call" : "", st.talk?.cave ? "cave voice" : ""].filter(Boolean).join(", ");
@@ -1208,7 +1208,7 @@ function startDemo() {
   // AUDIO as the units send it: talk 1 = its own Talk button, 4 = it hears the cave line.
   const audioFrom = (o, talk) => {
     const own = talk & 1, cav = talk & 4, ap = new Uint8Array(15);
-    if (o === v1) return from(o, MSG.AUDIO, new Uint8Array([own && 0x12, 0x54, 0xa0 | own, 0xa0, ...Array(10).fill(0x80), 0x66]));
+    if (o === v1) return from(o, MSG.AUDIO, new Uint8Array([own && 0x12, 0xc4, 0xa0 | own, 0xa0, ...Array(10).fill(0x80), 0x66]));
     ap[0] = own ? 2 | 16 : cav ? 1 | 32 : 0; // its mic in, cave line out; or cave line in, speaker out
     ap[2] = talk;
     [cav ? -24 : -70, -128, own ? -22 : -60, -128, -128].forEach((d, k) => (ap[4 + k] = d & 255));

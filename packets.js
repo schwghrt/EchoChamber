@@ -202,7 +202,9 @@ export function decodeAudio(p) {
     receiving: !!(act & (1 << (2 * k))),
     sending: !!(act & (2 << (2 * k))),
   })).filter((x) => x.in !== undefined || x.out !== undefined);
-  return { talk: p[2], plug: p[3], volSpk: p[14] >> 4, volHs: p[14] & 15, ports };
+  return { talk: p[2], plug: p[3], volSpk: p[14] >> 4, volHs: p[14] & 15, ports,
+    // only an Echo Phone V1 says this, in steps of 2 like its volumes: undefined = not said, 0 = off
+    sidetone: act & 0x8000 ? ((act >> 11) & 7) * 2 : undefined };
 }
 
 // How long a unit counts as talking after such a message, ms. They repeat it every 2 s. An Echo
@@ -540,7 +542,7 @@ export function describeFrame(h) {
   if (h.msg === MSG.AUDIO) {
     const a = decodeAudio(p);
     if (!a) return "audio (too short)";
-    if (!a.ports.length) return `${a.talk & 3 ? `talking${a.talk & 2 ? " on the headset" : ""}` : "not talking"}  vol ${a.volSpk}/${a.volHs}`; // an Echo Phone V1
+    if (!a.ports.length) return `${a.talk & 3 ? `talking${a.talk & 2 ? " on the headset" : ""}` : "not talking"}  vol ${a.volSpk}/${a.volHs}${a.sidetone == null ? "" : `, sidetone ${a.sidetone || "off"}`}`; // an Echo Phone V1
     return a.ports.map((x) => `${x.name} ${x.receiving ? "◀" : ""}${x.in ?? "–"}/${x.out ?? "–"}${x.sending ? "▶" : ""}`).join("  ") + `  vol ${a.volSpk}/${a.volHs}`;
   }
   if (h.msg === MSG.HELLO) {
