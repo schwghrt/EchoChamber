@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.2.1-beta.2",
+      "beta": true,
+      "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for a pop at the start of a talk. A phone without a name calls itself SN007, with three digits.",
+      "files": {
+        "A": "EchoPhoneV1A-1.2.1-beta.2.bin",
+        "B": "EchoPhoneV1B-1.2.1-beta.2.bin"
+      }
+    },
+    {
       "version": "1.2.1-beta.1",
       "beta": true,
       "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for ticks when it blinks, and for a pop at the start of a talk.",
@@ -33,15 +42,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.1.2-beta.9.bin",
         "B": "EchoPhoneV1B-1.1.2-beta.9.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.8",
-      "beta": true,
-      "notes": "For testing: a Ring or Talk button that stays down no longer keeps the line busy (ring 5 s at most, talk 60 s). Tells its sidetone along with the volumes.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.8.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.8.bin"
       }
     },
     {
