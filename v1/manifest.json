@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.2.1-beta.3",
+      "beta": true,
+      "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for a pop at the start of a talk. A phone without a name calls itself PH007, by its serial number.",
+      "files": {
+        "A": "EchoPhoneV1A-1.2.1-beta.3.bin",
+        "B": "EchoPhoneV1B-1.2.1-beta.3.bin"
+      }
+    },
+    {
       "version": "1.2.1-beta.2",
       "beta": true,
       "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for a pop at the start of a talk. A phone without a name calls itself SN007, with three digits.",
@@ -33,15 +42,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.1.2-beta.10.bin",
         "B": "EchoPhoneV1B-1.1.2-beta.10.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.9",
-      "beta": true,
-      "notes": "For testing: the phone also says its name 2 seconds after a talk, not only at the start and every 10 minutes.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.9.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.9.bin"
       }
     },
     {

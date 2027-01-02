@@ -342,7 +342,7 @@ function drawUnitBar() {
   $("m-id").innerHTML = on ? idSpans(info) : "";
   $("h-unit").innerHTML = on ? `<div class="dev">${deviceIcon(boardOf(info))}<div><b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><div class="kv"><span>Firmware <b>${esc(fwName(info))}</b></span>${idSpans(info)}</div></div></div>` : "";
   $("u-txt").innerHTML = on
-    ? `<b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><small>${idOf(info) ? `${esc(sn(info.hwserial))}, firmware` : "Firmware"} ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
+    ? `<b>${esc(d.name)}${unitName ? ` - ${esc(unitName)}` : ""}</b><small>${idOf(info) ? `${esc(sn(idOf(info).type, info.hwserial))}, firmware` : "Firmware"} ${esc(fwName(info))}${info.state === "pending" ? " (confirming)" : ""}</small>`
     : `<b>No unit connected</b><small>Plug it in, turn it on, then press Connect.</small>`;
   $("u-connect").hidden = on;
   $("u-disconnect").hidden = !on;
@@ -670,7 +670,7 @@ async function rconnect() {
       $("rdevice").value = rguess;
     }
     if (!$("rdevice").value && rguess) $("rdevice").value = rguess;
-    msg($("rmsg"), `Found an ESP32-S3 with ${flashKb / 1024} MB flash` + (rknown ? `. Its hardware ID says ${idName(id)}, serial ${id.serial}.` : rguess ? `: looks like an ${DEVICES[rguess].name}.` : ". Pick the device."), "ok");
+    msg($("rmsg"), `Found an ESP32-S3 with ${flashKb / 1024} MB flash` + (rknown ? `. Its hardware ID says ${idName(id)}, serial ${sn(id.type, id.serial)}.` : rguess ? `: looks like an ${DEVICES[rguess].name}.` : ". Pick the device."), "ok");
     $("rinstall").disabled = false;
   } catch (e) {
     msg($("rmsg"), "Couldn't start the loader: " + e.message + ". Echo Phone: unplug, hold Talk, plug in, let go, try again.", "bad");

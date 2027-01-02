@@ -20,6 +20,8 @@
 // changes, and stops to tell you what to plug in or unplug. The last result
 // of each part is kept in this browser, so the next run shows what moved.
 
+import { idOf, sn } from "./hwid.js";
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
@@ -756,7 +758,7 @@ function saveReport() {
 function savePdf() {
   if (!run) return;
   const when = run.ended || run.started;
-  $("x-printline").textContent = `${run.unit?.device || "unit"}${run.unit?.hwserial ? `, Rev ${run.unit.hwrev}, serial ${run.unit.hwserial}` : ""}${run.unit?.date ? ", firmware " + run.unit.date + " " + (run.unit.time || "") : ""} · tested ${when.toLocaleString()}${run.demo ? " · SAMPLE DATA" : ""}`;
+  $("x-printline").textContent = `${run.unit?.device || "unit"}${run.unit?.hwserial ? `, Rev ${run.unit.hwrev}, serial ${sn(idOf(run.unit)?.type, run.unit.hwserial)}` : ""}${run.unit?.date ? ", firmware " + run.unit.date + " " + (run.unit.time || "") : ""} · tested ${when.toLocaleString()}${run.demo ? " · SAMPLE DATA" : ""}`;
   const title = document.title;
   document.title = `echo-test-${run.unit?.device || "unit"}-${stamp()}`;  // the PDF's file name
   window.print();

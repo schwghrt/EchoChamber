@@ -3,6 +3,8 @@
 //   0 STX 0xEC | 1 LEN | 2 SEQ | 3 SRC (2) | 5 DEV | 6 MSG | 7 payload | CRC (2)
 // CRC-16/MCRF4XX over LEN..payload, then the message's CRC_EXTRA byte.
 
+import { sn } from "./hwid.js";
+
 export const STX = 0xec;
 export const HEADER = 7;
 export const MSG = { STATUS: 1, LOG: 2, BATTERY: 3, TEXT: 4, AUDIO: 5, HELLO: 6, RING: 7, CPU: 8, VOICE: 9, MUTE: 10, POWER: 11, LOOP: 12, SLEEP: 13, SLEEP_LOG: 14, POWER_USE: 15, POWER_TREND: 16, LINE: 17, LINE_LOG: 18, JOBS: 19, JOB_SLOW: 20, PING: 21 };
@@ -212,6 +214,9 @@ export function decodeAudio(p) {
 // which it does twice (this message, then BATTERY), or for this long if both got lost.
 export const talkLasts = (dev) => (dev === "EchoPhoneV1" ? 120000 : 5000);
 
+// A V1 without a name of its own says its serial number: PH007, before 1.2.1 "Phone SN07".
+export const serialName = (name) => name.replace(/^Phone SN0*(\d+)$/, (_, n) => sn("phone", n));
+
 // MSG_HELLO payload (29 bytes).
 export function decodeHello(p) {
   if (p.length < 29) return null;
@@ -221,9 +226,7 @@ export function decodeHello(p) {
   // Custom unit name (bytes 29-48), only from firmware since 2026-12-18.
   let label = "";
   for (let i = 29; i < 49 && i < p.length && p[i]; i++) label += String.fromCharCode(p[i]);
-  // A V1 without a name of its own says "Phone SN07". The page writes serial numbers with three digits.
-  label = label.replace(/^(Phone SN)(\d{1,2})$/, (_, a, n) => a + n.padStart(3, "0"));
-  return { busVer: p[0], msgs: v.getUint32(1, true) >>> 0, fw, build: v.getUint32(25, true), label };
+  return { busVer: p[0], msgs: v.getUint32(1, true) >>> 0, fw, build: v.getUint32(25, true), label: serialName(label) };
 }
 
 // One line in words for any checked frame (bus console).

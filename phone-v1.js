@@ -6,7 +6,7 @@
 // The phone's firmware stands still while the chip is open, so each button opens it, does
 // its job and lets it go again. "Connected" means: this is the adapter, and what was on it.
 import { BAUD, NAME, NAME_MAX, OSC_20MHZ, Updi, Wire, firmwareTag, isBlank, parseFirmware, pastVersion, rowName, sameBytes } from "./updi.js";
-import { decodeId, encodeId, idName, revName, sn } from "./hwid.js";
+import { decodeId, encodeId, idName, revName, sn, typedSn } from "./hwid.js";
 import { SerialLink } from "./link-v1.js";
 import { labelWritten, listRow } from "./boards.js";
 import { deviceIcon } from "./icons.js";
@@ -54,7 +54,7 @@ export function initPhoneV1(log, hooks) {
     $("v1-bar").style.width = (100 * (from + (to - from) * f)).toFixed(1) + "%";
     $("v1-prog").textContent = what;
   };
-  const unit = () => (label ? `Echo Phone V1 ${sn(label.serial)}` : "The phone");
+  const unit = () => (label ? `Echo Phone V1 ${sn("phone", label.serial)}` : "The phone");
   const board = () => label?.rev || $("v1-rev").value;
 
   // While a phone is connected the page keeps its adapter's port, like a V2's: other tabs and programs
@@ -224,7 +224,7 @@ export function initPhoneV1(log, hooks) {
     await found();
     if (!$("v1-msg").textContent) msg("Read again.", "ok");
   });
-  const facts = () => [...(label ? [["Serial", sn(label.serial)], ["PCB revision", revName(label.rev, label.variant)], ...(label.date ? [["MFG date", label.date]] : [])] : []), ["Firmware", onChip && isBlank(onChip) ? "none" : named(known)]];
+  const facts = () => [...(label ? [["Serial", sn("phone", label.serial)], ["PCB revision", revName(label.rev, label.variant)], ...(label.date ? [["MFG date", label.date]] : [])] : []), ["Firmware", onChip && isBlank(onChip) ? "none" : named(known)]];
   const title = () => (label ? idName(label) : "Echo Phone V1") + (name ? ` - ${name}` : "");
   const card = () => `<div class="dev">${deviceIcon("EchoPhoneV1")}<div><b>${esc(title())}</b><div class="kv">${facts().map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("")}</div></div></div>`;
   function show() {
@@ -239,14 +239,14 @@ export function initPhoneV1(log, hooks) {
     label = id.state === "ok" ? id : null;
     $("v1-lsum").textContent = label ? "Change the ID label" : "Give this phone an ID label";
     filling = null;
-    $("v1-sn").value = label ? sn(label.serial) : "";
+    $("v1-sn").value = label ? sn("phone", label.serial) : "";
     $("v1-lrev").value = label?.rev || "";
     $("v1-var").value = label?.variant || 0;
     $("v1-date").value = label?.date || "";
     labelMsg(id.state === "bad" ? "There's something in the label's place that isn't one. Writing a label replaces it." : "", "bad");
   }
   const labelMsg = (text, kind = "") => (($("v1-lmsg").className = "msg " + kind), ($("v1-lmsg").textContent = text));
-  const typed = () => $("v1-sn").value.trim().replace(/^(SN)?\s*0*/i, "");
+  const typed = () => typedSn("phone", $("v1-sn").value);
   // Typing the number fills in the rest from the serial list, in a browser that has it.
   let filling = null; // its promise, true = this number is another kind of phone
   async function fromList() {
@@ -257,8 +257,8 @@ export function initPhoneV1(log, hooks) {
       const row = await listRow("phone", n);
       if (n !== typed()) return; // typed on meanwhile
       if (row === null) return labelMsg("With the serial list's access token, below, the rest fills itself in.");
-      if (!row) return labelMsg(`${sn(n)} isn't in the serial list yet.`, "note");
-      if (+row.version !== 1) return labelMsg(`The serial list has ${sn(n)} as an Echo Phone V${row.version}, not a V1.`, "bad"), true;
+      if (!row) return labelMsg(`${sn("phone", n)} isn't in the serial list yet.`, "note");
+      if (+row.version !== 1) return labelMsg(`The serial list has ${sn("phone", n)} as an Echo Phone V${row.version}, not a V1.`, "bad"), true;
       $("v1-lrev").value = row.rev;
       $("v1-var").value = row.variant || 0;
       $("v1-date").value = row.date;
@@ -268,7 +268,7 @@ export function initPhoneV1(log, hooks) {
     }
   }
   const write = (ev) => (ev.preventDefault(), run(async () => {
-    if ((await filling) === true) throw new Error(`${sn(typed())} isn't a V1 phone in the serial list`);
+    if ((await filling) === true) throw new Error(`${sn("phone", typed())} isn't a V1 phone in the serial list`);
     const bytes = encodeId({ type: "phone", version: 1, serial: typed(), rev: $("v1-lrev").value, variant: $("v1-var").value.trim(), date: $("v1-date").value });
     labelMsg("Writing the label…");
     const row = await withChip(async (u) => (await u.writeUserRow(bytes), u.readUserRow()));
@@ -276,7 +276,7 @@ export function initPhoneV1(log, hooks) {
     gotLabel(row);
     const inList = await labelWritten(label, known?.version).then((ok) => (ok ? "The serial list has it too." : "This browser doesn't have the serial list, so it isn't noted there."), (e) => `But the serial list couldn't be updated: ${e.message}.`);
     await found();
-    labelMsg(`Done. This phone is ${sn(label.serial)} now. Its firmware is unchanged. ${inList}`, /^But/.test(inList) ? "note" : "ok");
+    labelMsg(`Done. This phone is ${sn("phone", label.serial)} now. Its firmware is unchanged. ${inList}`, /^But/.test(inList) ? "note" : "ok");
   }, labelMsg));
 
   // ---------------------------------------------------------------- the name
@@ -369,7 +369,7 @@ export function initPhoneV1(log, hooks) {
   function save() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([onChip]));
-    a.download = ["echo-phone-v1", label && sn(label.serial), known?.version || "saved", known?.rev].filter(Boolean).join("-") + ".bin";
+    a.download = ["echo-phone-v1", label && sn("phone", label.serial), known?.version || "saved", known?.rev].filter(Boolean).join("-") + ".bin";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
@@ -393,6 +393,6 @@ export function initPhoneV1(log, hooks) {
     get heard() { return heard; },
     get busy() { return busy; },
     get title() { return title(); },
-    get text() { return (label ? sn(label.serial) + ", " : "") + (onChip && isBlank(onChip) ? "no firmware" : `firmware ${named(known)}`).replace(/^./, (c) => (label ? c : c.toUpperCase())); },
+    get text() { return (label ? sn("phone", label.serial) + ", " : "") + (onChip && isBlank(onChip) ? "no firmware" : `firmware ${named(known)}`).replace(/^./, (c) => (label ? c : c.toUpperCase())); },
   };
 }

@@ -12,6 +12,7 @@
 // "Show sample data" plays made-up records so the layout can be judged
 // without a unit; the page marks it SAMPLE DATA everywhere.
 
+import { sn } from "./hwid.js";
 import { initTests, testsOnLine } from "./tests.js";
 import { boardGone, boardsShown, initBoards, unitSeen } from "./boards.js";
 import { initTranscript, transcriptOnLine, stopTranscript, drawTranscript } from "./transcript.js";
@@ -24,7 +25,7 @@ import { mapVoice, drawMap, clearMap, heardLegacy, thatWasMe } from "./map.js";
 import { initLights } from "./lights.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, talkLasts, DEV, MSG } from "./packets.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, serialName, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, talkLasts, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -512,6 +513,7 @@ function pingStop() {
 const NAMES = "ec-unit-names";
 let names = {};
 try { names = JSON.parse(localStorage.getItem(NAMES)) || {}; } catch {}
+for (const id in names) names[id] = serialName(names[id]);
 function learnName(id, name) {
   if (mode === "demo" || !id || (names[id] || "") === name) return;
   if (name) names[id] = name;
@@ -883,7 +885,7 @@ function details(e) {
     case 0x0002: return `${p[0]} entries erased`;
     case 0x0010: return `${(p[0] / 1024).toFixed(0)} KB`;
     case 0x0015: return `${Math.floor(p[0] / 1024)} KB free at the lowest, ${Math.floor(p[1] / 1024)} KB when it was noticed, biggest piece ${Math.floor(p[2] / 1024)} KB`;
-    case 0x0016: return p[0] ? `serial ${p[0]}` : "";
+    case 0x0016: return p[0] ? `serial ${sn({ EB: "bridge", EP: "phone" }[localId?.slice(0, 2)], p[0])}` : "";
     case 0x0100: return ["", "power button", "idle on battery", "battery critical", "USB unplugged while off"][p[0]] || "";
     case 0x0101: return `${p[0]} %, ${(p[1] / 1000).toFixed(2)} V`;
     case 0x0105: return `unused for ${p[0]} min`;
@@ -1183,7 +1185,7 @@ function startDemo() {
     { id: "EP-7A12", dev: "EchoPhoneV2", db: -52, pct: 38 },
     { id: "EB-90D4", dev: "EchoBridgeV2", db: -63, pct: 91 },
   ];
-  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "Phone SN007", fw: "1.2.0" }; // HELLO, RING before and after it rings, AUDIO when it starts and stops talking, then BATTERY
+  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "PH007", fw: "1.2.0" }; // HELLO, RING before and after it rings, AUDIO when it starts and stops talking, then BATTERY
   const zz = sleepSample();
   const ww = powerSample((msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
   const ff = (msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));

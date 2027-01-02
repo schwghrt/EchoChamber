@@ -288,7 +288,7 @@ function draw() {
   $("vt-list").hidden = !h;
   $("vt-tools").hidden = r.busy || !r.results.length;
 }
-const about = (r) => `${r.label ? idName(r.label) + " " + sn(r.label.serial) : "Echo Phone V1"}${r.fw ? ", firmware " + named(r.fw) : ""} · over ${r.serial ? "the serial header" : "UPDI"} · ${(r.ended || r.started).toLocaleString()}`;
+const about = (r) => `${r.label ? idName(r.label) + " " + sn("phone", r.label.serial) : "Echo Phone V1"}${r.fw ? ", firmware " + named(r.fw) : ""} · over ${r.serial ? "the serial header" : "UPDI"} · ${(r.ended || r.started).toLocaleString()}`;
 function untested(r) {
   const not = [!r.serial && "the headset, because the adapter was in its connector", !r.other && "everything that needs another phone on the cave line"].filter(Boolean);
   return not.length ? `Not tested: ${not.join(", and ")}.` : "";
@@ -308,7 +308,7 @@ async function copy() {
 // The browser's print dialog, with only this report on the page (index.html, print style).
 function pdf() {
   const title = document.title, done = () => ((document.title = title), document.body.classList.remove("print-v1"));
-  document.title = `echo-phone-v1-test-${run.label ? sn(run.label.serial) + "-" : ""}${run.started.toISOString().slice(0, 10)}`;
+  document.title = `echo-phone-v1-test-${run.label ? sn("phone", run.label.serial) + "-" : ""}${run.started.toISOString().slice(0, 10)}`;
   document.body.classList.add("print-v1");
   window.addEventListener("afterprint", done, { once: true });
   window.print();
