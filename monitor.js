@@ -792,7 +792,7 @@ function drawName() {
 async function stopAndDisconnect() {
   const live = mode === "live";
   await stopAll();
-  if (live || api.current()) await api.disconnect();
+  if (live || api.current() || document.body.classList.contains("v1phone")) await api.disconnect();
 }
 
 async function connectAndStart(msgEl) {
@@ -1086,7 +1086,19 @@ export function initMonitor(hooks) {
     startDemo();
   } else if (TABS.includes(asked)) selectTab(asked);
   const stopForUpdate = async () => (await stopTranscript(true), await stopLive());
-  return { unitSeen, onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
+  return { fitV1, unitSeen, onLine, onConnected, onDisconnected, stopForUpdate, disconnectAll: stopAndDisconnect };
+}
+
+// An Echo Phone V1 is connected, or gone again. It can't show what it does: the page then only has
+// the tabs that work with it (class nov1 in index.html).
+function fitV1(on, serial) {
+  const b = document.body.classList;
+  if (on && !b.contains("v1phone")) {
+    if (mode === "demo") stopDemo(), showLive(false);
+    if ($("t-" + tab).classList.contains("nov1")) selectTab("home");
+  }
+  b.toggle("v1phone", on);
+  b.toggle("v1serial", on && serial);
 }
 
 async function selectTab(t) {

@@ -1,18 +1,18 @@
-// "Echo Phone V1" on the Update tab. That phone has no USB: its ATtiny1616 is programmed
-// over one wire with a UPDI adapter (updi.js). Its firmware comes from its own repository,
+// An Echo Phone V1, once Connect (flasher.js) has found one. That phone has no USB: its ATtiny1616
+// is programmed over one wire with a UPDI adapter (updi.js). Or it's on the serial header inside the
+// case, which can only look at it (link-v1.js). Its firmware comes from its own repository,
 // schwghrt/EchoPhone, whose tools/release.py puts the files and their list in v1/ here.
 //
 // The phone's firmware stands still while the chip is open, so each button opens it, does
-// its job and lets it go again. Nothing stays connected in between.
+// its job and lets it go again. "Connected" means: this is the adapter, and what was on it.
 import { BAUD, OSC_20MHZ, Updi, Wire, firmwareTag, isBlank, parseFirmware, pastVersion, sameBytes } from "./updi.js";
 import { decodeId, encodeId, idName, revName, sn } from "./hwid.js";
+import { SerialLink } from "./link-v1.js";
 import { listRow } from "./boards.js";
 import { deviceIcon } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// The CH340 on Adafruit's UPDI Friend, and other makers' adapters.
-export const FILTERS = [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x0403 }, { usbVendorId: 0x067b }];
 const LIST = new URL("v1/manifest.json", location.href), PAST = new URL("v1/past.json", location.href);
 const day = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
@@ -35,8 +35,10 @@ export function named(t) {
   return what + (t.rev ? `, for revision ${t.rev}` : "");
 }
 
-export function initPhoneV1(log) {
-  let port = null, onChip = null, releases = [], image = null, busy = false;
+// hooks: changed() = what it is or if it's busy, gone(why) = the adapter was unplugged, reading(f) =
+// how far, seen(serial, version) = a phone with a label and its firmware.
+export function initPhoneV1(log, hooks) {
+  let port = null, serial = false, onChip = null, releases = [], image = null, busy = false, lost = false, on = false;
   let chip = null;  // the connected chip's factory number
   let label = null; // its ID label, decoded (hwid.js), null = none
   let known = null; // what the firmware on it is: its tag, or its name from pastVersion()
@@ -60,71 +62,136 @@ export function initPhoneV1(log) {
     try {
       await u.connect();
       open = true;
-      if (!first && u.serial !== chip) throw new Error("this is another phone now. Press Connect first");
+      if (!first && u.serial !== chip) throw new Error("this is another phone now. Press “Read it again” first");
       return await job(u);
     } finally {
       if (open) await u.release().catch(() => {});
       await wire.close();
     }
   }
-  async function run(job) {
-    if (busy) return;
+  function explain(e) {
+    log("(Echo Phone V1: " + e.message + ")");
+    return /open serial port|open the port|already open/i.test(e.message) ? "The adapter's port can't be opened. Close any other program that uses it, such as the Arduino IDE."
+      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector? On the oldest boards the resistor in the programming line has to be 100 ohms, not 1k.")
+      : e.message[0].toUpperCase() + e.message.slice(1) + ".";
+  }
+  // One thing at a time. An adapter that's unplugged meanwhile is noticed when it's over.
+  function hold() {
+    if (busy) return false;
     busy = true;
     draw();
+    return true;
+  }
+  function letGo(why = "") {
+    busy = false;
+    if (lost) gone(why);
+    draw();
+  }
+  function gone(why) {
+    forget();
+    hooks.gone(why);
+  }
+  function forget() {
+    port = onChip = label = known = chip = null;
+    lost = serial = on = false;
+    draw();
+  }
+  async function run(job, say = msg) {
+    if (!hold()) return;
+    let why;
     try {
       await job();
     } catch (e) {
-      log("(Echo Phone V1: " + e.message + ")");
-      const why = /open serial port|open the port|already open/i.test(e.message) ? "The adapter's port can't be opened. Close any other program that uses it, such as the Arduino IDE."
-        : /^(no answer|the signal)/.test(e.message) ? "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector? On the oldest boards the resistor in the programming line has to be 100 ohms, not 1k."
-        : e.message[0].toUpperCase() + e.message.slice(1) + ".";
-      msg(why, "bad");
-    } finally {
-      busy = false;
-      draw();
+      say((why = explain(e)), "bad");
     }
+    letGo(why);
   }
   function draw() {
-    $("v1-connect").disabled = busy || !("serial" in navigator);
-    $("v1-choose").hidden = $("v1-label").hidden = !onChip;
-    $("v1-write").disabled = busy || !onChip;
+    $("v1-again").disabled = $("v1-write").disabled = busy;
     $("v1-install").disabled = busy || !onChip || !image;
     $("v1-save").disabled = busy || !onChip || isBlank(onChip);
+    hooks.changed();
   }
 
-  async function connect() {
-    if (busy) return;
-    try {
-      port = await navigator.serial.requestPort({ filters: FILTERS });
-    } catch {
-      return; // closed the picker
-    }
-    await run(async () => {
-      onChip = label = known = null;
-      $("v1-dev").innerHTML = "";
-      msg("Reading the phone…");
-      let fuses, row;
-      const flash = await withChip(async (u) => {
-        fuses = u.fuses;
-        chip = u.serial;
-        row = await u.readUserRow();
-        return u.readFlash(progress("Reading", 0, 1));
-      }, true);
-      known = await identify(flash, log);
-      onChip = flash;
-      gotLabel(row);
-      $("v1-prog").textContent = "";
-      $("v1-bar").style.width = "0";
-      show();
-      if ((fuses[2] & 3) !== OSC_20MHZ) return msg("This phone's chip is set to another clock speed than the firmware needs. Use Burn Bootloader in the Arduino IDE once, then come back.", "bad");
-      msg("The phone answers. This page only holds it while it reads or writes, so you can unplug the cable whenever no bar is moving.", "ok");
-      $("v1-rev").value = known?.rev || "";
-      await pick();
-    });
+  // Everything there is to know about the phone on the adapter.
+  async function readUpdi() {
+    let fuses, row;
+    const bar = progress("Reading", 0, 1);
+    const flash = await withChip(async (u) => {
+      fuses = u.fuses;
+      chip = u.serial;
+      row = await u.readUserRow();
+      return u.readFlash((f) => (bar(f), hooks.reading(f)));
+    }, true);
+    known = await identify(flash, log);
+    onChip = flash;
+    gotLabel(row);
+    $("v1-prog").textContent = "";
+    $("v1-bar").style.width = "0";
+    $("v1-rev").value = known?.rev || "";
+    msg((fuses[2] & 3) !== OSC_20MHZ ? "This phone's chip is set to another clock speed than the firmware needs. Use Burn Bootloader in the Arduino IDE once, then come back." : "", "bad");
   }
+  // Without stopping it. Firmware that answers there has its tag near the start.
+  async function readSerial() {
+    const l = new SerialLink(port);
+    await l.open();
+    try {
+      gotLabel(await l.read(0x1300, 32));
+      known = firmwareTag(await l.read(0x8000, 1024));
+    } finally {
+      await l.w.close();
+    }
+    msg("");
+  }
+  async function found() {
+    on = true;
+    show();
+    seen();
+    if (!serial) await pick();
+  }
+  const seen = () => label && known?.version && hooks.seen(label.serial, known.version);
+
+  // Is there a V1 on this port? false = no, and something else may be. An error = there's a UPDI
+  // adapter, but no phone that answers.
+  async function connect(p, onlySerial = false) {
+    if (!hold()) return false;
+    port = p;
+    serial = onlySerial;
+    let is = false;
+    try {
+      if (!serial) {
+        try {
+          await readUpdi();
+          is = true;
+        } catch (e) {
+          // No echo, or not ours: a serial adapter, which has two wires.
+          if (!/hear itself|garbled/.test(e.message)) throw new Error(explain(e));
+        }
+      }
+      if (!is) {
+        serial = true;
+        is = await readSerial().then(() => true, () => false);
+      }
+      if (is) await found();
+      return is;
+    } finally {
+      busy = false;
+      if (is) letGo();
+      else forget();
+    }
+  }
+  const again = () => run(async () => {
+    msg("Reading the phone…");
+    await (serial ? readSerial() : readUpdi());
+    await found();
+    if (!$("v1-msg").textContent) msg("Read again.", "ok");
+  });
+  const facts = () => [...(label ? [["Serial", sn(label.serial)], ["PCB revision", revName(label.rev, label.variant)], ...(label.date ? [["MFG date", label.date]] : [])] : []), ["Firmware", onChip && isBlank(onChip) ? "none" : named(known)]];
+  const title = () => (label ? idName(label) : "Echo Phone V1");
+  const card = () => `<div class="dev">${deviceIcon("EchoPhoneV1")}<div><b>${esc(title())}</b><div class="kv">${facts().map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("")}</div></div></div>`;
   function show() {
-    const facts = [...(label ? [["Serial", sn(label.serial)], ["PCB revision", revName(label.rev, label.variant)], ...(label.date ? [["MFG date", label.date]] : [])] : []), ["Firmware", isBlank(onChip) ? "none" : named(known)]];
-    $("v1-dev").innerHTML = `<div class="dev">${deviceIcon("EchoPhoneV1")}<div><b>${esc(label ? idName(label) : "Echo Phone V1")}</b><div class="kv">${facts.map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("")}</div></div></div>`;
+    $("v1-dev").innerHTML = card();
+    hooks.changed();
   }
 
   // ---------------------------------------------------------------- the ID label
@@ -140,17 +207,17 @@ export function initPhoneV1(log) {
     labelMsg(id.state === "bad" ? "There's something in the label's place that isn't one. Writing a label replaces it." : "", "bad");
   }
   const labelMsg = (text, kind = "") => (($("v1-lmsg").className = "msg " + kind), ($("v1-lmsg").textContent = text));
-  const serial = () => $("v1-sn").value.trim().replace(/^(SN)?\s*0*/i, "");
+  const typed = () => $("v1-sn").value.trim().replace(/^(SN)?\s*0*/i, "");
   // Typing the number fills in the rest from the serial list, in a browser that has it.
   let filling = null; // its promise, true = this number is another kind of phone
   async function fromList() {
-    const n = serial();
+    const n = typed();
     labelMsg("");
     if (!/^\d+$/.test(n)) return;
     try {
       const row = await listRow("phone", n);
-      if (n !== serial()) return; // typed on meanwhile
-      if (row === null) return labelMsg("With the serial list's access token (Hardware ID tab) the rest fills itself in.");
+      if (n !== typed()) return; // typed on meanwhile
+      if (row === null) return labelMsg("With the serial list's access token, below, the rest fills itself in.");
       if (!row) return labelMsg(`${sn(n)} isn't in the serial list yet.`, "note");
       if (+row.version !== 1) return labelMsg(`The serial list has ${sn(n)} as an Echo Phone V${row.version}, not a V1.`, "bad"), true;
       $("v1-lrev").value = row.rev;
@@ -162,17 +229,15 @@ export function initPhoneV1(log) {
     }
   }
   const write = (ev) => (ev.preventDefault(), run(async () => {
-    if ((await filling) === true) throw new Error(`${sn(serial())} isn't a V1 phone in the serial list`);
-    const bytes = encodeId({ type: "phone", version: 1, serial: serial(), rev: $("v1-lrev").value, variant: $("v1-var").value.trim(), date: $("v1-date").value });
-    msg("Writing the label…");
+    if ((await filling) === true) throw new Error(`${sn(typed())} isn't a V1 phone in the serial list`);
+    const bytes = encodeId({ type: "phone", version: 1, serial: typed(), rev: $("v1-lrev").value, variant: $("v1-var").value.trim(), date: $("v1-date").value });
+    labelMsg("Writing the label…");
     const row = await withChip(async (u) => (await u.writeUserRow(bytes), u.readUserRow()));
     if (!sameBytes(row.subarray(0, bytes.length), bytes)) throw new Error("the label doesn't read back right. Write it again");
     gotLabel(row);
-    $("v1-label").open = false;
-    show();
-    await pick();
-    msg(`Done. This phone is ${sn(label.serial)} now. Its firmware is unchanged.`, "ok");
-  }));
+    await found();
+    labelMsg(`Done. This phone is ${sn(label.serial)} now. Its firmware is unchanged.`, "ok");
+  }, labelMsg));
 
   async function loadList() {
     try {
@@ -187,6 +252,7 @@ export function initPhoneV1(log) {
     $("v1-ver").value = releases.length ? String(Math.max(latest, 0)) : "file";
     // Ask for the newest now, so the page has them when it's opened with no internet.
     for (const f of Object.values(releases[Math.max(latest, 0)]?.files || {})) fetch(new URL(f, LIST)).catch(() => {});
+    if (on && !serial) pick();
   }
 
   // What Install would write, checked.
@@ -242,8 +308,7 @@ export function initPhoneV1(log) {
       throw !started || /didn't keep/.test(e.message) ? e : new Error(`it stopped halfway: ${e.message}. The phone won't work until an install finishes. Check the cable and press Install again`);
     });
     $("v1-prog").textContent = "Written and checked";
-    show();
-    await pick();
+    await found();
     msg(`Done. ${unit()} now has ${known?.version || "this firmware"}, and has restarted.`, "ok");
   });
 
@@ -256,12 +321,22 @@ export function initPhoneV1(log) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
-  $("v1-connect").addEventListener("click", connect);
+  $("v1-again").addEventListener("click", again);
   $("v1-install").addEventListener("click", install);
   $("v1-save").addEventListener("click", save);
   $("v1-idform").addEventListener("submit", write);
   $("v1-sn").addEventListener("change", () => (filling = fromList()));
   for (const id of ["v1-ver", "v1-rev", "v1-file"]) $(id).addEventListener("change", pick);
-  draw();
   loadList();
+  return {
+    connect, hold, letGo, card,
+    disconnect: forget,
+    unplugged: () => (busy ? (lost = true) : gone("")),
+    get on() { return on; },
+    get port() { return port; },
+    get serial() { return serial; },
+    get busy() { return busy; },
+    get title() { return title(); },
+    get text() { return (label ? sn(label.serial) + ", " : "") + (onChip && isBlank(onChip) ? "no firmware" : `firmware ${named(known)}`).replace(/^./, (c) => (label ? c : c.toUpperCase())); },
+  };
 }

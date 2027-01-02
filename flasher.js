@@ -262,6 +262,7 @@ let manifest = null, manifestUrl = new URL("manifest.json", location.href);
 let link = null, info = null, image = null, imageInfo = null, prompts = null, busy = false, connected = false;
 let unitName = ""; // of the connected unit
 let mon = null; // live monitor (monitor.js)
+let v1 = null;  // the Echo Phone V1 on a UPDI adapter, if there is one (phone-v1.js)
 function useLink(l) {
   link = l;
   if (!l) return;
@@ -326,6 +327,15 @@ function msg1(text, kind) {
   msg($("u-msg"), kind === "ok" ? "" : text, kind);
 }
 function drawUnitBar() {
+  if (v1?.on) {
+    $("unitbar").classList.add("on");
+    $("h-unit").innerHTML = v1.card();
+    $("u-txt").innerHTML = `<b>${esc(v1.title)}</b><small>${esc(v1.text)}</small>`;
+    $("u-connect").hidden = true;
+    $("u-disconnect").hidden = false;
+    $("u-disconnect").disabled = busy || v1.busy;
+    return;
+  }
   const on = !!(link?.alive && info);
   const d = on ? { name: unitTitle(info) } : null;
   $("unitbar").classList.toggle("on", on);
@@ -339,11 +349,18 @@ function drawUnitBar() {
   $("u-disconnect").disabled = busy;
 }
 
-function showV1() {
-  $("v1").open = true;
-  $("v1").scrollIntoView({ block: "center" });
+$("to-v1").onclick = (e) => {
+  e.preventDefault();
+  $("v1-how").open = true;
+  $("v1-how").scrollIntoView({ block: "center" });
+};
+// The same button for a V1 (Sam, 2027-01-01). true = there's one on this port.
+async function connectV1(port, onlySerial) {
+  if (!(await v1.connect(port, onlySerial))) return false;
+  mon?.fitV1(true, v1.serial);
+  msg1("Connected.", "ok");
+  return true;
 }
-$("to-v1").onclick = (e) => (e.preventDefault(), showV1());
 
 async function connect() {
   if (busy) return;
@@ -358,21 +375,24 @@ async function connect() {
   $("u-connect").disabled = true;
   try {
     if (link) await link.close();
+    link = info = null;
     unitName = "";
+    // A V2 device has its own USB. On any other adapter there may be a V1, or a V2's debug header.
+    const own = [0x10c4, 0x303a].includes(port.getInfo().usbVendorId);
+    if (!own) {
+      msg1("Looking for an Echo Phone V1…");
+      if (await connectV1(port)) return;
+    }
     useLink(new Link(port));
     msg1("Talking to the unit…");
     await link.open();
-    info = await askInfo(link);
+    info = await askInfo(link, own ? 5 : 3);
     if (!info) {
       await link.close();
       link = null;
-      if (![0x10c4, 0x303a].includes(port.getInfo().usbVendorId)) {
-        // Not a V2 device's own USB: a serial adapter, most likely the one for an Echo Phone V1
-        // (Sam pressed this button for it, 2027-01-01).
-        $("t-update").click();
-        showV1();
-        return msg1("No V2 device answers on this adapter. For an Echo Phone V1, use “Connect to the V1 phone” further down on the Update tab.", "bad");
-      }
+      if (!own) return msg1("Nothing answers on this adapter. On an Echo Phone V1's header it needs firmware 1.1.2-beta.1 or later, on a V2's the debug port switched on. Check that the unit is on, and try the RX and TX wires the other way round.", "bad");
+      // The same USB chip is on serial adapters too.
+      if (port.getInfo().usbVendorId === 0x10c4 && (await connectV1(port, true))) return;
       msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
       return;
     }
@@ -399,6 +419,7 @@ async function connect() {
     mon?.onConnected();
     noteFirmware();
   } catch (e) {
+    if (!link) return msg1(e.message, "bad"); // the V1's words
     msg1("Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
   } finally {
     busy = false;
@@ -408,7 +429,13 @@ async function connect() {
 }
 
 async function disconnect() {
-  if (busy) return;
+  if (busy || v1?.busy) return;
+  if (v1?.on) {
+    v1.disconnect();
+    mon?.fitV1(false);
+    msg1("");
+    return drawUnitBar();
+  }
   connected = false;
   mon?.onDisconnected();
   if (link) await link.close();
@@ -713,6 +740,7 @@ $("install").addEventListener("click", install);
 $("rconnect").addEventListener("click", rconnect);
 $("rinstall").addEventListener("click", rinstall);
 navigator.serial?.addEventListener("disconnect", (e) => {
+  if (v1?.on && e.target === v1.port) v1.unplugged();
   if (link && e.target === link.port) dropped();
 });
 mon = initMonitor({
@@ -733,6 +761,15 @@ mon = initMonitor({
 const barStuck = () => $("unitbar").classList.toggle("stuck", scrollY > 0 && $("unitbar").getBoundingClientRect().top <= 0);
 addEventListener("scroll", barStuck, { passive: true });
 addEventListener("resize", barStuck);
-initPhoneV1(log);
-initTestV1(log);
+v1 = initPhoneV1(log, {
+  changed: () => drawUnitBar(),
+  reading: (f) => busy && msg1(`Reading the Echo Phone V1… ${Math.round(100 * f)} %`),
+  seen: (serial, version) => mon.unitSeen("phone", serial, version),
+  gone: (why) => {
+    mon.fitV1(false);
+    drawUnitBar();
+    msg1(`The adapter was unplugged at ${new Date().toTimeString().slice(0, 8)}.${why ? ` ${why.replace(" Check the cable and press Install again.", "")} Plug it back in and press Connect.` : ""}`, "bad");
+  },
+});
+initTestV1(log, v1);
 loadManifest();

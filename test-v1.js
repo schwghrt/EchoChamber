@@ -1,9 +1,10 @@
 // The Echo Phone V1's self-test, on the Self-test tab. That phone has no test of its own:
 // this page looks at its pins and works its chips while its normal firmware runs, over the
-// UPDI adapter in K2 or over the serial header inside the case (link-v1.js).
+// UPDI adapter in K2 or over the serial header inside the case (link-v1.js), whichever it's
+// connected with.
 import { CHIP, OSC_20MHZ, firmwareTag, isBlank } from "./updi.js";
 import { PhoneV1, SerialLink, UpdiLink } from "./link-v1.js";
-import { FILTERS, identify, named } from "./phone-v1.js";
+import { identify, named } from "./phone-v1.js";
 import { decodeId, idName, sn } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +14,7 @@ const BOOT_MS = 2000; // the phone's start, with its four notes
 const ICON = { pass: "✓", fail: "✕", skip: "–" };
 const stopped = () => Object.assign(new Error("stopped"), { stop: true });
 
-let log = () => {}, run = null, answer = null;
+let log = () => {}, v1 = null, run = null, answer = null;
 
 // ---------------------------------------------------------------- the steps
 // Each one adds its results with run.add(). `only` = just with that connection, `other` =
@@ -214,14 +215,9 @@ class Run {
   }
 }
 
-async function start(serial) {
-  if (run?.busy) return;
-  let port;
-  try {
-    port = await navigator.serial.requestPort(serial ? {} : { filters: FILTERS });
-  } catch {
-    return; // closed the picker
-  }
+async function start() {
+  if (run?.busy || !v1.on || !v1.hold()) return;
+  const { port, serial } = v1;
   const r = (run = new Run(serial, $("vt-other").checked));
   $("vt-msg").textContent = "";
   let open = false;
@@ -248,6 +244,7 @@ async function start(serial) {
     // It restarts the phone, so nothing of a test stays behind.
     if (open) await r.link.close().catch(() => {});
     Object.assign(r, { busy: false, ended: new Date(), card: null, link: null, phone: null });
+    v1.letGo();
     draw();
   }
 }
@@ -262,8 +259,7 @@ const noSerial = (m) => portBusy(m) || (/^no answer/.test(m) ? "The phone doesn'
 // ---------------------------------------------------------------- drawing
 function draw() {
   const r = run, c = r?.card;
-  for (const b of document.querySelectorAll("#v1t [data-vt]")) b.disabled = !!r?.busy || !("serial" in navigator);
-  $("vt-other").disabled = !!r?.busy;
+  $("v1t").classList.toggle("ran", !!r); // its results stay when the phone is unplugged
   $("vt-start").hidden = !!r?.busy;
   $("vt-now").hidden = !c;
   if (c) {
@@ -317,12 +313,13 @@ function pdf() {
   window.print();
 }
 
-export function initTestV1(l) {
+export function initTestV1(l, phone) {
   log = l;
+  v1 = phone;
   $("v1t").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.vt) start(b.dataset.vt === "serial");
+    if (b.id === "vt-go") start();
     else if (b.dataset.va === "stop") (run.stop = true), answer?.("stop"), draw();
     else if (b.dataset.va) answer?.(b.dataset.va);
   });

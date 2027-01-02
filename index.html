@@ -101,7 +101,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
   .verdict,.tiles>*,.xsuite,.xgrp,.xrow,table.mx{break-inside:avoid}
   .xsuite{margin-top:12px}
   @page{margin:12mm}
-  body:not(.print-v1) #v1t,.print-v1 #x-results,#v1t summary,#vt-start,#vt-now,#vt-tools,#vt-msg{display:none!important}
+  body:not(.print-v1) #v1t,.print-v1 #x-results,#vt-start,#vt-now,#vt-tools,#vt-msg{display:none!important}
   #vt-list{break-inside:auto}#vt-list .xr{break-inside:avoid}#vt-list .parts{break-after:avoid}
 }
 /* Tabs */
@@ -199,7 +199,7 @@ table.tasks .warnc{color:var(--red)}
 .ahead h3{font:800 22px/1.1 Archivo,sans-serif;margin:0}
 .ahead p{margin:0;color:var(--mute);font-size:15px;flex:1 1 240px}
 .atime{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
-.ephone .nophone{display:none!important}
+.ephone .nophone,.v1phone .nov1,body:not(.v1phone) .onlyv1,.v1serial .noserial,body:not(.v1serial) .onlyserial,body:not(.v1phone) #v1t:not(.ran),body:not(.v1phone) #unitbar.on~#p-tests #v1t,#unitbar.on~#p-update #v1-how{display:none!important}
 .arow{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr);gap:5px 16px;padding:7px 0;border-top:1px solid var(--line);align-items:start}
 .an b{display:block;font-weight:600;font-size:15px;line-height:1.35}
 .an code{font:12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);overflow-wrap:anywhere}
@@ -637,7 +637,7 @@ svg.beamdial .mic{fill:var(--ink)}
   </header>
 
   <h1>Echo Chamber</h1>
-  <p class="sub">Firmware updates, a live view and a self-test for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable.</p>
+  <p class="sub">Firmware updates, a live view and a self-test for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable, or an Echo Phone V1 with its UPDI adapter.</p>
 
   <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
 
@@ -654,22 +654,22 @@ svg.beamdial .mic{fill:var(--ink)}
     <div role="presentation">
       <button role="tab" id="t-home" aria-controls="p-home" aria-selected="true">Home</button>
       <button role="tab" id="t-update" aria-controls="p-update" aria-selected="false">Update</button>
-      <button role="tab" id="t-network" aria-controls="p-network" aria-selected="false">Cave Network</button>
-      <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
-      <button role="tab" id="t-transcript" aria-controls="p-transcript" aria-selected="false">Transcript</button>
+      <button role="tab" id="t-network" class="nov1" aria-controls="p-network" aria-selected="false">Cave Network</button>
+      <button role="tab" id="t-settings" class="nov1" aria-controls="p-settings" aria-selected="false">Settings</button>
+      <button role="tab" id="t-transcript" class="nov1" aria-controls="p-transcript" aria-selected="false">Transcript</button>
       <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
     </div>
     <div class="debug" role="presentation">
       <span aria-hidden="true">Debug</span>
-      <button role="tab" id="t-monitor" aria-controls="p-monitor" aria-selected="false">Overview</button>
-      <button role="tab" id="t-loop" aria-controls="p-loop" aria-selected="false">Main loop</button>
-      <button role="tab" id="t-audio" aria-controls="p-audio" aria-selected="false">Audio task</button>
-      <button role="tab" id="t-paths" aria-controls="p-paths" aria-selected="false">Audio paths</button>
-      <button role="tab" id="t-power" aria-controls="p-power" aria-selected="false">Power</button>
-      <button role="tab" id="t-sleep" aria-controls="p-sleep" aria-selected="false">Sleep</button>
-      <button role="tab" id="t-line" aria-controls="p-line" aria-selected="false">Cave line</button>
-      <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false">Log</button>
-      <button role="tab" id="t-terminal" aria-controls="p-terminal" aria-selected="false">Terminal</button>
+      <button role="tab" id="t-monitor" class="nov1" aria-controls="p-monitor" aria-selected="false">Overview</button>
+      <button role="tab" id="t-loop" class="nov1" aria-controls="p-loop" aria-selected="false">Main loop</button>
+      <button role="tab" id="t-audio" class="nov1" aria-controls="p-audio" aria-selected="false">Audio task</button>
+      <button role="tab" id="t-paths" class="nov1" aria-controls="p-paths" aria-selected="false">Audio paths</button>
+      <button role="tab" id="t-power" class="nov1" aria-controls="p-power" aria-selected="false">Power</button>
+      <button role="tab" id="t-sleep" class="nov1" aria-controls="p-sleep" aria-selected="false">Sleep</button>
+      <button role="tab" id="t-line" class="nov1" aria-controls="p-line" aria-selected="false">Cave line</button>
+      <button role="tab" id="t-log" class="nov1" aria-controls="p-log" aria-selected="false">Log</button>
+      <button role="tab" id="t-terminal" class="nov1" aria-controls="p-terminal" aria-selected="false">Terminal</button>
       <button role="tab" id="t-hwid" aria-controls="p-hwid" aria-selected="false">Hardware ID</button>
     </div>
   </nav>
@@ -697,16 +697,17 @@ svg.beamdial .mic{fill:var(--ink)}
       <section class="panel" aria-labelledby="h-do-t">
         <h2 id="h-do-t">Connect a unit</h2>
         <div id="h-unit"></div>
-        <ol>
+        <ol class="nov1">
           <li>Plug into the Battery USB port, not the Cell Phone port.</li>
           <li>Turn it on and press <b>Connect</b>, above.</li>
           <li>Pick what to do:</li>
         </ol>
         <div class="go2">
           <button data-tab="update"><b>Update</b><span>Put new firmware on it</span></button>
-          <button data-tab="network"><b>Cave Network</b><span>See who's on the line and who's talking</span></button>
-          <button data-tab="settings"><b>Settings</b><span>Give it a name, change how it works</span></button>
-          <button data-tab="transcript"><b>Transcript</b><span>Write down what's said</span></button>
+          <button data-tab="hwid" class="onlyv1"><b>Hardware ID</b><span>Give the phone its serial number</span></button>
+          <button data-tab="network" class="nov1"><b>Cave Network</b><span>See who's on the line and who's talking</span></button>
+          <button data-tab="settings" class="nov1"><b>Settings</b><span>Give it a name, change how it works</span></button>
+          <button data-tab="transcript" class="nov1"><b>Transcript</b><span>Write down what's said</span></button>
           <button data-tab="tests"><b>Self-test</b><span>Check that everything works</span></button>
         </div>
       </section>
@@ -714,13 +715,13 @@ svg.beamdial .mic{fill:var(--ink)}
   </div>
 
   <div role="tabpanel" id="p-update" aria-labelledby="t-update" hidden>
-  <p class="sub" style="margin-top:-4px">Follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
-  <section class="panel" aria-label="Update steps">
+  <p class="sub nov1" style="margin-top:-4px">Follow the three steps. If anything goes wrong, the unit goes back to the firmware it had before.</p>
+  <section class="panel nov1" aria-label="Update steps">
     <div class="step active" id="s1">
       <div class="num">1</div>
       <div>
         <h2>Connect</h2>
-        <p id="s1hint">Plug into the Battery USB port, not the Cell Phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list. An <a href="#v1" id="to-v1">Echo Phone V1</a> has its own button, further down.</p>
+        <p id="s1hint">Plug into the Battery USB port, not the Cell Phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list. For an Echo Phone V1, see <a href="#v1-how" id="to-v1">how to connect it</a>.</p>
         <div id="devbox"></div>
         <div class="msg" id="s1msg" role="status"></div>
       </div>
@@ -748,7 +749,7 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
   </section>
 
-  <details id="recovery">
+  <details id="recovery" class="nov1">
     <summary>Unit won't start, or never had this updater? Recovery install</summary>
     <div class="panel recov">
       <p>Recovery writes everything again through the chip's built-in loader: bootloader, flash layout and firmware. It also <b>erases saved settings</b>. Use it for a first install, or when the normal update can't find the unit.</p>
@@ -767,43 +768,54 @@ svg.beamdial .mic{fill:var(--ink)}
     </div>
   </details>
 
-  <details id="v1">
-    <summary>Echo Phone V1</summary>
+  <details id="v1-how" class="nov1">
+    <summary>How to connect an Echo Phone V1</summary>
     <div class="panel recov">
-      <p>The V1 phone has no USB. It's updated through its K2 connector with a UPDI adapter.</p>
+      <p>The V1 phone has no USB. It connects with a UPDI adapter in its K2 connector.</p>
       <ol>
         <li>Use the plain Adafruit UPDI Friend, set to 3V. <b>Not the High Voltage one</b>: it can put 12 V on the K2 connector when this page opens it.</li>
         <li>With the phone's battery in, plug the programming cable into its K2 connector.</li>
+        <li>Press <b>Connect</b> at the top and pick the adapter. The page then changes to what the phone can do.</li>
       </ol>
-      <div class="row"><button id="v1-connect">Connect to the V1 phone</button></div>
-      <div id="v1-dev"></div>
-      <div class="msg" id="v1-msg" role="status"></div>
-      <details id="v1-label" class="bsetup" hidden><summary id="v1-lsum">Give this phone an ID label</summary>
-        <p class="small">The label is saved in the phone's chip and survives updates. From then on this page knows the phone and picks its firmware. You can change the label later.</p>
-        <form id="v1-idform">
-          <div class="bform">
-            <label>Serial number<input id="v1-sn" required autocomplete="off" placeholder="SN07"></label>
-            <label>PCB revision<select id="v1-lrev"><option value="">Pick the revision</option><option value="-">- (V1.0.0)</option><option value="A">A (V1.0.3)</option><option value="B">B (V1.1.0)</option></select></label>
-            <label>Parts variant, 0 = as designed<input id="v1-var" inputmode="numeric" required value="0"></label>
-            <label>MFG date, empty = unknown<input id="v1-date" type="date"></label>
-          </div>
-          <div class="msg" id="v1-lmsg" role="status"></div>
-          <div class="row" style="margin-top:12px"><button class="go" id="v1-write">Write the label</button></div>
-        </form>
-      </details>
-      <div id="v1-choose" style="margin-top:14px" hidden>
+      <p>To test the headset too, connect a 3.3 V serial adapter to the header inside the case instead: ground to ground, and its RX and TX crossed over. That needs firmware 1.1.2-beta.1 or later, and can't update the phone.</p>
+    </div>
+  </details>
+
+  <section class="panel onlyv1" aria-label="Echo Phone V1">
+    <div class="step done">
+      <div class="num">1</div>
+      <div>
+        <h2>Connected</h2>
+        <div id="v1-dev"></div>
+        <p class="noserial" style="margin-top:12px">This page only holds the phone while it reads or writes. In between it works as usual, and you can move the cable to another V1.</p>
+        <p class="onlyserial" style="margin-top:12px">It's connected through the header inside its case, which can only test it. To put firmware on it, press Disconnect, plug the UPDI adapter into K2, and connect again.</p>
+        <div class="row"><button id="v1-again">Read it again, or another V1</button></div>
+        <div class="msg" id="v1-msg" role="status"></div>
+      </div>
+    </div>
+    <div class="step noserial">
+      <div class="num">2</div>
+      <div>
+        <h2>Choose firmware</h2>
         <div class="row">
           <label>Firmware <select id="v1-ver"></select></label>
           <label id="v1-revrow">Board <select id="v1-rev"><option value="">Pick the revision</option><option value="A">Revision A (V1.0.3)</option><option value="B">Revision B (V1.1.0)</option></select></label>
           <input type="file" id="v1-file" accept=".hex,.bin" aria-label="Firmware file" hidden>
         </div>
         <div class="msg" id="v1-pick" role="status"></div>
-        <div class="row" style="margin-top:12px"><button class="go" id="v1-install" disabled>Install</button><button id="v1-save">Save what's on it now</button></div>
+      </div>
+    </div>
+    <div class="step noserial">
+      <div class="num">3</div>
+      <div>
+        <h2>Install</h2>
+        <p>Keep the cable in until it says done. It takes less than a minute.</p>
+        <div class="row"><button class="go" id="v1-install" disabled>Install</button><button id="v1-save">Save what's on it now</button></div>
         <div class="bar" aria-hidden="true"><i id="v1-bar"></i></div>
         <div class="prog"><span id="v1-prog"></span><span></span></div>
       </div>
     </div>
-  </details>
+  </section>
   </div>
 
   <div role="tabpanel" id="p-monitor" aria-labelledby="t-monitor" hidden>
@@ -1120,11 +1132,26 @@ svg.beamdial .mic{fill:var(--ink)}
   </div>
 
   <div role="tabpanel" id="p-hwid" aria-labelledby="t-hwid" hidden>
+    <div class="panel connectbox onlyv1" id="v1-label" style="margin-bottom:18px">
+      <h2 id="v1-lsum">Give this phone an ID label</h2>
+      <p class="sub onlyserial" style="margin:0">The label can only be written with the UPDI adapter in K2.</p>
+      <p class="sub noserial" style="margin:0 0 14px">The label is saved in the phone's chip and survives updates. From then on this page knows the phone and picks its firmware. You can change the label later.</p>
+      <form id="v1-idform" class="noserial">
+        <div class="bform">
+          <label>Serial number<input id="v1-sn" required autocomplete="off" placeholder="SN07"></label>
+          <label>PCB revision<select id="v1-lrev"><option value="">Pick the revision</option><option value="-">- (V1.0.0)</option><option value="A">A (V1.0.3)</option><option value="B">B (V1.1.0)</option></select></label>
+          <label>Parts variant, 0 = as designed<input id="v1-var" inputmode="numeric" required value="0"></label>
+          <label>MFG date, empty = unknown<input id="v1-date" type="date"></label>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="go" id="v1-write">Write the label</button></div>
+        <div class="msg" id="v1-lmsg" role="status"></div>
+      </form>
+    </div>
     <div class="panel connectbox" id="p-boards">
-      <h2>Hardware ID</h2>
-      <p class="sub" style="margin:0 0 14px">Which board this is: device, PCB revision and serial number, burned into its chip for good. The firmware adapts to it, and an update can't change it.</p>
-      <div id="b-board" aria-live="polite"></div>
-      <div class="tools" style="margin-top:12px"><button id="b-check">Check this board</button><span style="flex:1"></span><button id="b-forget" hidden>Forget the access token</button></div>
+      <h2><span class="nov1">Hardware ID</span><span class="onlyv1">Serial list</span></h2>
+      <p class="sub nov1" style="margin:0 0 14px">Which board this is: device, PCB revision and serial number, burned into its chip for good. The firmware adapts to it, and an update can't change it.</p>
+      <div id="b-board" class="nov1" aria-live="polite"></div>
+      <div class="tools" style="margin-top:12px"><button id="b-check" class="nov1">Check this board</button><span style="flex:1"></span><button id="b-forget" hidden>Forget the access token</button></div>
       <dialog id="b-burn" aria-labelledby="b-ask"></dialog>
       <div class="msg" id="b-msg" role="status"></div>
       <div id="b-list"></div>
@@ -1281,7 +1308,7 @@ svg.beamdial .mic{fill:var(--ink)}
   </div>
 
   <div role="tabpanel" id="p-tests" aria-labelledby="t-tests" hidden>
-    <div class="panel connectbox">
+    <div class="panel connectbox nov1">
       <h2>Self-test</h2>
       <p class="sub" style="margin:0 0 14px">Tests the whole unit: every chip, button, LED and port, where each input goes, that every audio block still does its job inside its time, how much echo the cancellers remove, and that the two-mic beam turns. Run it after every firmware change. Settings on the unit stay as they are.</p>
       <div class="full"><div><b>Full test</b> <small>about 10 minutes, guided</small><p>Everything below in one go, in the order that needs the fewest cable changes. It tells you what to plug in or press, and asks when you need to look or listen.</p></div><button class="go" data-run="full">Start full test</button></div>
@@ -1290,20 +1317,20 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="tools" style="margin-top:14px"><button data-run="quick">Audio self-tests only (about 35 s)</button><button id="x-demo">Show a sample run</button><span style="flex:1"></span><button id="x-copy" disabled>Copy text</button><button id="x-save" disabled>Save text</button><button class="go" id="x-pdf" disabled>Save as PDF</button></div>
       <div class="msg" id="x-msg" role="status"></div>
     </div>
-    <div id="x-results" hidden>
+    <div id="x-results" class="nov1" hidden>
       <div id="x-print"><b>Echo Products · unit test report</b><span id="x-printline"></span></div>
       <div class="panel now" id="x-now" hidden aria-live="polite"></div>
       <div class="panel verdict" id="x-verdict" role="status"></div>
       <div class="tiles" id="x-tiles"></div>
       <div id="x-detail"></div>
     </div>
-    <details id="v1t">
-      <summary>Echo Phone V1</summary>
-      <div class="panel recov" id="vt-start">
-        <p>Tests a V1 phone while it's running: its chips, lights, buttons, speaker, ring and talking. It takes about 3 minutes, and the phone restarts a few times. Nothing on it is changed.</p>
+    <section id="v1t" aria-label="Echo Phone V1">
+      <div class="panel connectbox onlyv1" id="vt-start">
+        <h2>Self-test</h2>
+        <p class="sub" style="margin:0 0 14px">Tests this V1 phone while it's running: its chips, lights, buttons, speaker, ring and talking. It takes about 3 minutes, and the phone restarts a few times. Nothing on it is changed.</p>
+        <p class="noserial">The headset can't be tested this way, because the adapter is in its connector. With a serial adapter on the header inside the case it can: <b>How to connect an Echo Phone V1</b>, on the Update tab when nothing is connected.</p>
         <label class="vtother"><input type="checkbox" id="vt-other" checked> Another phone is connected to the cave line, to talk and ring with</label>
-        <div class="full"><div><b>Over UPDI</b><p>The phone stays closed, and any firmware will do. Plug the plain Adafruit UPDI Friend, set to 3V, into K2. <b class="in">Not the High Voltage one.</b> The headset can't be tested, because the adapter is in its connector.</p></div><button class="go" data-vt="updi">Test over UPDI</button></div>
-        <div class="full"><div><b>Over serial</b><p>Tests the headset too, because K2 stays free. Open the case and connect a 3.3 V serial adapter to the header inside: ground to ground, and its RX and TX crossed over. The phone needs firmware 1.1.2-beta.1 or later.</p></div><button class="go" data-vt="serial">Test over serial</button></div>
+        <div class="row" style="margin-top:14px"><button class="go" id="vt-go">Start the test</button></div>
       </div>
       <div id="vt-results" hidden>
         <div class="panel now" id="vt-now" hidden aria-live="polite"></div>
@@ -1312,7 +1339,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <div class="tools" id="vt-tools" style="margin-top:14px" hidden><button id="vt-copy">Copy text</button><button class="go" id="vt-pdf">Save as PDF</button></div>
         <div class="msg" id="vt-msg" role="status"></div>
       </div>
-    </details>
+    </section>
   </div>
 
   <details>
@@ -1320,7 +1347,7 @@ svg.beamdial .mic{fill:var(--ink)}
     <pre id="log"></pre>
   </details>
 
-  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers. Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.<div id="offline"><span id="offline-msg"></span></div></footer>
+  <footer>Echo Bridge and Echo Phone are made by the Schweighart Brothers.<span class="nov1"> Updates are written to a spare slot and only kept once the unit has started up and checked its own hardware.</span><div id="offline"><span id="offline-msg"></span></div></footer>
 </main>
 
 <script>
