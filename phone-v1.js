@@ -283,9 +283,9 @@ export function initPhoneV1(log, hooks) {
     name = await withChip(async (u) => (await u.writeName(want), u.readName()));
     show();
     if (name !== want) throw new Error("the name doesn't read back right. Save it again");
-    // The firmware that says it: 1.1.2-beta.7 on.
+    // The firmware that says it: 1.2.0 on, and its test versions from 1.1.2-beta.7.
     const old = !known?.version || /^1\.(0|1\.[01])\b|^1\.1\.2-beta\.[1-6]$/.test(known.version);
-    nameMsg(old ? "Saved on the phone. It tells the others on the cave line once it has firmware 1.1.2-beta.7 or later: see the Update tab." : want ? "Saved on the phone. It restarted, and tells the others on the cave line in a few seconds." : "Saved on the phone. It uses its serial number again.", old ? "note" : "ok");
+    nameMsg(old ? "Saved on the phone. It tells the others on the cave line once it has firmware 1.2.0 or later: see the Update tab." : want ? "Saved on the phone. It restarted, and tells the others on the cave line in a few seconds." : "Saved on the phone. It uses its serial number again.", old ? "note" : "ok");
   }, nameMsg));
 
   async function loadList() {

@@ -390,7 +390,7 @@ async function connect() {
     if (!info) {
       await link.close();
       link = null;
-      if (!own) return msg1("Nothing answers on this adapter. On an Echo Phone V1's header it needs firmware 1.1.2-beta.1 or later, on a V2's the debug port switched on. Check that the unit is on, and try the RX and TX wires the other way round.", "bad");
+      if (!own) return msg1("Nothing answers on this adapter. On an Echo Phone V1's header it needs firmware 1.2.0 or later, on a V2's the debug port switched on. Check that the unit is on, and try the RX and TX wires the other way round.", "bad");
       // The same USB chip is on serial adapters too.
       if (port.getInfo().usbVendorId === 0x10c4 && (await connectV1(port, true))) return;
       msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");

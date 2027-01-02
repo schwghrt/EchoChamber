@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "1.2.0",
+      "notes": "On the cave network: the phone shows up on the map by name, with its firmware, battery, volumes and sidetone, and Bridges go quiet before it rings. You can name it and test it from Echo Chamber. A stuck Ring or Talk button lets go by itself, and the pops around Talk are gone.",
+      "files": {
+        "A": "EchoPhoneV1A-1.2.0.bin",
+        "B": "EchoPhoneV1B-1.2.0.bin"
+      }
+    },
+    {
       "version": "1.1.2-beta.10",
       "beta": true,
       "notes": "For testing: the phone says its name and version 2 seconds after every talk, so they show up right away on Echo Chamber.",
@@ -34,15 +42,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.1.2-beta.7.bin",
         "B": "EchoPhoneV1B-1.1.2-beta.7.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.6",
-      "beta": true,
-      "notes": "For testing: letting go of Talk shouldn't pop on the line any more. The phone fades its line output before it switches it.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.6.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.6.bin"
       }
     },
     {

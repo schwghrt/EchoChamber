@@ -7,7 +7,7 @@
 // the end). A legacy phone sends no data, so it's only known by its voice: speech
 // on the line while no unit says it's talking, or a ring no unit announced (Sam,
 // 2026-12-31: "someone" and a legacy phone are the same thing). That can't tell one from two, so
-// there's one icon for all of them. An Echo Phone V1 with firmware before 1.1.2 is one of them.
+// there's one icon for all of them. An Echo Phone V1 with firmware before 1.2.0 is one of them.
 
 import { deviceIcon } from "./icons.js";
 
@@ -108,7 +108,7 @@ function doing(u, now) {
 }
 const PORTS = [["radio", "radio"], ["phone", "cell phone"], ["hs", "headset"]];
 function facts(u) {
-  if (u.dev === "legacy") return `<small>Known only by its voice or ring. It may be more than one, or an Echo Phone V1 with firmware older than 1.1.2.</small>`;
+  if (u.dev === "legacy") return `<small>Known only by its voice or ring. It may be more than one, or an Echo Phone V1 with firmware older than 1.2.0.</small>`;
   const plugged = PORTS.filter(([k]) => u.plug?.[k]).map(([, name]) => name).join(", ");
   const b = u.batt;
   return (b ? `<span class="gbat${b.pct <= 10 ? " crit" : b.pct <= 20 ? " low" : ""}"><i><u style="width:${b.pct}%"></u></i>${b.pct} %${b.charging ? ", charging" : ""}</span>` : "") +

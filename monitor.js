@@ -1183,7 +1183,7 @@ function startDemo() {
     { id: "EP-7A12", dev: "EchoPhoneV2", db: -52, pct: 38 },
     { id: "EB-90D4", dev: "EchoBridgeV2", db: -63, pct: 91 },
   ];
-  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "Phone SN07", fw: "1.1.2" }; // HELLO, RING before and after it rings, AUDIO when it starts and stops talking, then BATTERY
+  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "Phone SN07", fw: "1.2.0" }; // HELLO, RING before and after it rings, AUDIO when it starts and stops talking, then BATTERY
   const zz = sleepSample();
   const ww = powerSample((msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
   const ff = (msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));

@@ -255,7 +255,7 @@ function problem(m) {
   return portBusy(m) || (/^(no answer|the signal|the adapter was|the phone's I2C)/.test(m)
     ? sentence(m) + " Check the cable and the battery. If the phone stays silent, take its battery out for a moment, then start again." : sentence(m));
 }
-const noSerial = (m) => portBusy(m) || (/^no answer/.test(m) ? "The phone doesn't answer on the serial header. It needs firmware 1.1.2-beta.1 or later, from the Update tab. If it has that, check that the adapter is a 3.3 V one, and try its RX and TX wires the other way round." : sentence(m));
+const noSerial = (m) => portBusy(m) || (/^no answer/.test(m) ? "The phone doesn't answer on the serial header. It needs firmware 1.2.0 or later, from the Update tab. If it has that, check that the adapter is a 3.3 V one, and try its RX and TX wires the other way round." : sentence(m));
 
 // ---------------------------------------------------------------- drawing
 function draw() {
