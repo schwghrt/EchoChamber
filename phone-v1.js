@@ -35,6 +35,8 @@ export function named(t) {
   return what + (t.rev ? `, for revision ${t.rev}` : "");
 }
 
+export const PORT_TAKEN = "Something else has the adapter's port open: another Echo Chamber tab, or a program such as the Arduino IDE. Disconnect it there, then try again.";
+
 // hooks: changed() = what it is or if it's busy, gone(why) = the adapter was unplugged, reading(f) =
 // how far, seen(serial, version) = a phone with a label and its firmware.
 export function initPhoneV1(log, hooks) {
@@ -55,9 +57,34 @@ export function initPhoneV1(log, hooks) {
   const unit = () => (label ? `Echo Phone V1 ${sn(label.serial)}` : "The phone");
   const board = () => label?.rev || $("v1-rev").value;
 
+  // While a phone is connected the page keeps its adapter's port, like a V2's: other tabs and programs
+  // can't take it, and the browser's tab shows it. Nothing is sent then. Each job opens the port its
+  // own way, so it's let go just before (freePort) and taken again right after (keepPort).
+  let kept = null, turn = Promise.resolve(); // one after the other
+  function keepPort() {
+    return (turn = turn.then(async () => {
+      if (kept || !on || busy || lost) return;
+      const p = port;
+      try {
+        await p.open({ baudRate: BAUD });
+        kept = p;
+      } catch (e) {
+        log("(can't keep the adapter's port: " + e.message + ")");
+      }
+    }));
+  }
+  function freePort() {
+    return (turn = turn.then(async () => {
+      const p = kept;
+      kept = null;
+      await p?.close().catch(() => {});
+    }));
+  }
+
   // Opens the chip, does the job, lets the phone run again whatever happened.
   async function withChip(job, first = false) {
     const wire = new Wire(port), u = new Updi(wire, log);
+    await freePort();
     await wire.open(BAUD);
     let open = false;
     try {
@@ -72,7 +99,7 @@ export function initPhoneV1(log, hooks) {
   }
   function explain(e) {
     log("(Echo Phone V1: " + e.message + ")");
-    return /open serial port|open the port|already open/i.test(e.message) ? "The adapter's port can't be opened. Close any other program that uses it, such as the Arduino IDE."
+    return /open serial port|open the port|already open/i.test(e.message) ? PORT_TAKEN
       : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector?")
       : e.message[0].toUpperCase() + e.message.slice(1) + ".";
   }
@@ -86,6 +113,7 @@ export function initPhoneV1(log, hooks) {
   function letGo(why = "") {
     busy = false;
     if (lost) gone(why);
+    keepPort();
     draw();
   }
   function gone(why) {
@@ -93,6 +121,7 @@ export function initPhoneV1(log, hooks) {
     hooks.gone(why);
   }
   function forget() {
+    freePort();
     port = onChip = label = known = chip = null;
     name = "";
     lost = serial = on = false;
@@ -138,6 +167,7 @@ export function initPhoneV1(log, hooks) {
   // Without stopping it. Firmware that answers there has its tag near the start.
   async function readSerial() {
     const l = new SerialLink(port);
+    await freePort();
     await l.open();
     try {
       gotLabel(await l.read(0x1300, 32));
@@ -350,7 +380,8 @@ export function initPhoneV1(log, hooks) {
   loadList();
   return {
     connect, hold, letGo, card,
-    disconnect: forget,
+    disconnect: () => (forget(), turn),
+    freePort,
     unplugged: () => (busy ? (lost = true) : gone("")),
     get on() { return on; },
     get port() { return port; },

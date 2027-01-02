@@ -4,7 +4,7 @@
 // connected with.
 import { CHIP, OSC_20MHZ, firmwareTag, isBlank } from "./updi.js";
 import { PhoneV1, SerialLink, UpdiLink } from "./link-v1.js";
-import { identify, named } from "./phone-v1.js";
+import { PORT_TAKEN, identify, named } from "./phone-v1.js";
 import { decodeId, idName, sn } from "./hwid.js";
 
 const $ = (id) => document.getElementById(id);
@@ -227,6 +227,7 @@ async function start() {
     draw();
     r.link = serial ? new SerialLink(port) : new UpdiLink(port, log);
     r.phone = new PhoneV1(r.link);
+    await v1.freePort();
     await r.link.open();
     open = true;
     for (const s of r.steps) {
@@ -249,7 +250,7 @@ async function start() {
   }
 }
 const sentence = (s) => s[0].toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".");
-const portBusy = (m) => /open serial port|open the port|already open/i.test(m) && "The adapter's port can't be opened. Close any other program that uses it, such as the Arduino IDE.";
+const portBusy = (m) => /open serial port|open the port|already open/i.test(m) && PORT_TAKEN;
 function problem(m) {
   return portBusy(m) || (/^(no answer|the signal|the adapter was|the phone's I2C)/.test(m)
     ? sentence(m) + " Check the cable and the battery. If the phone stays silent, take its battery out for a moment, then start again." : sentence(m));

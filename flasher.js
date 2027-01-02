@@ -420,7 +420,7 @@ async function connect() {
     noteFirmware();
   } catch (e) {
     if (!link) return msg1(e.message, "bad"); // the V1's words
-    msg1("Couldn't open the port: " + e.message + ". Close any other program using it (serial monitor, PlatformIO) and try again.", "bad");
+    msg1("Couldn't open the port: " + e.message + ". Another Echo Chamber tab, or a program such as PlatformIO's serial monitor, may have it open. Disconnect it there and try again.", "bad");
   } finally {
     busy = false;
     $("u-connect").disabled = false;
@@ -431,7 +431,7 @@ async function connect() {
 async function disconnect() {
   if (busy || v1?.busy) return;
   if (v1?.on) {
-    v1.disconnect();
+    await v1.disconnect();
     mon?.fitV1(false);
     msg1("");
     return drawUnitBar();
