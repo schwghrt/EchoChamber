@@ -362,6 +362,12 @@ async function connectV1(port, onlySerial) {
   return true;
 }
 
+// For us: which adapter it was, and what it heard.
+function adapterNote(port) {
+  const { usbVendorId: v, usbProductId: p } = port.getInfo(), h = (n) => (n ?? 0).toString(16).padStart(4, "0");
+  return ` (USB ${h(v)}:${h(p)}${v1.heard ? `, ${v1.heard}` : ""})`;
+}
+
 async function connect() {
   if (busy) return;
   msg1("");
@@ -390,7 +396,7 @@ async function connect() {
     if (!info) {
       await link.close();
       link = null;
-      if (!own) return msg1("Nothing answers on this adapter. Is it the UPDI adapter? Then something holds its wire down: check that the phone's battery is in and the cable is all the way in K2. Is it a serial adapter on the header inside the case? A V1 then needs firmware 1.2.0 or later, a V2 its debug port switched on. Or try the RX and TX wires the other way round.", "bad");
+      if (!own) return msg1("Nothing answers on this adapter. Is it the UPDI adapter? Then something holds its wire down: check that the phone's battery is in and the cable is all the way in K2. Is it a serial adapter on the header inside the case? A V1 then needs firmware 1.2.0 or later, a V2 its debug port switched on. Or try the RX and TX wires the other way round." + adapterNote(port), "bad");
       // The same USB chip is on serial adapters too.
       if (port.getInfo().usbVendorId === 0x10c4 && (await connectV1(port, true))) return;
       msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");

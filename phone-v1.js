@@ -188,11 +188,13 @@ export function initPhoneV1(log, hooks) {
 
   // Is there a V1 on this port? false = no, and something else may be. An error = there's a UPDI
   // adapter, but no phone that answers.
+  let heard = ""; // what a UPDI adapter that didn't hear itself got instead, to find out why from a screenshot
   async function connect(p, onlySerial = false) {
     if (!hold()) return false;
     port = p;
     serial = onlySerial;
     let is = false;
+    heard = "";
     try {
       if (!serial) {
         try {
@@ -201,6 +203,7 @@ export function initPhoneV1(log, hooks) {
         } catch (e) {
           // No echo, or not ours: a serial adapter, which has two wires.
           if (!/hear itself|garbled/.test(e.message)) throw new Error(explain(e));
+          heard = e.heard || "";
         }
       }
       if (!is) {
@@ -386,6 +389,7 @@ export function initPhoneV1(log, hooks) {
     get on() { return on; },
     get port() { return port; },
     get serial() { return serial; },
+    get heard() { return heard; },
     get busy() { return busy; },
     get title() { return title(); },
     get text() { return (label ? sn(label.serial) + ", " : "") + (onChip && isBlank(onChip) ? "no firmware" : `firmware ${named(known)}`).replace(/^./, (c) => (label ? c : c.toUpperCase())); },

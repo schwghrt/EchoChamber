@@ -114,8 +114,8 @@ export class Updi {
     this.w.flush();
     await this.w.write(bytes);
     const echo = await this.w.read(bytes.length, 400 + bytes.length);
-    if (echo.length < bytes.length) throw new Error("the adapter doesn't hear itself. Is it a UPDI adapter?");
-    if (hex(echo) !== hex(bytes)) throw new Error("the signal on the programming wire is garbled");
+    const wrong = echo.length < bytes.length ? "the adapter doesn't hear itself. Is it a UPDI adapter?" : hex(echo) !== hex(bytes) ? "the signal on the programming wire is garbled" : "";
+    if (wrong) throw Object.assign(new Error(wrong), { heard: `sent ${hex(bytes)}, heard ${hex(echo) || "nothing"}` });
   }
   async ask(bytes, n) {
     await this.send(bytes);
