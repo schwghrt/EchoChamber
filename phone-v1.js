@@ -117,7 +117,7 @@ export function initPhoneV1(log) {
       $("v1-bar").style.width = "0";
       show();
       if ((fuses[2] & 3) !== OSC_20MHZ) return msg("This phone's chip is set to another clock speed than the firmware needs. Use Burn Bootloader in the Arduino IDE once, then come back.", "bad");
-      msg("Connected.", "ok");
+      msg("The phone answers. This page only holds it while it reads or writes, so you can unplug the cable whenever no bar is moving.", "ok");
       $("v1-rev").value = known?.rev || "";
       await pick();
     });
