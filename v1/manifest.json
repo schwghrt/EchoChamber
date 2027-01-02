@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.3.0-beta.1",
+      "beta": true,
+      "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for ticks when it blinks, and for a pop at the start of a talk.",
+      "files": {
+        "A": "EchoPhoneV1A-1.3.0-beta.1.bin",
+        "B": "EchoPhoneV1B-1.3.0-beta.1.bin"
+      }
+    },
+    {
       "version": "1.2.0",
       "notes": "On the cave network: the phone shows up on the map by name, with its firmware, battery, volumes and sidetone, and Bridges go quiet before it rings. You can name it and test it from Echo Chamber. A stuck Ring or Talk button lets go by itself, and the pops around Talk are gone.",
       "files": {
@@ -33,15 +42,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.1.2-beta.8.bin",
         "B": "EchoPhoneV1B-1.1.2-beta.8.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.7",
-      "beta": true,
-      "notes": "For testing: the phone can have a name, given on the Settings tab. It tells the Bridges.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.7.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.7.bin"
       }
     },
     {
