@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.2.1-beta.4",
+      "beta": true,
+      "notes": "Lights like the V2 devices: a white beam at the start, white and yellow ring waves, white for Talk. A short flash every second while idle.",
+      "files": {
+        "A": "EchoPhoneV1A-1.2.1-beta.4.bin",
+        "B": "EchoPhoneV1B-1.2.1-beta.4.bin"
+      }
+    },
+    {
       "version": "1.2.1-beta.3",
       "beta": true,
       "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for a pop at the start of a talk. A phone without a name calls itself PH007, by its serial number.",
@@ -33,15 +42,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.2.0.bin",
         "B": "EchoPhoneV1B-1.2.0.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.10",
-      "beta": true,
-      "notes": "For testing: the phone says its name and version 2 seconds after every talk, so they show up right away on Echo Chamber.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.10.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.10.bin"
       }
     },
     {

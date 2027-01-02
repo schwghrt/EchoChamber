@@ -10,7 +10,7 @@ import { decodeId, idName, sn } from "./hwid.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const BOOT_MS = 2000; // the phone's start, with its four notes
+const BOOT_MS = 4500; // the phone's start: four notes, and since 1.2.1 a light show of 4.2 s
 const ICON = { pass: "✓", fail: "✕", skip: "–" };
 const stopped = () => Object.assign(new Error("stopped"), { stop: true });
 
