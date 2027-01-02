@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.1.2-beta.6",
+      "beta": true,
+      "notes": "For testing: letting go of Talk shouldn't pop on the line any more. The phone fades its line output before it switches it.",
+      "files": {
+        "A": "EchoPhoneV1A-1.1.2-beta.6.bin",
+        "B": "EchoPhoneV1B-1.1.2-beta.6.bin"
+      }
+    },
+    {
       "version": "1.1.2-beta.5",
       "beta": true,
       "notes": "For testing: data messages from the Bridges no longer turn this phone's volume up, and letting go of Talk sounds once, not twice.",
@@ -34,15 +43,6 @@
       "files": {
         "A": "EchoPhoneV1A-1.1.2-beta.2.bin",
         "B": "EchoPhoneV1B-1.1.2-beta.2.bin"
-      }
-    },
-    {
-      "version": "1.1.2-beta.1",
-      "beta": true,
-      "notes": "Same as 1.1.1, plus Echo Chamber's self-test over the serial header.",
-      "files": {
-        "A": "EchoPhoneV1A-1.1.2-beta.1.bin",
-        "B": "EchoPhoneV1B-1.1.2-beta.1.bin"
       }
     },
     {

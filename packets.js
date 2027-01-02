@@ -533,8 +533,9 @@ export function describeFrame(h) {
   if (h.msg === MSG.BATTERY) {
     const b = decodeBattery(p);
     if (!b) return "battery (too short)";
+    // - = it can't measure that, like most of it on an Echo Phone V1.
     const bits = [b.present ? "cell" : "NO CELL", b.charging && "charging", b.usb && "USB", b.full && "full", b.fault && `FAULTS 0x${b.faults.toString(16)}`].filter(Boolean);
-    return `${b.pct ?? "?"} %, ${b.mv ?? "?"} mV, ${b.ma ?? "?"} mA, ${b.tempC ?? "?"} °C, ${b.remMah ?? "?"}/${b.fullMah ?? "?"} mAh, ${bits.join(", ")}`;
+    return `${b.pct ?? "-"} %, ${b.mv ?? "-"} mV, ${b.ma ?? "-"} mA, ${b.tempC ?? "-"} °C, ${b.remMah ?? "-"}/${b.fullMah || "-"} mAh, ${bits.join(", ")}`;
   }
   if (h.msg === MSG.AUDIO) {
     const a = decodeAudio(p);
@@ -559,7 +560,7 @@ export function describeFrame(h) {
   }
   if (h.msg === MSG.POWER_USE) {
     const r = decodePowerUse(p);
-    return r ? `run ${r.n}: ${(r.uAh / 1000).toFixed(1)} mAh in ${(r.ms / 60000).toFixed(0)} min${r.live ? `, now ${r.ma ?? "?"} mA` : ""}` : "power use (too short)";
+    return r ? `run ${r.n}: ${(r.uAh / 1000).toFixed(1)} mAh in ${(r.ms / 60000).toFixed(0)} min${r.live ? `, now ${r.ma ?? "-"} mA` : ""}` : "power use (too short)";
   }
   if (h.msg === MSG.SLEEP_LOG) {
     const e = decodeSleepLog(p);
