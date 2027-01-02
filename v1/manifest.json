@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.2.1-beta.5",
+      "beta": true,
+      "notes": "White headset and speaker icons, except while setting the volume. The rest is as in beta.4: a white beam at the start, white and yellow ring waves, white for Talk, a short flash every second while idle.",
+      "files": {
+        "A": "EchoPhoneV1A-1.2.1-beta.5.bin",
+        "B": "EchoPhoneV1B-1.2.1-beta.5.bin"
+      }
+    },
+    {
       "version": "1.2.1-beta.4",
       "beta": true,
       "notes": "Lights like the V2 devices: a white beam at the start, white and yellow ring waves, white for Talk. A short flash every second while idle.",
