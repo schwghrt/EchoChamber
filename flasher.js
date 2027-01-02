@@ -405,7 +405,7 @@ async function connect() {
     if (onlyIds(info)) {
       showDevice();
       noteFirmware();
-      return msg1("Dev board connected. It only does the Hardware ID tab.", "ok");
+      return msg1("Dev board connected. It only does the Hardware ID tab, under Debug.", "ok");
     }
     if (!DEVICES[boardOf(info)]) {
       msg1(idOf(info) ? `This is an ${idName(idOf(info))}. This page has no firmware for it yet.` : info.hwwait ? "The firmware on this unit is for a different ESP32 module, and the board has no hardware ID that says which one it needs. Use the Recovery install on the Update tab." : `This unit reports "${info.device}", which this page doesn't know.`, "bad");

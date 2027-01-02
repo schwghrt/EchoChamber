@@ -1035,6 +1035,7 @@ export function initMonitor(hooks) {
   initTranscript({ ...hooks, nameOf, localName: () => localLabel });
   initTerminal(hooks, (text) => save(`echo-terminal-${stamp()}.txt`, text));
   for (const t of TABS) $("t-" + t).addEventListener("click", () => selectTab(t));
+  $("t-debug").addEventListener("click", openDebug);
   for (const b of document.querySelectorAll("#p-home [data-tab]"))
     b.addEventListener("click", () => (selectTab(b.dataset.tab), $("t-" + b.dataset.tab).focus()));
   $("l-read").addEventListener("click", readLog);
@@ -1103,9 +1104,20 @@ function fitV1(on, serial) {
   b.toggle("v1serial", on && serial);
 }
 
+// Debug opens the one of its tabs that was open last. With a V1 only some of them are there.
+const isDebug = (t) => $("debugtabs").contains($("t-" + t));
+let lastDebug = "monitor";
+function openDebug() {
+  const gone = (t) => document.body.classList.contains("v1phone") && $("t-" + t).classList.contains("nov1");
+  if (!isDebug(tab)) selectTab(gone(lastDebug) ? TABS.find((t) => isDebug(t) && !gone(t)) : lastDebug);
+}
+
 async function selectTab(t) {
   if (t === tab) return;
   tab = t;
+  if (isDebug(t)) lastDebug = t;
+  $("debugtabs").hidden = !isDebug(t);
+  $("t-debug").setAttribute("aria-selected", String(isDebug(t)));
   for (const x of TABS) {
     $("t-" + x).setAttribute("aria-selected", String(x === t));
     $("p-" + x).hidden = x !== t;

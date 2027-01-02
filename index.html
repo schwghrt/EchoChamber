@@ -109,11 +109,11 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .tabs{margin:0 0 18px}
 .tabs>div{display:flex;align-items:center;overflow-x:auto;gap:4px;border-bottom:1px solid var(--line)}
 @media (min-width:601px){.tabs>div{flex-wrap:wrap}}
-.tabs .debug span{flex:none;font:600 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--clay);margin:0 8px 0 14px}
+.tabs>div[hidden]{display:none}
 .tabs .debug button{font-size:14px;font-weight:500;padding:8px 9px;min-height:40px}
 .tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;min-height:44px;color:var(--mute)}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
-@media (max-width:600px){.tabs>div{gap:0}.tabs button{padding:10px 9px}.tabs .debug span{margin-left:9px}}
+@media (max-width:600px){.tabs>div{gap:0}.tabs button{padding:10px 9px}}
 /* Monitor */
 .bar i.busy{width:30%!important;animation:slide 1.2s ease-in-out infinite alternate}
 @keyframes slide{from{margin-left:0}to{margin-left:70%}}
@@ -650,18 +650,18 @@ svg.beamdial .mic{fill:var(--ink)}
     <div class="msg" id="u-msg" role="status"></div>
   </div>
 
-  <!-- Two rows (Sam, 2026-12-28): what everyone uses, then the views for finding out what a unit does. -->
-  <nav class="tabs" role="tablist" aria-label="Echo Chamber">
-    <div role="presentation">
+  <!-- What everyone uses, and behind Debug a second row with the views for finding out what a unit does (Sam, 2026-12-28 and 2027-01-02). -->
+  <nav class="tabs" aria-label="Echo Chamber">
+    <div role="tablist" aria-label="Main">
       <button role="tab" id="t-home" aria-controls="p-home" aria-selected="true">Home</button>
       <button role="tab" id="t-update" aria-controls="p-update" aria-selected="false">Update</button>
       <button role="tab" id="t-network" class="nov1" aria-controls="p-network" aria-selected="false">Cave Network</button>
       <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
       <button role="tab" id="t-transcript" class="nov1" aria-controls="p-transcript" aria-selected="false">Transcript</button>
       <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
+      <button role="tab" id="t-debug" aria-controls="debugtabs" aria-selected="false">Debug</button>
     </div>
-    <div class="debug" role="presentation">
-      <span aria-hidden="true">Debug</span>
+    <div class="debug" id="debugtabs" role="tablist" aria-label="Debug" hidden>
       <button role="tab" id="t-monitor" class="nov1" aria-controls="p-monitor" aria-selected="false">Overview</button>
       <button role="tab" id="t-loop" class="nov1" aria-controls="p-loop" aria-selected="false">Main loop</button>
       <button role="tab" id="t-audio" class="nov1" aria-controls="p-audio" aria-selected="false">Audio task</button>
