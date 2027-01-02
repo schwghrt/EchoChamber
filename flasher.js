@@ -339,6 +339,12 @@ function drawUnitBar() {
   $("u-disconnect").disabled = busy;
 }
 
+function showV1() {
+  $("v1").open = true;
+  $("v1").scrollIntoView({ block: "center" });
+}
+$("to-v1").onclick = (e) => (e.preventDefault(), showV1());
+
 async function connect() {
   if (busy) return;
   msg1("");
@@ -360,6 +366,13 @@ async function connect() {
     if (!info) {
       await link.close();
       link = null;
+      if (![0x10c4, 0x303a].includes(port.getInfo().usbVendorId)) {
+        // Not a V2 device's own USB: a serial adapter, most likely the one for an Echo Phone V1
+        // (Sam pressed this button for it, 2027-01-01).
+        $("t-update").click();
+        showV1();
+        return msg1("No V2 device answers on this adapter. For an Echo Phone V1, use “Connect to the V1 phone” further down on the Update tab.", "bad");
+      }
       msg1("No answer. Make sure the unit is on (press a button to wake it) and try again. A unit that has never had this updater needs one Recovery install (below).", "bad");
       return;
     }
