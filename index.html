@@ -81,9 +81,9 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .home ul,.home ol{padding-left:20px}.home li{margin-bottom:6px}.home li b,.home p b{color:var(--ink)}
 .home h2{margin-top:0}.home h3{font:600 16px Inter,sans-serif;margin:16px 0 6px}
 .home img{display:block;margin-bottom:14px;border-radius:16px}
-.home .v1how{grid-column:1/-1}.home .v1how>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 32px}.home .v1how h3{margin-top:0}
+.home .v1how{grid-column:1/-1}
 /* Three side by side where they fit (Sam, 2027-01-02), else the V1's goes below the other two. The columns stay when a unit is connected and the V1's is gone. */
-@media screen and (min-width:1120px){main:not(.wide)>#p-home{max-width:1240px}.home{grid-template-columns:repeat(3,minmax(0,1fr))}.home .v1how{grid-column:auto}.home .v1how h3{margin-top:14px}}
+@media screen and (min-width:1120px){main:not(.wide)>#p-home{max-width:1240px}.home{grid-template-columns:repeat(3,minmax(0,1fr))}.home .v1how{grid-column:auto}}
 .home .small{font-size:14px;margin:0;padding-top:14px;border-top:1px solid var(--line)}
 .go2{display:grid;gap:8px}
 .go2 button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;text-align:left;align-items:baseline;padding:10px 14px}
@@ -640,7 +640,7 @@ svg.beamdial .mic{fill:var(--ink)}
   </header>
 
   <h1>Echo Chamber</h1>
-  <p class="sub">Firmware updates, a live view and a self-test for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable, or an Echo Phone V1 with its UPDI adapter.</p>
+  <p class="sub">Firmware updates, a live view and a self-test for the Echo Bridge and Echo Phone. Plug the unit into this computer with a USB cable, or an Echo Phone V1 with the Echo Connect.</p>
 
   <div class="warn" id="nosupport" hidden>This browser can't talk to USB devices. Open this page in <b>Chrome</b> or <b>Edge</b> on a Windows, Mac, Linux or ChromeOS computer.</div>
 
@@ -717,20 +717,13 @@ svg.beamdial .mic{fill:var(--ink)}
       <!-- Sam, 2027-01-01: the Home page needs a V1 block. The only place with these steps: #to-v1 on the Update tab comes here. -->
       <section class="panel v1how nov1" id="h-v1" aria-labelledby="h-v1-t">
         <h2 id="h-v1-t">Connect an Echo Phone V1</h2>
-        <p>The V1 has no USB. It connects through its K2 connector, the one for the headset, with a small adapter: the Adafruit UPDI Friend.</p>
-        <div>
-          <ol>
-            <li>Set the UPDI Friend's switch to <b>3V</b> and plug it into this computer.</li>
-            <li>Leave the phone's battery in. The cable needs only ground and UPDI.</li>
-            <li>Plug the programming cable into the phone's K2 connector.</li>
-            <li>Press <b>Connect</b>, above, and pick the adapter. The page then shows what it can do with a V1: update it, name it and test it.</li>
-          </ol>
-          <div>
-            <p><b>Not the High Voltage UPDI Friend.</b> It can put 12 V on the K2 connector when this page opens it.</p>
-            <h3>To test the headset too</h3>
-            <p>The adapter takes the headset's place, so use the header inside the case instead, with a 3.3 V serial adapter: ground to ground, RX and TX crossed over. That needs firmware 1.2.0 or later, and can't update the phone.</p>
-          </div>
-        </div>
+        <ol>
+          <li>Insert a battery into the Echo Phone V1.</li>
+          <li>Insert the Echo Connect's USB cord into the computer.</li>
+          <li>Insert the Echo Connect's cable into the Echo Phone's smaller K1 port.</li>
+          <li>Press <b>Connect</b>, above, and pick the adapter.</li>
+        </ol>
+        <p>The page then shows what it can do with a V1: update it, name it and test it.</p>
       </section>
     </div>
   </div>
@@ -796,7 +789,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <h2>Connected</h2>
         <div id="v1-dev"></div>
         <p class="noserial" style="margin-top:12px">This page only holds the phone while it reads or writes. In between it works as usual, and you can move the cable to another V1.</p>
-        <p class="onlyserial" style="margin-top:12px">It's connected through the header inside its case, which can only test it. To put firmware on it, press Disconnect, plug the UPDI adapter into K2, and connect again.</p>
+        <p class="onlyserial" style="margin-top:12px">It's connected through the header inside its case, which can only test it. To put firmware on it, press Disconnect, plug the Echo Connect into the K1 port, and connect again.</p>
         <div class="row"><button id="v1-again">Read it again, or another V1</button></div>
         <div class="msg" id="v1-msg" role="status"></div>
       </div>
@@ -1142,7 +1135,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-hwid" aria-labelledby="t-hwid" hidden>
     <div class="panel connectbox onlyv1" id="v1-label" style="margin-bottom:18px">
       <h2 id="v1-lsum">Give this phone an ID label</h2>
-      <p class="sub onlyserial" style="margin:0">The label can only be written with the UPDI adapter in K2.</p>
+      <p class="sub onlyserial" style="margin:0">The label can only be written with the Echo Connect.</p>
       <p class="sub noserial" style="margin:0 0 14px">The label is saved in the phone's chip and survives updates. From then on this page knows the phone and picks its firmware. You can change the label later.</p>
       <form id="v1-idform" class="noserial">
         <div class="bform">
@@ -1237,7 +1230,7 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-settings" aria-labelledby="t-settings" hidden>
     <div class="panel connectbox">
       <h2>Settings</h2>
-      <p class="sub onlyv1 onlyserial" style="margin:0">The name can only be changed with the UPDI adapter in K2.</p>
+      <p class="sub onlyv1 onlyserial" style="margin:0">The name can only be changed with the Echo Connect.</p>
       <form class="setting rename onlyv1 noserial" id="v1-nform" style="margin-top:12px">
         <h3>Name</h3>
         <p class="sub">Shown at the top of this page, and to the Bridges on the cave line. It stays through updates. Leave it empty to use the phone's serial number.</p>
@@ -1342,7 +1335,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="panel connectbox onlyv1" id="vt-start">
         <h2>Self-test</h2>
         <p class="sub" style="margin:0 0 14px">Tests this V1 phone while it's running: its chips, lights, buttons, speaker, ring and talking. It takes about 3 minutes, and the phone restarts a few times. Nothing on it is changed.</p>
-        <p class="noserial">The headset can't be tested this way, because the adapter is in its connector. With a serial adapter on the header inside the case it can: <b>Connect an Echo Phone V1</b>, on the Home tab when nothing is connected.</p>
+        <p class="noserial">The headset can't be tested this way, because the Echo Connect is in its port.</p>
         <label class="vtother"><input type="checkbox" id="vt-other" checked> Another phone is connected to the cave line, to talk and ring with</label>
         <div class="row" style="margin-top:14px"><button class="go" id="vt-go">Start the test</button></div>
       </div>

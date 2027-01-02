@@ -61,7 +61,7 @@ async function chips(r) {
   const c = await r.phone.clock(), off = c && c.ratio - c.factory, pct = (x) => `${(Math.round(1000 * x) / 10 || 0).toLocaleString("en", { signDisplay: "exceptZero", minimumFractionDigits: 1 })} %`;
   const good = Math.abs(off) <= 0.0075;
   if (c && c.unsure <= 0.01) r.add("Clock", good, `${pct(c.ratio)}, ${pct(off)} after the factory's correction. ${good ? "Close enough" : "Too far off"} for its messages on the cave line (0.7 %)`);
-  else r.skip("Clock", "couldn't be measured: the adapter answers too slowly");
+  else r.skip("Clock", "couldn't be measured: the answers come too slowly");
   const p = await r.phone.pins();
   const stuck = [p.ring && "Ring", p.talk && "Talk"].filter(Boolean);
   r.add("Buttons at rest", !stuck.length, stuck.length ? `${stuck.join(" and ")} read${stuck.length > 1 ? "" : "s"} as pressed with nobody pressing` : "neither is stuck");
@@ -69,7 +69,7 @@ async function chips(r) {
   r.add("Ring generator at rest", !p.ringOn, p.ringOn ? "is on all the time" : "off");
   // With the adapter in K2 the phone may take it for a headset, and then mutes its speaker.
   r.adapterIsHeadset = !r.serial && r.rev === "B" && p.headset;
-  if (r.serial && r.rev === "B") r.add("Headset detector at rest", !p.headset, p.headset ? "says there's a headset in K2. If it's empty, the detector is stuck" : "says K2 is empty");
+  if (r.serial && r.rev === "B") r.add("Headset detector at rest", !p.headset, p.headset ? "says there's a headset in the K1 port. If it's empty, the detector is stuck" : "says the K1 port is empty");
 }
 
 async function lights(r) {
@@ -120,7 +120,7 @@ async function talk(r) {
 }
 
 async function listen(r) {
-  if (r.adapterIsHeadset) return r.skip("Cave line to the speaker", "can't be tested this way: the phone takes the adapter for a headset and mutes its speaker");
+  if (r.adapterIsHeadset) return r.skip("Cave line to the speaker", "can't be tested this way: the phone takes the Echo Connect for a headset and mutes its speaker");
   r.said("Cave line to the speaker", await r.ask("Have someone talk on the other phone. Do you hear them here?", "From this phone's speaker. Don't press Talk here."), "heard", "the other phone wasn't heard");
 }
 
@@ -134,10 +134,10 @@ async function rung(r) {
 async function headset(r) {
   const sense = r.rev === "B";
   if (sense) {
-    const inn = await r.watch("Plug a headset into K2", "", (p) => p.headset);
+    const inn = await r.watch("Plug a headset into the K1 port", "", (p) => p.headset);
     if (inn === "skip") return ["Headset detector", "Headset's sound", "Headset's talk button"].forEach((n) => r.skip(n));
     r.add("Headset detector", inn, inn ? "sees it" : "doesn't see the headset");
-  } else if ((await r.ask("Plug a headset into K2", "This board can't tell by itself that one is plugged in.", { yes: "It's in", no: null })) === "skip") return r.skip("Headset");
+  } else if ((await r.ask("Plug a headset into the K1 port", "This board can't tell by itself that one is plugged in.", { yes: "It's in", no: null })) === "skip") return r.skip("Headset");
   await sleep(300);
   r.said("Headset's sound", await notes(r, "Did you hear the four notes in the headset?", "The phone just restarted. The speaker plays them too: listen in the headset."), "plays the starting notes", "no starting notes heard");
   const held = await r.watch("Press the headset's talk button", "", (p) => p.talk);
@@ -288,9 +288,9 @@ function draw() {
   $("vt-list").hidden = !h;
   $("vt-tools").hidden = r.busy || !r.results.length;
 }
-const about = (r) => `${r.label ? idName(r.label) + " " + sn("phone", r.label.serial) : "Echo Phone V1"}${r.fw ? ", firmware " + named(r.fw) : ""} · over ${r.serial ? "the serial header" : "UPDI"} · ${(r.ended || r.started).toLocaleString()}`;
+const about = (r) => `${r.label ? idName(r.label) + " " + sn("phone", r.label.serial) : "Echo Phone V1"}${r.fw ? ", firmware " + named(r.fw) : ""} · over ${r.serial ? "the serial header" : "the Echo Connect"} · ${(r.ended || r.started).toLocaleString()}`;
 function untested(r) {
-  const not = [!r.serial && "the headset, because the adapter was in its connector", !r.other && "everything that needs another phone on the cave line"].filter(Boolean);
+  const not = [!r.serial && "the headset, because the Echo Connect was in its port", !r.other && "everything that needs another phone on the cave line"].filter(Boolean);
   return not.length ? `Not tested: ${not.join(", and ")}.` : "";
 }
 function report() {

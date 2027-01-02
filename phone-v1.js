@@ -35,7 +35,7 @@ export function named(t) {
   return what + (t.rev ? `, for revision ${t.rev}` : "");
 }
 
-export const PORT_TAKEN = "Something else has the adapter's port open: another Echo Chamber tab, or a program such as the Arduino IDE. Disconnect it there, then try again.";
+export const PORT_TAKEN = "Something else is using this connection: another Echo Chamber tab, or a program such as the Arduino IDE. Disconnect it there, then try again.";
 
 // hooks: changed() = what it is or if it's busy, gone(why) = the adapter was unplugged, reading(f) =
 // how far, seen(serial, version) = a phone with a label and its firmware.
@@ -100,7 +100,7 @@ export function initPhoneV1(log, hooks) {
   function explain(e) {
     log("(Echo Phone V1: " + e.message + ")");
     return /open serial port|open the port|already open/i.test(e.message) ? PORT_TAKEN
-      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the cable all the way in the K2 connector?")
+      : /^(no answer|the signal)/.test(e.message) ? (serial ? "The phone doesn't answer on the serial header. Is its battery in?" : "The phone doesn't answer. Is its battery in, and the Echo Connect's cable all the way in its smaller K1 port?")
       : e.message[0].toUpperCase() + e.message.slice(1) + ".";
   }
   // One thing at a time. An adapter that's unplugged meanwhile is noticed when it's over.
