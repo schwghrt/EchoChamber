@@ -221,6 +221,8 @@ export function decodeHello(p) {
   // Custom unit name (bytes 29-48), only from firmware since 2026-12-18.
   let label = "";
   for (let i = 29; i < 49 && i < p.length && p[i]; i++) label += String.fromCharCode(p[i]);
+  // A V1 without a name of its own says "Phone SN07". The page writes serial numbers with three digits.
+  label = label.replace(/^(Phone SN)(\d{1,2})$/, (_, a, n) => a + n.padStart(3, "0"));
   return { busVer: p[0], msgs: v.getUint32(1, true) >>> 0, fw, build: v.getUint32(25, true), label };
 }
 

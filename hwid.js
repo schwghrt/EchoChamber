@@ -90,7 +90,7 @@ export const revName = (rev, variant = 0) => (rev || "-") + (+variant || "");
 // unit with no ID in its chip, typed in (Sam, 2026-12-31). use, sold_to, sold_date and
 // note are in the list only, never in the chip.
 // Bridges and Phones count for themselves, across hardware versions: there is a Bridge
-// SN01 and a Phone SN01. Dev boards, for trying this out, never use up a real number. A number is never used again, whatever its status.
+// SN001 and a Phone SN001. Dev boards, for trying this out, never use up a real number. A number is never used again, whatever its status.
 export const COLUMNS = ["serial", "type", "version", "rev", "date", "batch", "variant", "use", "status", "mac", "sold_to", "sold_date", "first_fw", "fw", "fw_date", "note"];
 const LATER = ["sold_to", "sold_date", "first_fw", "fw", "fw_date"]; // a list from before these is fine
 const BLANK = Object.fromEntries(LATER.map((k) => [k, ""]));
@@ -157,7 +157,7 @@ export function removeVariant(variants, v, rows) {
   if (user) throw new Error(`${name(user)} is that variant, so its note stays`);
   return variants.filter((x) => !sameVariant(v)(x));
 }
-export const sn = (serial) => "SN" + String(serial).padStart(2, "0");
+export const sn = (serial) => "SN" + String(serial).padStart(3, "0");
 export const nextSerial = (rows, type) => rows.reduce((n, r) => (r.type === type ? Math.max(n, +r.serial) : n), 0) + 1;
 
 const find = (rows, type, serial) => rows.find((r) => r.type === type && +r.serial === +serial);
