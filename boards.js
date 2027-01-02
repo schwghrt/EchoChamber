@@ -242,8 +242,48 @@ function openForm(row) {
   for (const k of IN_FORM) if (k !== "rev" && k !== "use") $("e-" + k).value = v[k] ?? "";
   msg("");
   draw();
+  drawFw();
   $("e-form").scrollIntoView({ block: "nearest" });
   $(locked(row) ? "e-sold_to" : "e-serial").focus();
+}
+// An Echo Phone's firmware is picked from the versions there are. Anything else can still be typed.
+const OTHER = "Another version…", UNKNOWN = "Unknown";
+const fetched = {}; // by hardware version, kept once it's here
+async function phoneVersions(version) {
+  const get = async (f) => {
+    const r = await fetch(new URL(f, location.href));
+    if (!r.ok) throw new Error(f);
+    return r.json();
+  };
+  const tested = (r) => [r.version, r.beta ? `${r.version} (test version)` : r.version];
+  const all = version === "1" ? [...(await get("v1/manifest.json")).releases.map(tested), ...(await get("v1/past.json")).reverse().filter((r) => r.version).map(tested)]
+    : ((await get("manifest.json")).devices[`EchoPhoneV${version}`]?.releases || []).map(tested);
+  return [...new Map(all)];
+}
+async function drawFw() {
+  const row = editing, version = $("e-version").value.trim(), pick = $("e-fwpick"), now = $("e-fw").value.trim();
+  const phone = tab === "phone";
+  pick.hidden = !phone;
+  $("e-fw").hidden = phone;
+  if (!phone) return;
+  const show = (all) => {
+    if (now && !all.some(([v]) => v === now)) all = [[now, now], ...all];
+    pick.innerHTML = [["", UNKNOWN], ...all, [OTHER, OTHER]].map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("");
+  };
+  show(fetched[version] || []);
+  if (fetched[version]) return;
+  try {
+    const all = await phoneVersions(version);
+    fetched[version] = all;
+    // Still the same row, and nothing picked or typed meanwhile.
+    if (editing === row && $("e-version").value.trim() === version && $("e-fw").hidden && $("e-fw").value.trim() === now) show(all);
+  } catch {} // offline: it can be typed
+}
+function pickFw() {
+  const other = $("e-fwpick").value === OTHER;
+  $("e-fw").hidden = !other;
+  $("e-fw").value = other ? "" : $("e-fwpick").value;
+  if (other) $("e-fw").focus();
 }
 const save = (ev) => (ev.preventDefault(), work(async () => {
   const was = editing, type = tab;
@@ -383,6 +423,8 @@ export function initBoards(hooks) {
   $("b-burn").addEventListener("cancel", () => (plan = null)); // Esc
   for (const k of KINDS) $(k + "-form").addEventListener("submit", saveNote(k));
   for (const k of ["version", "rev", "variant"]) $("e-" + k).addEventListener("input", hint);
+  $("e-version").addEventListener("change", drawFw);
+  $("e-fwpick").addEventListener("change", pickFw);
   for (const e of $("e-form").querySelectorAll("[data-clear]")) e.addEventListener("click", () => ($(e.dataset.clear).value = ""));
   $("e-form").addEventListener("submit", save);
   $("e-remove").addEventListener("click", remove);

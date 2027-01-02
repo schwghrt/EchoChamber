@@ -1175,7 +1175,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <label>Use<select id="e-use"></select></label>
           <label>Sold to<input id="e-sold_to" maxlength="120" autocomplete="off"></label>
           <div class="dated"><label>Sold date<input id="e-sold_date" type="date"></label><button type="button" data-clear="e-sold_date">Clear</button></div>
-          <label id="e-fwbox">Firmware, if known<input id="e-fw" maxlength="80" autocomplete="off"></label>
+          <label id="e-fwbox">Firmware, if known<select id="e-fwpick" hidden></select><input id="e-fw" maxlength="80" autocomplete="off" aria-label="Firmware version"></label>
           <label class="wide">Note<input id="e-note" maxlength="200" autocomplete="off"></label>
           <p class="small wide" style="margin:0">Use, sold to, sold date and note are only in the list, never in the chip.</p>
           <div class="tools wide"><button class="go">Save</button><button type="button" id="e-cancel">Cancel</button><span style="flex:1"></span><button type="button" id="e-remove">Remove this row</button></div>
