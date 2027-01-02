@@ -351,8 +351,8 @@ function drawUnitBar() {
 
 $("to-v1").onclick = (e) => {
   e.preventDefault();
-  $("v1-how").open = true;
-  $("v1-how").scrollIntoView({ block: "center" });
+  $("t-home").click();
+  $("h-v1").scrollIntoView({ block: "center" });
 };
 // The same button for a V1 (Sam, 2027-01-01). true = there's one on this port.
 async function connectV1(port, onlySerial) {

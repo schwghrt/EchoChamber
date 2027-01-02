@@ -81,6 +81,7 @@ footer{margin-top:36px;color:var(--mute);font-size:13px}
 .home ul,.home ol{padding-left:20px}.home li{margin-bottom:6px}.home li b,.home p b{color:var(--ink)}
 .home h2{margin-top:0}.home h3{font:600 16px Inter,sans-serif;margin:16px 0 6px}
 .home img{display:block;margin-bottom:14px;border-radius:16px}
+.home .v1how{grid-column:1/-1}.home .v1how>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 32px}.home .v1how h3{margin-top:0}
 .home .small{font-size:14px;margin:0;padding-top:14px;border-top:1px solid var(--line)}
 .go2{display:grid;gap:8px}
 .go2 button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;text-align:left;align-items:baseline;padding:10px 14px}
@@ -199,7 +200,7 @@ table.tasks .warnc{color:var(--red)}
 .ahead h3{font:800 22px/1.1 Archivo,sans-serif;margin:0}
 .ahead p{margin:0;color:var(--mute);font-size:15px;flex:1 1 240px}
 .atime{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
-.ephone .nophone,.v1phone .nov1,body:not(.v1phone) .onlyv1,.v1serial .noserial,body:not(.v1serial) .onlyserial,body:not(.v1phone) #v1t:not(.ran),body:not(.v1phone) #unitbar.on~#p-tests #v1t,#unitbar.on~#p-update #v1-how{display:none!important}
+.ephone .nophone,.v1phone .nov1,body:not(.v1phone) .onlyv1,.v1serial .noserial,body:not(.v1serial) .onlyserial,body:not(.v1phone) #v1t:not(.ran),body:not(.v1phone) #unitbar.on~#p-tests #v1t,#unitbar.on~#p-home #h-v1{display:none!important}
 .arow{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr);gap:5px 16px;padding:7px 0;border-top:1px solid var(--line);align-items:start}
 .an b{display:block;font-weight:600;font-size:15px;line-height:1.35}
 .an code{font:12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);overflow-wrap:anywhere}
@@ -695,7 +696,7 @@ svg.beamdial .mic{fill:var(--ink)}
         <p class="small">This puts Echo Chamber on your computer. Firmware for an Echo Bridge or Echo Phone goes on from the Update tab.</p>
       </section>
       <section class="panel" aria-labelledby="h-do-t">
-        <h2 id="h-do-t">Connect a unit</h2>
+        <h2 id="h-do-t"><span class="nov1">Connect an Echo Bridge V2 or Echo Phone V2</span><span class="onlyv1">Echo Phone V1</span></h2>
         <div id="h-unit"></div>
         <ol class="nov1">
           <li>Plug into the Battery USB port, not the Cell Phone port.</li>
@@ -711,6 +712,24 @@ svg.beamdial .mic{fill:var(--ink)}
           <button data-tab="tests"><b>Self-test</b><span>Check that everything works</span></button>
         </div>
       </section>
+      <!-- Sam, 2027-01-01: the Home page needs a V1 block. The only place with these steps: #to-v1 on the Update tab comes here. -->
+      <section class="panel v1how nov1" id="h-v1" aria-labelledby="h-v1-t">
+        <h2 id="h-v1-t">Connect an Echo Phone V1</h2>
+        <p>The V1 has no USB. It connects through its K2 connector, the one for the headset, with a small adapter: the Adafruit UPDI Friend.</p>
+        <div>
+          <ol>
+            <li>Set the UPDI Friend's switch to <b>3V</b> and plug it into this computer.</li>
+            <li>Leave the phone's battery in. The cable needs only ground and UPDI.</li>
+            <li>Plug the programming cable into the phone's K2 connector.</li>
+            <li>Press <b>Connect</b>, above, and pick the adapter. The page then shows what it can do with a V1: update it, name it and test it.</li>
+          </ol>
+          <div>
+            <p><b>Not the High Voltage UPDI Friend.</b> It can put 12 V on the K2 connector when this page opens it.</p>
+            <h3>To test the headset too</h3>
+            <p>The adapter takes the headset's place, so use the header inside the case instead, with a 3.3 V serial adapter: ground to ground, RX and TX crossed over. That needs firmware 1.2.0 or later, and can't update the phone.</p>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -721,7 +740,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="num">1</div>
       <div>
         <h2>Connect</h2>
-        <p id="s1hint">Plug into the Battery USB port, not the Cell Phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list. For an Echo Phone V1, see <a href="#v1-how" id="to-v1">how to connect it</a>.</p>
+        <p id="s1hint">Plug into the Battery USB port, not the Cell Phone port. Turn the unit on, then press <b>Connect</b> at the top and pick it from the list. For an Echo Phone V1, see <a href="#h-v1" id="to-v1">how to connect it</a>.</p>
         <div id="devbox"></div>
         <div class="msg" id="s1msg" role="status"></div>
       </div>
@@ -765,19 +784,6 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="msg" id="rmsg" role="status"></div>
       <div class="bar" aria-hidden="true"><i id="rbar"></i></div>
       <div class="prog"><span id="rprog"></span><span></span></div>
-    </div>
-  </details>
-
-  <details id="v1-how" class="nov1">
-    <summary>How to connect an Echo Phone V1</summary>
-    <div class="panel recov">
-      <p>The V1 phone has no USB. It connects with a UPDI adapter in its K2 connector.</p>
-      <ol>
-        <li>Use the plain Adafruit UPDI Friend, set to 3V. <b>Not the High Voltage one</b>: it can put 12 V on the K2 connector when this page opens it.</li>
-        <li>With the phone's battery in, plug the programming cable into its K2 connector.</li>
-        <li>Press <b>Connect</b> at the top and pick the adapter. The page then changes to what the phone can do.</li>
-      </ol>
-      <p>To test the headset too, connect a 3.3 V serial adapter to the header inside the case instead: ground to ground, and its RX and TX crossed over. That needs firmware 1.2.0 or later, and can't update the phone.</p>
     </div>
   </details>
 
@@ -1334,7 +1340,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <div class="panel connectbox onlyv1" id="vt-start">
         <h2>Self-test</h2>
         <p class="sub" style="margin:0 0 14px">Tests this V1 phone while it's running: its chips, lights, buttons, speaker, ring and talking. It takes about 3 minutes, and the phone restarts a few times. Nothing on it is changed.</p>
-        <p class="noserial">The headset can't be tested this way, because the adapter is in its connector. With a serial adapter on the header inside the case it can: <b>How to connect an Echo Phone V1</b>, on the Update tab when nothing is connected.</p>
+        <p class="noserial">The headset can't be tested this way, because the adapter is in its connector. With a serial adapter on the header inside the case it can: <b>Connect an Echo Phone V1</b>, on the Home tab when nothing is connected.</p>
         <label class="vtother"><input type="checkbox" id="vt-other" checked> Another phone is connected to the cave line, to talk and ring with</label>
         <div class="row" style="margin-top:14px"><button class="go" id="vt-go">Start the test</button></div>
       </div>
