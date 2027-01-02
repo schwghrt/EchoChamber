@@ -1,12 +1,12 @@
 {
   "releases": [
     {
-      "version": "1.3.0-beta.1",
+      "version": "1.2.1-beta.1",
       "beta": true,
       "notes": "For testing: saves battery while nobody uses the phone. The lights go off after 10 seconds, then the battery's top light blinks every 3 seconds. Listen for ticks when it blinks, and for a pop at the start of a talk.",
       "files": {
-        "A": "EchoPhoneV1A-1.3.0-beta.1.bin",
-        "B": "EchoPhoneV1B-1.3.0-beta.1.bin"
+        "A": "EchoPhoneV1A-1.2.1-beta.1.bin",
+        "B": "EchoPhoneV1B-1.2.1-beta.1.bin"
       }
     },
     {
