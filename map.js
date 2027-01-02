@@ -142,7 +142,7 @@ export function drawMap(s) {
     const [words, how] = states[i], n = nodes[i], name = u.dev === "legacy" ? "Legacy phone" : u.name || KIND[u.dev] || u.id;
     look(n, `gnode ${how}`);
     put(n.querySelector("b"), esc(name));
-    put(n.querySelector("small"), u.dev === "legacy" ? "sends no data" : esc([u.name && KIND[u.dev], !(u.name && u.local) && u.id, u.local && "this device"].filter(Boolean).join(" · ")));
+    put(n.querySelector("small"), u.dev === "legacy" ? "sends no data" : [u.name && KIND[u.dev], !(u.name && u.local) && u.id, u.local && "this device"].filter(Boolean).map((x) => `<span style="white-space:nowrap">${esc(x)}</span>`).join(" · "));
     put(n.querySelector(".gdo"), esc(words));
     put(n.querySelector(".gfacts"), facts(u));
   });
