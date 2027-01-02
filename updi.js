@@ -98,6 +98,13 @@ export class Wire {
   }
 }
 
+// EEPROM byte 32 on. Ends at the first byte that isn't a letter, 0xff when it's empty.
+export const NAME = 0x1420, NAME_MAX = 20;
+export function rowName(b) {
+  const end = b.findIndex((c) => c < 0x20 || c > 0x7e);
+  return String.fromCharCode(...b.subarray(0, end < 0 ? b.length : end));
+}
+
 export class Updi {
   constructor(wire, log = () => {}) {
     this.w = wire;
@@ -246,12 +253,24 @@ export class Updi {
   readUserRow() {
     return this.read(USERROW, 32);
   }
-  async writeUserRow(bytes) {
-    if (bytes.length > 32) throw new Error("too long for the chip's user row");
+  writeUserRow(bytes) {
+    return this.writeRow(USERROW, bytes);
+  }
+  // The name someone gave the phone: in its EEPROM, which an update leaves alone too. The firmware
+  // has its settings in the first bytes, and sends the name on the cave line (LineMessage.cpp).
+  async readName() {
+    return rowName(await this.read(NAME, NAME_MAX));
+  }
+  writeName(name) {
+    return this.writeRow(NAME, Uint8Array.from({ length: NAME_MAX }, (_, i) => (i < name.length ? name.charCodeAt(i) : 0xff)));
+  }
+  // Up to 32 bytes of the user row or the EEPROM, all in one of their pages of 32.
+  async writeRow(at, bytes) {
+    if (bytes.length > 32) throw new Error("too long for the chip's memory");
     await this.nvmReady();
     await this.writeByte(NVM, CMD.CLEAR_BUFFER);
     await this.nvmReady();
-    for (let i = 0; i < bytes.length; i++) await this.writeByte(USERROW + i, bytes[i]);
+    for (let i = 0; i < bytes.length; i++) await this.writeByte(at + i, bytes[i]);
     await this.writeByte(NVM, CMD.ERASE_WRITE);
     await this.nvmReady();
   }

@@ -655,7 +655,7 @@ svg.beamdial .mic{fill:var(--ink)}
       <button role="tab" id="t-home" aria-controls="p-home" aria-selected="true">Home</button>
       <button role="tab" id="t-update" aria-controls="p-update" aria-selected="false">Update</button>
       <button role="tab" id="t-network" class="nov1" aria-controls="p-network" aria-selected="false">Cave Network</button>
-      <button role="tab" id="t-settings" class="nov1" aria-controls="p-settings" aria-selected="false">Settings</button>
+      <button role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
       <button role="tab" id="t-transcript" class="nov1" aria-controls="p-transcript" aria-selected="false">Transcript</button>
       <button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Self-test</button>
     </div>
@@ -706,7 +706,7 @@ svg.beamdial .mic{fill:var(--ink)}
           <button data-tab="update"><b>Update</b><span>Put new firmware on it</span></button>
           <button data-tab="hwid" class="onlyv1"><b>Hardware ID</b><span>Give the phone its serial number</span></button>
           <button data-tab="network" class="nov1"><b>Cave Network</b><span>See who's on the line and who's talking</span></button>
-          <button data-tab="settings" class="nov1"><b>Settings</b><span>Give it a name, change how it works</span></button>
+          <button data-tab="settings"><b>Settings</b><span>Give it a name<span class="nov1">, change how it works</span></span></button>
           <button data-tab="transcript" class="nov1"><b>Transcript</b><span>Write down what's said</span></button>
           <button data-tab="tests"><b>Self-test</b><span>Check that everything works</span></button>
         </div>
@@ -1229,14 +1229,20 @@ svg.beamdial .mic{fill:var(--ink)}
   <div role="tabpanel" id="p-settings" aria-labelledby="t-settings" hidden>
     <div class="panel connectbox">
       <h2>Settings</h2>
-      <p class="sub" style="margin:0 0 14px">Saved on the unit itself: they stay through restarts, power-offs and updates. Each change is saved as soon as you make it.</p>
-      <form class="setting rename" id="s-name" style="margin-bottom:14px" hidden>
+      <p class="sub onlyv1 onlyserial" style="margin:0">The name can only be changed with the UPDI adapter in K2.</p>
+      <form class="setting rename onlyv1 noserial" id="v1-nform" style="margin-top:12px">
+        <h3>Name</h3>
+        <p class="sub">Shown at the top of this page, and to the Bridges on the cave line. It stays through updates. Leave it empty to use the phone's serial number.</p>
+        <input type="text" id="v1-called" maxlength="20" placeholder="e.g. Main shaft" aria-label="Name of this phone" autocomplete="off" spellcheck="false"><button type="submit" id="v1-call">Save</button><span class="msg" id="v1-nmsg" role="status"></span>
+      </form>
+      <p class="sub nov1" style="margin:0 0 14px">Saved on the unit itself: they stay through restarts, power-offs and updates. Each change is saved as soon as you make it.</p>
+      <form class="setting rename nov1" id="s-name" style="margin-bottom:14px" hidden>
         <h3>Name</h3>
         <p class="sub">Shown at the top of this page, and to the other units on the cave line. Leave it empty to use the unit's number.</p>
         <input type="text" maxlength="20" placeholder="e.g. Main shaft" aria-label="Name of this unit" autocomplete="off" spellcheck="false"><button type="submit">Save</button><span class="msg" role="status"></span>
       </form>
-      <div class="msg" id="s-msg" role="status"></div>
-      <div id="s-form" hidden>
+      <div class="nov1"><div class="msg" id="s-msg" role="status"></div></div>
+      <div id="s-form" class="nov1" hidden>
         <section class="setting">
           <h3>Headset sidetone</h3>
           <p class="sub">While you hold talk on the headset, you hear your own voice in the earpiece, so you know the mic is working and don't shout. If a headset squeals, the unit turns it down by itself until the headset is unplugged.</p>

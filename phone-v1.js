@@ -5,7 +5,7 @@
 //
 // The phone's firmware stands still while the chip is open, so each button opens it, does
 // its job and lets it go again. "Connected" means: this is the adapter, and what was on it.
-import { BAUD, OSC_20MHZ, Updi, Wire, firmwareTag, isBlank, parseFirmware, pastVersion, sameBytes } from "./updi.js";
+import { BAUD, NAME, NAME_MAX, OSC_20MHZ, Updi, Wire, firmwareTag, isBlank, parseFirmware, pastVersion, rowName, sameBytes } from "./updi.js";
 import { decodeId, encodeId, idName, revName, sn } from "./hwid.js";
 import { SerialLink } from "./link-v1.js";
 import { listRow } from "./boards.js";
@@ -41,6 +41,7 @@ export function initPhoneV1(log, hooks) {
   let port = null, serial = false, onChip = null, releases = [], image = null, busy = false, lost = false, on = false;
   let chip = null;  // the connected chip's factory number
   let label = null; // its ID label, decoded (hwid.js), null = none
+  let name = "";    // what someone called it
   let known = null; // what the firmware on it is: its tag, or its name from pastVersion()
 
   const msg = (text, kind = "") => {
@@ -93,6 +94,7 @@ export function initPhoneV1(log, hooks) {
   }
   function forget() {
     port = onChip = label = known = chip = null;
+    name = "";
     lost = serial = on = false;
     draw();
   }
@@ -107,7 +109,7 @@ export function initPhoneV1(log, hooks) {
     letGo(why);
   }
   function draw() {
-    $("v1-again").disabled = $("v1-write").disabled = busy;
+    $("v1-again").disabled = $("v1-write").disabled = $("v1-call").disabled = busy;
     $("v1-install").disabled = busy || !onChip || !image;
     $("v1-save").disabled = busy || !onChip || isBlank(onChip);
     hooks.changed();
@@ -121,6 +123,7 @@ export function initPhoneV1(log, hooks) {
       fuses = u.fuses;
       chip = u.serial;
       row = await u.readUserRow();
+      name = await u.readName();
       return u.readFlash((f) => (bar(f), hooks.reading(f)));
     }, true);
     known = await identify(flash, log);
@@ -129,6 +132,7 @@ export function initPhoneV1(log, hooks) {
     $("v1-prog").textContent = "";
     $("v1-bar").style.width = "0";
     $("v1-rev").value = known?.rev || "";
+    nameMsg("");
     msg((fuses[2] & 3) !== OSC_20MHZ ? "This phone's chip is set to another clock speed than the firmware needs. Use Burn Bootloader in the Arduino IDE once, then come back." : "", "bad");
   }
   // Without stopping it. Firmware that answers there has its tag near the start.
@@ -137,6 +141,7 @@ export function initPhoneV1(log, hooks) {
     await l.open();
     try {
       gotLabel(await l.read(0x1300, 32));
+      name = rowName(await l.read(NAME, NAME_MAX));
       known = firmwareTag(await l.read(0x8000, 1024));
     } finally {
       await l.w.close();
@@ -187,10 +192,11 @@ export function initPhoneV1(log, hooks) {
     if (!$("v1-msg").textContent) msg("Read again.", "ok");
   });
   const facts = () => [...(label ? [["Serial", sn(label.serial)], ["PCB revision", revName(label.rev, label.variant)], ...(label.date ? [["MFG date", label.date]] : [])] : []), ["Firmware", onChip && isBlank(onChip) ? "none" : named(known)]];
-  const title = () => (label ? idName(label) : "Echo Phone V1");
+  const title = () => (label ? idName(label) : "Echo Phone V1") + (name ? ` - ${name}` : "");
   const card = () => `<div class="dev">${deviceIcon("EchoPhoneV1")}<div><b>${esc(title())}</b><div class="kv">${facts().map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("")}</div></div></div>`;
   function show() {
     $("v1-dev").innerHTML = card();
+    $("v1-called").value = name;
     hooks.changed();
   }
 
@@ -238,6 +244,19 @@ export function initPhoneV1(log, hooks) {
     await found();
     labelMsg(`Done. This phone is ${sn(label.serial)} now. Its firmware is unchanged.`, "ok");
   }, labelMsg));
+
+  // ---------------------------------------------------------------- the name
+  const nameMsg = (text, kind = "") => (($("v1-nmsg").className = "msg " + kind), ($("v1-nmsg").textContent = text));
+  const call = (ev) => (ev.preventDefault(), run(async () => {
+    const want = $("v1-called").value.replace(/[^\x20-\x7e]/g, "").trim().slice(0, NAME_MAX);
+    nameMsg("Saving…");
+    name = await withChip(async (u) => (await u.writeName(want), u.readName()));
+    show();
+    if (name !== want) throw new Error("the name doesn't read back right. Save it again");
+    // The firmware that says it: 1.1.2-beta.7 on.
+    const old = !known?.version || /^1\.(0|1\.[01])\b|^1\.1\.2-beta\.[1-6]$/.test(known.version);
+    nameMsg(old ? "Saved on the phone. It tells the others on the cave line once it has firmware 1.1.2-beta.7 or later: see the Update tab." : want ? "Saved on the phone. It restarted, and tells the others on the cave line in a few seconds." : "Saved on the phone. It uses its serial number again.", old ? "note" : "ok");
+  }, nameMsg));
 
   async function loadList() {
     try {
@@ -325,6 +344,7 @@ export function initPhoneV1(log, hooks) {
   $("v1-install").addEventListener("click", install);
   $("v1-save").addEventListener("click", save);
   $("v1-idform").addEventListener("submit", write);
+  $("v1-nform").addEventListener("submit", call);
   $("v1-sn").addEventListener("change", () => (filling = fromList()));
   for (const id of ["v1-ver", "v1-rev", "v1-file"]) $(id).addEventListener("change", pick);
   loadList();
