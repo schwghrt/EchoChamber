@@ -7,7 +7,7 @@
 // the end). A legacy phone sends no data, so it's only known by its voice: speech
 // on the line while no unit says it's talking, or a ring no unit announced (Sam,
 // 2026-12-31: "someone" and a legacy phone are the same thing). That can't tell one from two, so
-// there's one icon for all of them. Echo Phones send no data yet either.
+// there's one icon for all of them. An Echo Phone V1 with firmware before 1.1.2 is one of them.
 
 import { deviceIcon } from "./icons.js";
 
@@ -64,8 +64,8 @@ export function mapVoice(r, others, now = Date.now()) {
   legacyOn = voiceOn && !spell.unit && now - spell.from >= ONSET_MS;
   if (legacyOn) legacyAt = now;
 }
-// An Echo Phone V1 only says who it is when it's done talking: the speech until now was its, not
-// a legacy phone's.
+// An Echo Phone V1 is done talking: if "I'm talking" got lost (or its firmware doesn't send that yet),
+// the speech until now was its, not a legacy phone's.
 export function thatWasMe(now = Date.now()) {
   if (spell && !spell.unit) (legacyAt = spell.was), (spell.unit = now);
   else if (over && now - over.last < 3000) legacyAt = over.was;

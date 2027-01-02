@@ -205,6 +205,11 @@ export function decodeAudio(p) {
   return { talk: p[2], plug: p[3], volSpk: p[14] >> 4, volHs: p[14] & 15, ports };
 }
 
+// How long a unit counts as talking after such a message, ms. They repeat it every 2 s. An Echo
+// Phone V1 can't (its microphone would pick that up): it's talking until it says that it stopped,
+// which it does twice (this message, then BATTERY), or for this long if both got lost.
+export const talkLasts = (dev) => (dev === "EchoPhoneV1" ? 120000 : 5000);
+
 // MSG_HELLO payload (29 bytes).
 export function decodeHello(p) {
   if (p.length < 29) return null;
@@ -534,6 +539,7 @@ export function describeFrame(h) {
   if (h.msg === MSG.AUDIO) {
     const a = decodeAudio(p);
     if (!a) return "audio (too short)";
+    if (!a.ports.length) return `${a.talk & 3 ? `talking${a.talk & 2 ? " on the headset" : ""}` : "not talking"}  vol ${a.volSpk}/${a.volHs}`; // an Echo Phone V1
     return a.ports.map((x) => `${x.name} ${x.receiving ? "◀" : ""}${x.in ?? "–"}/${x.out ?? "–"}${x.sending ? "▶" : ""}`).join("  ") + `  vol ${a.volSpk}/${a.volHs}`;
   }
   if (h.msg === MSG.HELLO) {

@@ -9,7 +9,7 @@
 // mic, radio and cell call, and for the cave line whichever unit was saying
 // "I'm talking" on the line at that moment (MSG_AUDIO). Phones without data
 // (legacy phones, Echo Phones today) say nothing, so those stay "Cave line".
-import { parseFrame, decodeVoice, decodeAudio, fromBase64, fromHex, MSG } from "./packets.js";
+import { parseFrame, decodeVoice, decodeAudio, fromBase64, fromHex, MSG, talkLasts } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -24,7 +24,6 @@ const JUNK = /^[\s.]*$|^\[.*\]$|^\(.*\)$|^(thank you|thanks for watching|you)[.!
 // A unit sends AUDIO when talk starts, every 2 s while it lasts and once when
 // it stops (src/line/linenet.cpp). Each arrives about LATE_MS after the fact.
 const LATE_MS = 300;
-const LOST_MS = 5000; // no word for this long: its "stopped" was lost
 const MIN_OVERLAP_MS = 300;
 const TALK_BITS = [[1 | 2, "mic"], [8, "radio"], [16, "cell call"]];
 
@@ -103,14 +102,15 @@ function pump() {
 // ------------------------------------------------------------ who's talking
 const spells = []; // { id, how, from, seen, to }: one unit talking, to = null while it is
 function heardAudio(f) {
-  const a = decodeAudio(f.payload), now = Date.now() - LATE_MS;
+  const now = Date.now() - LATE_MS, last = talkLasts(f.dev); // no word for that long: its "stopped" was lost
+  const a = f.msg === MSG.AUDIO ? decodeAudio(f.payload) : { talk: 0 }; // an Echo Phone V1 sends nothing else while it talks
   if (!a) return;
   for (const [bits, how] of TALK_BITS) {
     let s = spells.find((x) => x.id === f.id && x.how === how && x.to === null);
-    if (s && now - s.seen > LOST_MS) (s.to = s.seen), (s = null);
+    if (s && now - s.seen > last) (s.to = s.seen), (s = null);
     // A cell call stays up while nobody speaks: it counts only while it's heard.
     const on = a.talk & bits && (how !== "cell call" || a.ports.some((p) => p.name === "cell" && p.receiving));
-    if (on && !s) spells.push({ id: f.id, how, from: now, seen: now, to: null });
+    if (on && !s) spells.push({ id: f.id, how, from: now, seen: now, to: null, last });
     else if (on) s.seen = now;
     else if (s) s.to = now;
   }
@@ -120,7 +120,7 @@ function heardAudio(f) {
 function talkersIn(from, to) {
   const who = [];
   for (const s of spells) {
-    const end = s.to ?? Math.min(Date.now(), s.seen + LOST_MS);
+    const end = s.to ?? Math.min(Date.now(), s.seen + s.last);
     if (Math.min(end, to) - Math.max(s.from, from) < MIN_OVERLAP_MS) continue;
     if (!who.some((w) => w.id === s.id && w.how === s.how)) who.push({ id: s.id, how: s.how });
   }
@@ -159,7 +159,7 @@ export function transcriptOnLine(line) {
   const bus = listening && line.match(/BUS ([0-9A-Fa-f]{18,})\s*$/);
   if (bus) {
     const f = parseFrame(fromHex(bus[1]));
-    if (f.ok && f.msg === MSG.AUDIO) heardAudio(f);
+    if (f.ok && (f.msg === MSG.AUDIO || f.dev === "EchoPhoneV1")) heardAudio(f);
     return;
   }
   const m = line.match(/^VOX ([A-Za-z0-9+/=]{16,})\s*$/);

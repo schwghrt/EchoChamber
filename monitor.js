@@ -24,7 +24,7 @@ import { mapVoice, drawMap, clearMap, heardLegacy, thatWasMe } from "./map.js";
 import { initLights } from "./lights.js";
 import { initTerminal, terminalOnLine, terminalConnected, drawTerminal } from "./terminal.js";
 import { initJobs, takeJobs, takeJobSlow, takeJobsCpu, clearJobs, drawJobs, jobsLive, jobsSample } from "./mainloop.js";
-import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, DEV, MSG } from "./packets.js";
+import { fromHex, toHex, parseFrame, decodeStatus, decodeLog, encodeStatus, describeFrame, decodeBattery, decodeAudio, decodeHello, decodeCpu, encodeCpu, decodePower, encodePower, encodeFrame, decodeLoop, decodeSleep, decodeSleepLog, encodeSleep, encodeSleepLog, decodePowerUse, decodePowerTrend, decodeLine, decodeLineLog, decodeJobs, decodeJobSlow, talkLasts, DEV, MSG } from "./packets.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -339,16 +339,27 @@ function heardFrame(h) {
   u.n++;
   if (h.msg === MSG.BATTERY) {
     u.bat = decodeBattery(h.payload) || u.bat;
-    if (h.dev === "EchoPhoneV1") (u.talkedAt = u.at), thatWasMe(); // it sends this after each talk
+    if (h.dev === "EchoPhoneV1") talked(u); // it sends this after each talk
   }
-  else if (h.msg === MSG.AUDIO) (u.audio = decodeAudio(h.payload) || u.audio), (u.audioAt = u.at);
+  else if (h.msg === MSG.AUDIO) {
+    (u.audio = decodeAudio(h.payload) || u.audio), (u.audioAt = u.at);
+    if (h.dev === "EchoPhoneV1" && !(u.audio?.talk & 3)) talked(u);
+  }
   else if (h.msg === MSG.RING && h.payload.length >= 2) (u.ringAt = h.payload[0] | h.payload[1] ? u.at : 0), (u.rangAt = u.at);
   else if (h.msg === MSG.HELLO) (u.hello = decodeHello(h.payload) || u.hello) && learnName(h.id, u.hello.label);
   else if (h.msg === MSG.STATUS) u.st = decodeStatus(h.payload, h) || u.st;
+  // An Echo Phone V1 sends nothing while it talks, so it isn't.
+  if (h.dev === "EchoPhoneV1" && h.msg !== MSG.AUDIO && u.audio) u.audio.talk = 0;
   heard.set(h.id, u);
   pingFrom(h);
   drawCards();
   drawMap(mapState());
+}
+// An Echo Phone V1 is done talking. If its first message got lost, or with firmware that only says so
+// afterwards, the speech until now was its.
+function talked(u) {
+  u.talkedAt = u.at;
+  thatWasMe();
 }
 // STATUS comes every ~30 s: late at 45 s (Sam). Older firmware only sends BATTERY, every ~60 s.
 // An Echo Phone V1 only says its name every 10 min, and can't hear whether it got through: two may be lost.
@@ -383,10 +394,10 @@ function card(id, now) {
   if (u.db !== undefined)
     h += `<div class="row"><span class="lab">Signal</span><div class="lv" role="img" aria-label="${u.db} dBFS"><i style="width:${Math.max(0, Math.min(100, ((u.db + 100) / 80) * 100))}%"></i></div><span class="v">${u.db.toFixed(0)} dB</span></div>`;
   if (a) {
-    h += `<div class="pm"><span></span><span class="h">In</span><span class="h">Out</span>`;
+    if (a.ports.length) h += `<div class="pm"><span></span><span class="h">In</span><span class="h">Out</span>`; // an Echo Phone V1 can't measure levels
     for (const p of a.ports)
       h += `<span class="lab">${esc(PORT_NAME[p.name] || p.name)}</span><div class="lv${p.receiving ? " act" : ""}" title="${p.in ?? "–"} dBFS"><i style="width:${pctOf(p.in)}%"></i></div><div class="lv${p.sending ? " act" : ""}" title="${p.out ?? "–"} dBFS"><i style="width:${pctOf(p.out)}%"></i></div>`;
-    h += `</div><div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
+    h += `${a.ports.length ? "</div>" : ""}<div class="foot">Speaker vol ${a.volSpk}/10 · headset ${a.volHs}/10${a.plug & 1 ? " · headset in" : ""}${a.plug & 2 ? " · radio" : ""}${a.plug & 8 ? " · cell phone" : ""}</div>`;
   }
   if (st) {
     const talk = [st.talk?.ptt ? "PTT" : "", st.talk?.radio ? "radio in" : "", st.talk?.call ? "cell call" : "", st.talk?.cave ? "cave voice" : ""].filter(Boolean).join(", ");
@@ -403,7 +414,6 @@ function card(id, now) {
 // What the map draws: the unit on the cable, then the others in the order they
 // were first heard. Their talk comes from AUDIO alone (every 2 s while it lasts, and
 // at the end): STATUS is 30 s old by the time the next one comes.
-const AUDIO_LATE_MS = 5000;
 // A unit sends MSG_RING twice (Sam, 2026-12-31): just before it rings, with how long at most,
 // and after it with 0, in case the first got lost. Either tells who it was; it's shown as
 // ringing for as long as this unit hears the ring, 5 s at most.
@@ -412,7 +422,7 @@ function mapOthers(now = Date.now()) {
   const rung = units.get(localId)?.rec?.ring === "in";
   const rings = (u) => (rung ? now - (u.rangAt || 0) < RING_LAST_MS : now - (u.ringAt || 0) < RING_SOON_MS);
   return [...heard].filter(([id]) => id !== localId).map(([id, u]) => {
-    const a = u.audio && now - u.audioAt < AUDIO_LATE_MS ? u.audio : null, t = a?.talk || 0, b = u.bat || (u.st?.bat.in ? { pct: u.st.bat.pct, charging: u.st.bat.chg === "charging" } : null);
+    const a = u.audio && now - u.audioAt < talkLasts(u.dev) ? u.audio : null, t = a?.talk || 0, b = u.bat || (u.st?.bat.in ? { pct: u.st.bat.pct, charging: u.st.bat.chg === "charging" } : null);
     const plug = u.audio ? u.audio.plug : null;
     return {
       id, dev: u.dev, name: nameOf(id), at: u.at, ring: rings(u) ? "out" : "", rangAt: u.rangAt, talkedAt: u.talkedAt, late: isLate(u, now), sending: !!(t & (1 | 2 | 8 | 16)), // as LOCAL_TALK in src/line/linenet.cpp
@@ -1161,7 +1171,7 @@ function startDemo() {
     { id: "EP-7A12", dev: "EchoPhoneV2", db: -52, pct: 38 },
     { id: "EB-90D4", dev: "EchoBridgeV2", db: -63, pct: 91 },
   ];
-  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "Phone SN07", fw: "1.1.2" }; // it only sends HELLO, RING when it rang, BATTERY when it talked
+  const v1 = { id: "EP1-C4B6", dev: "EchoPhoneV1", db: -49, pct: 72, name: "Phone SN07", fw: "1.1.2" }; // HELLO, RING before and after it rings, AUDIO when it starts and stops talking, then BATTERY
   const zz = sleepSample();
   const ww = powerSample((msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0))));
   const ff = (msg, p) => sampleLine("BUS " + toHex(encodeFrame(msg, p, "EB-3F2A", "EchoBridgeV2", 0)));
@@ -1186,6 +1196,7 @@ function startDemo() {
   // AUDIO as the units send it: talk 1 = its own Talk button, 4 = it hears the cave line.
   const audioFrom = (o, talk) => {
     const own = talk & 1, cav = talk & 4, ap = new Uint8Array(15);
+    if (o === v1) return from(o, MSG.AUDIO, new Uint8Array([own && 0x12, 0x54, 0xa0 | own, 0xa0, ...Array(10).fill(0x80), 0x66]));
     ap[0] = own ? 2 | 16 : cav ? 1 | 32 : 0; // its mic in, cave line out; or cave line in, speaker out
     ap[2] = talk;
     [cav ? -24 : -70, -128, own ? -22 : -60, -128, -128].forEach((d, k) => (ap[4 + k] = d & 255));
@@ -1210,10 +1221,10 @@ function startDemo() {
         asleep: [],
       }[phase];
       for (const e of ev) addEvent(e);
-      // Main shaft, the V1 phone and the legacy phone take turns to ring. The first announces it, the V1 says so afterwards.
-      if (phase === "ringin" && s % 180 < 60) from(others[0], MSG.RING, new Uint8Array([0x88, 0x13]));
-      if (phase === "ptt" && s % 180 < 60) from(others[0], MSG.RING, new Uint8Array(2));
-      if (phase === "ptt" && s % 180 >= 60 && s % 180 < 120) from(v1, MSG.RING, new Uint8Array(2));
+      // Main shaft, the V1 phone and the legacy phone take turns to ring. The first two announce it.
+      const rings = [others[0], v1][Math.floor((s % 180) / 60)];
+      if (rings && phase === "ringin") from(rings, MSG.RING, new Uint8Array([0x88, 0x13]));
+      if (rings && phase === "ptt") from(rings, MSG.RING, new Uint8Array(2));
       lastPhase = phase;
     }
     const pow = {
@@ -1271,8 +1282,9 @@ function startDemo() {
       tasks.sort((a, b) => b.load - a.load);
       sampleLine("BUS " + toHex(encodeFrame(MSG.CPU, encodeCpu({ perTask: true, cores: [c0, c1], audioAvg: tasks.find((t) => t.name === "audio").load + 6, audioWorst: talk.call ? 52 : 41, windowMs: 1000, tasks }), "EB-3F2A", "EchoBridgeV2", step / 4)));
     }
-    const says = phase === "cave" && cyc < 22.5 ? others[0] : phase === "call" && talk.cave ? others[cyc < 40 ? 1 : 2] : null;
-    if (says !== talker || (says && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
+    const says = phase === "cave" && cyc < 22.5 ? (s % 120 < 60 ? others[0] : v1) : phase === "call" && talk.cave ? others[cyc < 40 ? 1 : 2] : null;
+    if (says !== talker || (says && says !== v1 && step % 8 === 4)) audioFrom(says || talker, says ? 1 : 0);
+    const was = talker;
     talker = says;
     const battery = (o) => {
       const bp = new Uint8Array(13), bv = new DataView(bp.buffer);
@@ -1285,6 +1297,7 @@ function startDemo() {
       bv.setUint16(11, o === v1 ? 0xffff : 3450, true);
       from(o, MSG.BATTERY, bp);
     };
+    if (was === v1 && !says) battery(v1);
     if (comes(s, 0.6, 600)) battery(v1), from(v1, MSG.HELLO, hello(v1));
     others.forEach((o, i) => {
       if (comes(s, 0.3 + i, 30)) {

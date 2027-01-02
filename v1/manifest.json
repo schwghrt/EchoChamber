@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.1.2-beta.3",
+      "beta": true,
+      "notes": "Says who is talking right when Talk is pressed, with headset and volumes, and when it stops. Warns the Bridges before it rings, so that they go quiet in time. The microphone opens 0.1 s later, the ring starts 0.2 s later.",
+      "files": {
+        "A": "EchoPhoneV1A-1.1.2-beta.3.bin",
+        "B": "EchoPhoneV1B-1.1.2-beta.3.bin"
+      }
+    },
+    {
       "version": "1.1.2-beta.2",
       "beta": true,
       "notes": "Test version: the phone says who it is on the cave line, in messages above hearing. Bridges and the Map then show it by name.",
